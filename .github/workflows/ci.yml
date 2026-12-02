@@ -30,7 +30,7 @@ env:
   # is updated in the SAME commit that updates the mirror in
   # src/capture/qualityThresholds.json — otherwise the check fails, which is the
   # point.
-  CONTRACTS_REF: '9da8aa6'
+  CONTRACTS_REF: 'f7e4a84'
 
 jobs:
   build:
