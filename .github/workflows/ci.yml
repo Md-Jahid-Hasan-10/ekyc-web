@@ -21,6 +21,16 @@ env:
   # The image tag. On a branch build it is the short SHA, so every commit has exactly
   # one image and the tag can never be ambiguous.
   IMAGE_NAME: ekyc-web
+  # The commit of ekyc-common-contracts that the capture-quality thresholds are read
+  # from. It is PINNED to a commit, not to a branch, for the same reason the image tag
+  # is a SHA: a branch moves, and a check that reads a moving target is a check whose
+  # result changes without anything changing here.
+  #
+  # When the thresholds change in the contracts repo, this is the line to update. It
+  # is updated in the SAME commit that updates the mirror in
+  # src/capture/qualityThresholds.json — otherwise the check fails, which is the
+  # point.
+  CONTRACTS_REF: '9da8aa6'
 
 jobs:
   build:
@@ -30,6 +40,21 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v4
+
+      # The contracts repo, checked out INSIDE the workspace. The threshold script
+      # compares this repo's mirror against the original in there, and fails the
+      # build if they disagree.
+      #
+      # The web repo never imports the contracts jar (MASTER.md: "It never imports
+      # the contracts jar, so a frontend change can never break the Java build"),
+      # so this is a checkout for a COMPARISON, not a dependency. Nothing here
+      # compiles Java.
+      - name: Check out the contracts repo
+        uses: actions/checkout@v4
+        with:
+          repository: Md-Jahid-Hasan-10/ekyc-common-contracts
+          ref: ${{ env.CONTRACTS_REF }}
+          path: ekyc-common-contracts
 
       # Node 22, because the router pin is react-router-dom@7.18.7, which requires
       # Node >= 20, and the Dockerfile uses node:22-alpine. If these three drift apart
@@ -61,6 +86,19 @@ jobs:
       # customer-facing product, not a follow-up ticket, so it fails the build.
       - name: Check the i18n catalogue
         run: npm run check:i18n
+
+      # The threshold-drift check. The browser and the server have to agree on the
+      # capture-quality thresholds: there are two checks on a customer's photo, and
+      # if they disagree the customer passes the browser's check and fails the
+      # server's with no explanation. The agreement cannot be proved by a shared
+      # jar — this repo is independent of the Java build — so it is proved by a
+      # script that fails the build on a mismatch.
+      - name: Check the capture-quality thresholds
+        run: npm run check:thresholds
+        env:
+          # The contracts repo was checked out above, into the workspace. The path
+          # points at the FILE, which is what the script compares against.
+          CAPTURE_QUALITY_ORIGINAL: ${{ github.workspace }}/ekyc-common-contracts/src/main/resources/capture-quality.json
 
       - name: Build
         run: npm run build
