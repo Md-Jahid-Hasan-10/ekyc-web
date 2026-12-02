@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f766e" />
+    <title>ই-কেইসি</title>
+
+    <!--
+      The Bangla font stack.
+
+      Noto Sans Bengali is the primary face. It is the one Google ships for Bangla and the one
+      that renders the conjuncts (ক্ষ, জ্ঞ, ট্র) correctly — a font without proper conjunct
+      support turns valid Bangla into broken shapes, and the customer-facing text here is
+      almost entirely Bangla.
+
+      The fallbacks are ordered deliberately. 'Solaiman' is a legacy Bengali screen font that
+      many older Android devices still carry, so it comes before the generic 'sans-serif'.
+      'Noto Sans' covers Latin characters on a device with no Bengali face at all. The final
+      'sans-serif' is the system default and is what Android resolves when nothing else
+      matches.
+
+      The font is NOT self-hosted and there is no webfont link. That is deliberate: this app is
+      used on mobile data in Bangladesh, where an extra font download is a real cost and a real
+      delay before the customer can read the first screen. The system already has a Bengali
+      face on every device the pilot targets.
+    -->
+    <style>
+      :root {
+        --font-bangla: 'Noto Sans Bengali', 'Solaiman', 'Noto Sans', sans-serif;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        font-family: var(--font-bangla);
+        /* Bangla conjuncts sit lower than Latin caps; the default line-height clips them. */
+        line-height: 1.6;
+        -webkit-text-size-adjust: 100%;
+      }
+
+      #root {
+        min-height: 100dvh;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

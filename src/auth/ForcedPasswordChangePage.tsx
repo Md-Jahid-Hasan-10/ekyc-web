@@ -1,0 +1,157 @@
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { useNavigate } from 'react-router-dom';
+import { changePassword } from '@/api/authApi';
+import { ApiError } from '@/api/client';
+import { useTranslation } from '@/i18n';
+import { AuthCard } from '@/layout/AppShell';
+import { PasswordStrengthMeter } from './PasswordStrength';
+
+/**
+ * The forced password-change page.
+ *
+ * <p><strong>Why this page exists at all.</strong> A staff user whose
+ * {@code mustChangePassword} flag is set may reach THIS route and nothing else. The router
+ * redirects every other route back here. The user is signed in — they have a valid access
+ * token — but the account is not usable until the password is changed.
+ *
+ * <p><strong>Why the page does not let the user out.</strong> There is no "skip" and no
+ * sign-out link. The page is the whole world for this user, and that is deliberate: every
+ * route away from it is blocked anyway, and a link that goes nowhere is a broken promise.
+ */
+interface PasswordChangeForm {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
+export function ForcedPasswordChangePage() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [serverError, setServerError] = useState<string | null>(null);
+
+  const {
+    register,
+    handleSubmit,
+    watch,
+    formState: { errors, isSubmitting },
+  } = useForm<PasswordChangeForm>({
+    mode: 'onBlur',
+    defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
+  });
+
+  const newPassword = watch('newPassword');
+
+  const onSubmit = handleSubmit(async (values) => {
+    setServerError(null);
+    try {
+      await changePassword({
+        currentPassword: values.currentPassword,
+        newPassword: values.newPassword,
+      });
+
+      // The flag is cleared server-side. The staff token is still valid — the server does
+      // not invalidate it — so the user goes straight to the reviewer app.
+      navigate('/review', { replace: true });
+    } catch (caught) {
+      if (caught instanceof ApiError) {
+        setServerError(
+          caught.is('auth.invalid_credentials')
+            ? t('auth.passwordChange.wrongCurrent')
+            : caught.message,
+        );
+        return;
+      }
+      setServerError(t('common.unknownError'));
+    }
+  });
+
+  return (
+    <AuthCard>
+      <h1>{t('auth.passwordChange.title')}</h1>
+      <p className="auth-card__note">{t('auth.passwordChange.description')}</p>
+
+      <form onSubmit={onSubmit} noValidate>
+        <div className="field">
+          <label htmlFor="currentPassword">{t('auth.passwordChange.currentPassword')}</label>
+          <input
+            id="currentPassword"
+            type="password"
+            autoComplete="current-password"
+            aria-invalid={errors.currentPassword ? 'true' : 'false'}
+            aria-describedby={
+              errors.currentPassword ? 'currentPassword-error' : undefined
+            }
+            {...register('currentPassword', {
+              required: t('auth.passwordChange.currentPasswordRequired'),
+            })}
+          />
+          {errors.currentPassword ? (
+            <p className="field__error" id="currentPassword-error" role="alert">
+              {errors.currentPassword.message}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="field">
+          <label htmlFor="newPassword">{t('auth.passwordChange.newPassword')}</label>
+          <input
+            id="newPassword"
+            type="password"
+            autoComplete="new-password"
+            aria-invalid={errors.newPassword ? 'true' : 'false'}
+            aria-describedby={errors.newPassword ? 'newPassword-error' : undefined}
+            {...register('newPassword', {
+              required: t('auth.passwordChange.newPasswordRequired'),
+              minLength: {
+                value: 12,
+                message: t('auth.passwordStrength.hint'),
+              },
+            })}
+          />
+          {errors.newPassword ? (
+            <p className="field__error" id="newPassword-error" role="alert">
+              {errors.newPassword.message}
+            </p>
+          ) : null}
+          <PasswordStrengthMeter password={newPassword} />
+        </div>
+
+        <div className="field">
+          <label htmlFor="confirmPassword">
+            {t('auth.passwordChange.confirmPassword')}
+          </label>
+          <input
+            id="confirmPassword"
+            type="password"
+            autoComplete="new-password"
+            aria-invalid={errors.confirmPassword ? 'true' : 'false'}
+            aria-describedby={
+              errors.confirmPassword ? 'confirmPassword-error' : undefined
+            }
+            {...register('confirmPassword', {
+              required: t('auth.passwordChange.confirmPasswordRequired'),
+              validate: (value) =>
+                value === newPassword || t('auth.passwordSet.mismatch'),
+            })}
+          />
+          {errors.confirmPassword ? (
+            <p className="field__error" id="confirmPassword-error" role="alert">
+              {errors.confirmPassword.message}
+            </p>
+          ) : null}
+        </div>
+
+        {serverError ? (
+          <p className="form-error" role="alert">
+            {serverError}
+          </p>
+        ) : null}
+
+        <button type="submit" disabled={isSubmitting}>
+          {isSubmitting ? t('app.loading') : t('auth.passwordChange.submit')}
+        </button>
+      </form>
+    </AuthCard>
+  );
+}

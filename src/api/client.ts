@@ -1,0 +1,498 @@
+import {
+  clearSessionToken,
+  getSessionToken,
+  setSessionToken,
+} from '@/stores/sessionStore';
+
+/**
+ * The HTTP client.
+ *
+ * <p>Every call to the backend goes through {@link apiRequest}. It unwraps the
+ * {@code ApiResponse} envelope, so no caller ever has to look at {@code data} and
+ * {@code error} itself, and it attaches the correlation ID that makes a customer's
+ * complaint traceable from the browser to the API log, to the worker's log, and to the
+ * audit row.
+ *
+ * <p><strong>The envelope contract.</strong> The API returns
+ * {@code {data, error, requestId}} — exactly one of {@code data} or {@code error} is
+ * present, never both and never neither. On success this returns {@code data}; on failure
+ * it throws an {@link ApiError} carrying the envelope's {@code code}, {@code message} and
+ * {@code details}. The code is the stable machine-readable identifier a caller branches
+ * on; the message is for humans and may change.
+ */
+
+/**
+ * The error half of the envelope, as the API sends it.
+ */
+export interface ApiErrorBody {
+  /** The stable machine-readable error identifier, e.g. {@code auth.invalid_credentials}. */
+  code: string;
+  /** The human-readable description. May change; never branch on it. */
+  message: string;
+  /** The structured specifics. Optional — an error with nothing to add carries an empty map. */
+  details?: Record<string, unknown>;
+}
+
+/**
+ * The envelope every response uses.
+ */
+export interface ApiEnvelope<T> {
+  /** The payload, present only on success. */
+  data?: T;
+  /** The error, present only on failure. */
+  error?: ApiErrorBody;
+  /** The correlation id for this request. Never null. */
+  requestId: string;
+}
+
+/**
+ * The typed error every failed request throws.
+ */
+export class ApiError extends Error {
+  /** The stable machine-readable identifier. Branch on THIS, not on the message. */
+  readonly code: string;
+
+  /** The structured specifics the API sent. */
+  readonly details: Record<string, unknown>;
+
+  /** The correlation id, so a customer can quote it and support can trace it. */
+  readonly requestId: string;
+
+  /** The HTTP status, when the failure was an HTTP-level one. */
+  readonly status: number | null;
+
+  constructor(
+    code: string,
+    message: string,
+    details: Record<string, unknown> = {},
+    requestId = '',
+    status: number | null = null,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = code;
+    this.details = details;
+    this.requestId = requestId;
+    this.status = status;
+
+    // Restoring the prototype chain. Without this, `instanceof ApiError` is false for any
+    // ApiError created by a subclassed Error — which is every ApiError, once the code is
+    // compiled down to ES5, which is what `target: ES2020` avoids but a consumer's build
+    // might not. A caller doing `catch (e) { if (e instanceof ApiError) ... }` would
+    // silently take the wrong branch.
+    Object.setPrototypeOf(this, ApiError.prototype);
+  }
+
+  /** Whether this error is a specific code. */
+  is(code: string): boolean {
+    return this.code === code;
+  }
+}
+
+/**
+ * The error thrown when the request never reached the server.
+ */
+export class NetworkError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'NetworkError';
+    Object.setPrototypeOf(this, NetworkError.prototype);
+  }
+}
+
+/**
+ * The error thrown when the request took too long.
+ */
+export class TimeoutError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'TimeoutError';
+    Object.setPrototypeOf(this, TimeoutError.prototype);
+  }
+}
+
+/**
+ * How long a request may take before it is abandoned.
+ *
+ * <p>The default is generous because two of this app's calls are genuinely slow: the OCR
+ * call and the liveness call both do real work on the server. A customer on a slow phone
+ * with a slow connection is exactly the case the timeout has to survive.
+ *
+ * <p><strong>Why a timeout is better than hanging.</strong> A fetch with no timeout waits
+ * forever. On a flaky mobile connection that is a spinner that never resolves, and the
+ * customer has no way to tell the difference between "the server is thinking" and "the
+ * request is dead". A timeout turns an infinite wait into an error the UI can show and the
+ * customer can retry.
+ */
+export const DEFAULT_TIMEOUT_MS = 30_000;
+
+/**
+ * The error codes the client raises itself, as opposed to codes the API sent.
+ *
+ * <p>These are distinguishable from an API error because the API never sends them — the
+ * client raised them. A caller that wants to treat "the network is down" differently from
+ * "the server said no" can branch on these.
+ */
+export const CLIENT_ERROR_CODES = {
+  network: 'client.network_error',
+  timeout: 'client.timeout',
+  malformed: 'client.malformed_response',
+  unauthorized: 'client.unauthorized',
+} as const;
+
+/**
+ * Which token the request should use.
+ *
+ * <p>The app is dual-mode: a staff user in the reviewer app and a customer in the hosted
+ * flow. They authenticate differently and carry different tokens, and a request made in
+ * one context must not send the other's token.
+ */
+export type AuthContext =
+  /** The customer's hosted-flow session token. */
+  | 'session'
+  /** The staff access token. */
+  | 'staff'
+  /** No token — the request is unauthenticated. */
+  | 'none';
+
+/**
+ * The staff access token, held in memory for the same reason the session token is.
+ *
+ * <p>Kept separate from the session token so the two can never be sent interchangeably.
+ */
+let staffAccessToken: string | null = null;
+
+/** Records the staff access token. */
+export function setStaffAccessToken(token: string | null): void {
+  staffAccessToken = token;
+}
+
+/** The staff access token, or null. */
+export function getStaffAccessToken(): string | null {
+  return staffAccessToken;
+}
+
+/**
+ * What to do when the server rejects the token.
+ *
+ * <p><strong>Why the customer flow and the staff app behave differently on a 401.</strong> A
+ * staff user's 401 means "sign in again" — there is no other way for them to proceed. A
+ * customer's 401 means their session expired, and the answer is the RESUME path: a link or
+ * an OTP sent to their phone. Sending a customer to a login page they have no credentials
+ * for is a dead end, and a dead end in the middle of a KYC journey is a failed customer.
+ *
+ * <p>This is why the client takes a context rather than assuming one behaviour.
+ */
+export type UnauthorizedHandler = (context: AuthContext) => void;
+
+/**
+ * The handler called on a 401.
+ *
+ * <p>Set by the app shell. It is a module-level hook rather than a parameter on every call
+ * because every call site would otherwise have to thread it through.
+ */
+let onUnauthorized: UnauthorizedHandler | null = null;
+
+/** Registers the 401 handler. */
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
+  onUnauthorized = handler;
+}
+
+/**
+ * The options for one request.
+ */
+export interface RequestOptions {
+  /** The HTTP method. Defaults to GET. */
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  /** The request body. Serialised as JSON. */
+  body?: unknown;
+  /** Which token to attach. Defaults to 'none'. */
+  auth?: AuthContext;
+  /** The request's path, relative to the API root, e.g. {@code /api/v1/sessions}. */
+  path: string;
+  /** The query string parameters. */
+  query?: Record<string, string | number | boolean | undefined>;
+  /** Extra headers. These are merged over the defaults. */
+  headers?: Record<string, string>;
+  /** How long to wait, in milliseconds. */
+  timeoutMs?: number;
+  /** The correlation id to send. One is generated if this is absent. */
+  correlationId?: string;
+  /**
+   * Whether a 401 should raise the unauthorized handler.
+   *
+   * <p>The refresh call itself sets this to false, so a failed refresh does not recurse
+   * into another refresh.
+   */
+  skipUnauthorizedHandler?: boolean;
+  /** How many times a 429 may be retried. Defaults to 1. */
+  maxRetries?: number;
+}
+
+/**
+ * Generates a correlation id.
+ *
+ * <p>A UUID is 36 characters, which fits inside the API's 64-character cap on the inbound
+ * header — so the server accepts it and uses it as-is, rather than regenerating it and
+ * breaking the trace.
+ */
+function newCorrelationId(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+    return crypto.randomUUID();
+  }
+
+  // Fallback for a browser without crypto.randomUUID. The shape is still a UUID, which
+  // matters only for readability in a log — the server treats it as an opaque string.
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {
+    const random = (Math.random() * 16) | 0;
+    const value = character === 'x' ? random : (random & 0x3) | 0x8;
+    return value.toString(16);
+  });
+}
+
+/**
+ * Builds the request URL, with the query string.
+ */
+function buildUrl(path: string, query: RequestOptions['query']): string {
+  if (query === undefined) {
+    return path;
+  }
+
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined) {
+      search.append(key, String(value));
+    }
+  }
+
+  const queryString = search.toString();
+  return queryString.length === 0 ? path : `${path}?${queryString}`;
+}
+
+/**
+ * Reads the token for a context.
+ */
+function tokenFor(context: AuthContext): string | null {
+  switch (context) {
+    case 'session':
+      return getSessionToken();
+    case 'staff':
+      return staffAccessToken;
+    case 'none':
+      return null;
+  }
+}
+
+/**
+ * Reads the {@code Retry-After} header.
+ *
+ * <p>The header is either a number of seconds or an HTTP date. The numeric form is what
+ * this API sends; the date form is handled anyway because a proxy may rewrite it, and
+ * parsing it wrong would mean retrying immediately against a server that asked for a
+ * wait.
+ *
+ * @returns the delay in milliseconds, or null when the header is absent or unparseable
+ */
+export function parseRetryAfter(headerValue: string | null): number | null {
+  if (headerValue === null) {
+    return null;
+  }
+
+  const seconds = Number(headerValue);
+  if (!Number.isNaN(seconds) && seconds >= 0) {
+    return seconds * 1000;
+  }
+
+  const date = Date.parse(headerValue);
+  if (Number.isNaN(date)) {
+    return null;
+  }
+
+  return Math.max(0, date - Date.now());
+}
+
+/**
+ * Waits for a while.
+ */
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Performs one HTTP request, with the timeout applied.
+ */
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<Response> {
+  // A browser's AbortSignal.timeout() is not available everywhere the app runs, and
+  // AbortController is. The controller is also what lets the timeout be CLEARED once the
+  // response arrives — otherwise a fast response leaves a timer running that will later
+  // abort an already-finished request.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw new TimeoutError(`the request timed out after ${timeoutMs}ms`);
+    }
+    throw new NetworkError(
+      error instanceof Error ? error.message : 'the request could not be sent',
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Makes an API call, unwraps the envelope, and returns the payload.
+ *
+ * <p>On success it returns the envelope's {@code data}. On failure it throws an
+ * {@link ApiError}.
+ *
+ * @throws {ApiError} when the API returned an error envelope, or the response was not a
+ *         well-formed envelope
+ * @throws {NetworkError} when the request never reached the server
+ * @throws {TimeoutError} when the request took too long
+ */
+export async function apiRequest<T>(options: RequestOptions): Promise<T> {
+  const {
+    method = 'GET',
+    body,
+    auth = 'none',
+    path,
+    query,
+    headers: extraHeaders,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+    skipUnauthorizedHandler = false,
+    maxRetries = 1,
+  } = options;
+
+  const correlationId = options.correlationId ?? newCorrelationId();
+  const url = buildUrl(path, query);
+
+  const headers: Record<string, string> = {
+    'X-Correlation-Id': correlationId,
+    ...extraHeaders,
+  };
+
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const token = tokenFor(auth);
+  if (token !== null) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const init: RequestInit = {
+    method,
+    headers,
+    // The session token lives in memory, so it cannot ride on a cookie. Without this,
+    // the browser would attach its own cookies, and the API's tenant selection could be
+    // driven by a cookie the app never set.
+    credentials: 'omit',
+  };
+
+  if (body !== undefined) {
+    init.body = JSON.stringify(body);
+  }
+
+  let attempt = 0;
+  // eslint-disable-next-line no-constant-condition
+  while (true) {
+    const response = await fetchWithTimeout(url, init, timeoutMs);
+
+    if (response.status === 429 && attempt < maxRetries) {
+      const retryAfter = parseRetryAfter(response.headers.get('Retry-After'));
+      // A missing or unparseable Retry-After means "retry soon" — a short fixed wait is
+      // better than hammering the server with no wait at all.
+      await delay(retryAfter ?? 1000);
+      attempt++;
+      continue;
+    }
+
+    // The correlation id the server echoed back is the one to report. It is the same
+    // value we sent, but reading it from the response means a server that REPLACED it —
+    // because ours was too long, or malformed — is reported faithfully.
+    const echoedCorrelationId = response.headers.get('X-Correlation-Id');
+    const responseCorrelationId = echoedCorrelationId ?? correlationId;
+
+    if (response.status === 401 && !skipUnauthorizedHandler) {
+      // The token is rejected. Clear it BEFORE the handler runs, so the handler cannot
+      // read a token the server has already refused.
+      if (auth === 'session') {
+        clearSessionToken();
+      } else if (auth === 'staff') {
+        staffAccessToken = null;
+      }
+      onUnauthorized?.(auth);
+    }
+
+    let envelope: ApiEnvelope<T>;
+    try {
+      envelope = (await response.json()) as ApiEnvelope<T>;
+    } catch {
+      throw new ApiError(
+        CLIENT_ERROR_CODES.malformed,
+        'the server returned a response that was not a valid envelope',
+        {},
+        responseCorrelationId,
+        response.status,
+      );
+    }
+
+    if (envelope.error !== undefined && envelope.error !== null) {
+      throw new ApiError(
+        envelope.error.code,
+        envelope.error.message,
+        envelope.error.details ?? {},
+        // The ECHOED header wins over the envelope's requestId. The header is what the
+        // server actually put on the wire for THIS request; the envelope's requestId is
+        // a body field that a proxy or an error handler may have written independently.
+        // The header is what a support engineer correlates against in the API log, so it
+        // is the one that must reach the customer.
+        echoedCorrelationId ?? envelope.requestId ?? responseCorrelationId,
+        response.status,
+      );
+    }
+
+    if (envelope.data === undefined) {
+      throw new ApiError(
+        CLIENT_ERROR_CODES.malformed,
+        'the server returned an envelope with neither data nor an error',
+        {},
+        echoedCorrelationId ?? envelope.requestId ?? responseCorrelationId,
+        response.status,
+      );
+    }
+
+    return envelope.data;
+  }
+}
+
+/**
+ * Records a token from an authentication response.
+ *
+ * <p>Both token kinds go to their own place: the session token to the session store's
+ * module-level variable, the staff token to this module's. Neither is ever written to
+ * persistent storage.
+ */
+export function storeToken(kind: 'session' | 'staff', token: string): void {
+  if (kind === 'session') {
+    setSessionToken(token);
+  } else {
+    setStaffAccessToken(token);
+  }
+}
+
+/**
+ * Clears both tokens.
+ */
+export function clearTokens(): void {
+  clearSessionToken();
+  staffAccessToken = null;
+}

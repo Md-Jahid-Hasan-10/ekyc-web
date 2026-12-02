@@ -1,0 +1,406 @@
+/**
+ * The Bangla and English message catalogues.
+ *
+ * <p><strong>Bangla is the primary locale.</strong> The customers this app serves are in
+ * Bangladesh, and the majority of them will read Bangla. English is the secondary locale,
+ * present because the bank's own staff and the reviewers use it, and because a customer who
+ * prefers English should not be forced into Bangla.
+ *
+ * <p><strong>Every user-facing string goes through {@code t()}.</strong> No component
+ * hard-codes copy. That is not a style preference: it is what makes the i18n check script
+ * (task 6.9) able to prove that no customer-facing string exists in one language only.
+ *
+ * <p><strong>The shape is flat and nested one level.</strong> A flat map of dotted keys would
+ * make the missing-key check trivial, but it makes the translator's view unreadable. One level
+ * of nesting — {@code auth.login.title} — keeps the catalogues readable while still grouping
+ * related strings.
+ */
+
+/**
+ * A message catalogue.
+ *
+ * <p><strong>The tree is genuinely recursive, and the depth is not uniform.</strong> Most
+ * namespaces are one level deep ({@code app.title}), but the auth and flow namespaces nest
+ * further ({@code auth.login.title}, {@code flow.otp.description}). A two-level type would
+ * force those to be flattened into {@code auth.loginTitle}, which reads worse in the
+ * catalogue and makes the grouping harder to see.
+ *
+ * <p>Keys are addressed as dotted paths — {@code auth.login.title} — and {@code translate}
+ * resolves them by walking the tree one segment at a time.
+ */
+export type MessageTree = {
+  [key: string]: string | MessageTree;
+};
+
+/** The locale codes this app ships. */
+export type Locale = 'bn' | 'en';
+
+/** The locale the app starts in. Bangla, always. */
+export const DEFAULT_LOCALE: Locale = 'bn';
+
+/** Every locale this app ships, in the order the switcher shows them. */
+export const LOCALES: readonly Locale[] = ['bn', 'en'] as const;
+
+/**
+ * The human-readable name of each locale, written in that locale.
+ *
+ * <p>A language switcher that says "English" to an English speaker and "ইংরেজি" to a Bangla
+ * speaker is the standard pattern, and it is the one customers expect — a Bangla speaker
+ * looking for the English option looks for the Bangla word.
+ */
+export const LOCALE_NAMES: Record<Locale, string> = {
+  bn: 'বাংলা',
+  en: 'English',
+};
+
+/**
+ * The Bangla messages.
+ *
+ * <p><strong>On the Bangla copy.</strong> These are written to be read by a customer, not by
+ * a developer. Where the exact wording matters for a banking customer, it should be checked
+ * by a native speaker before the pilot — MASTER.md task 6.9 says so explicitly, and that
+ * check has not happened yet. What matters structurally is that the keys are right, the two
+ * catalogues agree, and no string is missing.
+ *
+ * <p><strong>On placeholders.</strong> A placeholder is written {@code {name}} and the
+ * i18n check script fails on a string whose placeholders do not match between the two
+ * locales. A Bangla string that silently drops an English placeholder would render a
+ * customer-facing message with a literal {@code {name}} in it.
+ */
+export const bn: MessageTree = {
+  app: {
+    title: 'ই-কেইসি যাচাইকরণ',
+    tagline: 'নিরাপদে, সহজে, আপনার ভাষায়',
+    loading: 'অপেক্ষা করুন...',
+    retry: 'আবার চেষ্টা করুন',
+    cancel: 'বাতিল',
+    next: 'পরবর্তী',
+    back: 'পূর্ববর্তী',
+    submit: 'জমা দিন',
+    close: 'বন্ধ করুন',
+    skipToContent: 'মূল অংশে যান',
+    footerNote: 'আপনার তথ্য সুরক্ষিত রাখা হয়।',
+  },
+
+  common: {
+    error: 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।',
+    networkError: 'ইন্টারনেট সংযোগে সমস্যা হয়েছে। আপনার সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।',
+    timeout: 'অনুরোধটি সময়মতো শেষ হয়নি। আবার চেষ্টা করুন।',
+    tooManyRequests: 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।',
+    sessionExpired: 'আপনার সেশনের মেয়াদ শেষ হয়েছে।',
+    unknownError: 'অজানা একটা সমস্যা হয়েছে।',
+    phone: 'মোবাইল নম্বর',
+    phoneLastDigits: 'শেষ ৪ সংখ্যা',
+    reference: 'কাস্টমার রেফারেন্স',
+    step: 'ধাপ',
+    of: 'এর',
+  },
+
+  auth: {
+    login: {
+      title: 'লগ ইন করুন',
+      staffOnly: 'এই পৃষ্ঠাটি শুধুমাত্র কর্মকর্তাদের জন্য।',
+      username: 'ব্যবহারকারীর নাম',
+      password: 'পাসওয়ার্ড',
+      submit: 'লগ ইন',
+      failed: 'ব্যবহারকারীর নাম বা পাসওয়ার্ড সঠিক নয়।',
+      usernameRequired: 'ব্যবহারকারীর নাম লিখুন।',
+      passwordRequired: 'পাসওয়ার্ড লিখুন।',
+    },
+    passwordSet: {
+      title: 'পাসওয়ার্ড নির্ধারণ করুন',
+      description: 'আপনার আমন্ত্রণ ইমেইলে দেওয়া পাসওয়ার্ড দিয়ে নতুন পাসওয়ার্ড সেট করুন।',
+      invitationCode: 'আমন্ত্রণ কোড',
+      newPassword: 'নতুন পাসওয়ার্ড',
+      confirmPassword: 'নতুন পাসওয়ার্ড নিশ্চিত করুন',
+      submit: 'পাসওয়ার্ড সেট করুন',
+      mismatch: 'দুটি পাসওয়ার্ড মেলেনি।',
+      invalidInvitation: 'আমন্ত্রণ কোডটি সঠিক নয় বা মেয়াদ শেষ।',
+      invitationCodeRequired: 'আমন্ত্রণ কোড লিখুন।',
+      newPasswordRequired: 'নতুন পাসওয়ার্ড লিখুন।',
+      confirmPasswordRequired: 'পাসওয়ার্ড নিশ্চিত করুন।',
+    },
+    passwordChange: {
+      title: 'পাসওয়ার্ড পরিবর্তন করুন',
+      description: 'আপনার প্রথম প্রবেশের পর পাসওয়ার্ড পরিবর্তন করা আবশ্যক।',
+      currentPassword: 'বর্তমান পাসওয়ার্ড',
+      newPassword: 'নতুন পাসওয়ার্ড',
+      confirmPassword: 'নতুন পাসওয়ার্ড নিশ্চিত করুন',
+      submit: 'পাসওয়ার্ড পরিবর্তন করুন',
+      mismatch: 'দুটি পাসওয়ার্ড মেলেনি।',
+      wrongCurrent: 'বর্তমান পাসওয়ার্ড সঠিক নয়।',
+      currentPasswordRequired: 'বর্তমান পাসওয়ার্ড লিখুন।',
+      newPasswordRequired: 'নতুন পাসওয়ার্ড লিখুন।',
+      confirmPasswordRequired: 'পাসওয়ার্ড নিশ্চিত করুন।',
+    },
+    passwordStrength: {
+      label: 'পাসওয়ার্ডের শক্তি',
+      hint: 'কমপক্ষে ১২ অক্ষর এবং তিন ধরনের অক্ষর লাগবে।',
+    },
+  },
+
+  review: {
+    title: 'পর্যালোচনা',
+  },
+
+  admin: {
+    title: 'টেন্যান্ট প্রশাসন',
+    placeholder: 'এই কনসোলটি পরবর্তী পর্বে যুক্ত হবে।',
+  },
+
+  flow: {
+    title: 'যাচাইকরণ প্রক্রিয়া',
+    welcome: 'আপনার পরিচয় যাচাই করতে শুরু করুন',
+    resume: 'আপনার প্রক্রিয়া চালিয়ে যান',
+    resumeSent: 'আপনার মোবাইল নম্বরে একটি লিংক পাঠানো হয়েছে।',
+    steps: {
+      PHONE_OTP: 'মোবাইল নম্বর যাচাই',
+      ID_VERIFICATION: 'পরিচয়পত্র যাচাই',
+      LIVENESS: 'জীবিত সত্যায়ন',
+      FACE_MATCH: 'মুখের মিল',
+      QUESTIONNAIRE: 'প্রশ্নাবলি',
+      PROOF_OF_ADDRESS: 'ঠিকানার প্রমাণ',
+      E_SIGNATURE: 'স্বাক্ষর',
+      EMAIL_OTP: 'ইমেইল যাচাই',
+      BRANCH_DETAILS: 'শাখা নির্বাচন',
+    },
+    otp: {
+      title: 'মোবাইল নম্বরে যাচাইকরণ কোড পাঠানো হয়েছে',
+      description: 'আমরা {phone} নম্বরে একটি {length} সংখ্যার কোড পাঠিয়েছি।',
+      code: 'যাচাইকরণ কোড',
+      resend: 'পুনরায় পাঠান',
+      resendIn: '{seconds} সেকেন্ড পর আবার পাঠানো যাবে',
+      verify: 'যাচাই করুন',
+      invalidCode: 'কোডটি সঠিক নয়।',
+      expired: 'কোডের মেয়াদ শেষ হয়েছে। নতুন কোড চাইুন।',
+    },
+    document: {
+      uploadTitle: 'পরিচয়পত্রের ছবি তুলুন',
+      uploadDescription: 'আপনার পরিচয়পত্রের সামনের দিকের ছবি তুলুন।',
+      retake: 'আবার তুলুন',
+      usePhoto: 'এই ছবি ব্যবহার করুন',
+      qualityFailed: 'ছবিটির মান ঠিক মতো হয়নি। আরেকবার তুলুন।',
+      blurry: 'ছবিটি ঝাপসা।',
+      glare: 'ছবিতে আলোর প্রতিফলন আছে।',
+      poorExposure: 'ছবিটির আলো ঠিকমতো নয়।',
+      noDocument: 'পরিচয়পত্রের ছবি পাওয়া যায়নি।',
+      reviewTitle: 'তথ্য যাচাই করুন',
+      correctField: 'সংশোধন করুন',
+      correctedNotice: 'আপনার সংশোধনটি নথিভুক্ত করা হয়েছে।',
+    },
+    face: {
+      title: 'মুখের মিল যাচাই',
+      description: 'ক্যামেরার দিকে তাকান।',
+      livenessPrompt: 'আপনার মুখটি ফ্রেমের মধ্যে রাখুন',
+      blinkPrompt: 'একবার চোখ বন্ধ করে খুলুন',
+      smilePrompt: 'হালকা হাসি দিন',
+      capturing: 'ছবি নেওয়া হচ্ছে...',
+      failed: 'যাচাইকরণ ব্যর্থ হয়েছে। আবার চেষ্টা করুন।',
+      notMatched: 'আপনার মুখের মিল পাওয়া যায়নি।',
+    },
+    questionnaire: {
+      title: 'কিছু প্রশ্নের উত্তর দিন',
+      answer: 'উত্তর',
+      yes: 'হ্যাঁ',
+      no: 'না',
+      other: 'অন্যান্য',
+    },
+    branch: {
+      title: 'শাখা নির্বাচন করুন',
+      description: 'আপনার কাছাকাছি শাখা বেছে নিন।',
+      select: 'শাখা বেছে নিন',
+      fixed: 'আপনার শাখা ইতিমধ্যে নির্ধারিত।',
+    },
+    submit: {
+      title: 'আপনার তথ্য জমা দিন',
+      description: 'জমা দেওয়ার পর আপনার আবেদন পর্যালোচনা করা হবে।',
+      success: 'আপনার আবেদন জমা হয়েছে।',
+    },
+  },
+
+  errors: {
+    DOCUMENT_QUALITY_FAILED: 'ছবির মান ঠিক মতো হয়নি।',
+    DOCUMENT_NOT_FOUND: 'পরিচয়পত্রের ছবি পাওয়া যায়নি।',
+    FACE_MISMATCH: 'মুখের মিল পাওয়া যায়নি।',
+    LIVENESS_FAILED: 'জীবিত সত্যায়ন ব্যর্থ হয়েছে।',
+    OTP_INVALID: 'কোডটি সঠিক নয়।',
+    OTP_EXPIRED: 'কোডের মেয়াদ শেষ।',
+    OTP_ATTEMPTS_EXCEEDED: 'অনেকবার ভুল কোড দেওয়া হয়েছে।',
+    STEP_ALREADY_COMPLETED: 'এই ধাপটি ইতিমধ্যে সম্পন্ন হয়েছে।',
+    SESSION_EXPIRED: 'আপনার সেশনের মেয়াদ শেষ হয়েছে।',
+    RATE_LIMITED: 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।',
+    VALIDATION_FAILED: 'কিছু তথ্য সঠিক নয়। নিচের ক্ষেত্রগুলো দেখুন।',
+  },
+};
+
+/**
+ * The English messages.
+ *
+ * <p>Structurally identical to {@link bn}: the same keys, the same placeholders. The i18n
+ * check script fails the build if they ever diverge.
+ */
+export const en: MessageTree = {
+  app: {
+    title: 'eKYC Verification',
+    tagline: 'Secure, simple, in your language',
+    loading: 'Please wait...',
+    retry: 'Try again',
+    cancel: 'Cancel',
+    next: 'Next',
+    back: 'Back',
+    submit: 'Submit',
+    close: 'Close',
+    skipToContent: 'Skip to main content',
+    footerNote: 'Your information is kept secure.',
+  },
+
+  common: {
+    error: 'Something went wrong. Please try again.',
+    networkError: 'There is a problem with the internet connection. Check your connection and try again.',
+    timeout: 'The request did not finish in time. Please try again.',
+    tooManyRequests: 'Too many attempts. Please try again in a moment.',
+    sessionExpired: 'Your session has expired.',
+    unknownError: 'An unexpected problem occurred.',
+    phone: 'Mobile number',
+    phoneLastDigits: 'last 4 digits',
+    reference: 'Customer reference',
+    step: 'Step',
+    of: 'of',
+  },
+
+  auth: {
+    login: {
+      title: 'Sign in',
+      staffOnly: 'This page is for staff only.',
+      username: 'Username',
+      password: 'Password',
+      submit: 'Sign in',
+      failed: 'The username or password is incorrect.',
+      usernameRequired: 'Enter your username.',
+      passwordRequired: 'Enter your password.',
+    },
+    passwordSet: {
+      title: 'Set your password',
+      description: 'Set a new password using the one in your invitation email.',
+      invitationCode: 'Invitation code',
+      newPassword: 'New password',
+      confirmPassword: 'Confirm the new password',
+      submit: 'Set password',
+      mismatch: 'The two passwords do not match.',
+      invalidInvitation: 'The invitation code is incorrect or has expired.',
+      invitationCodeRequired: 'Enter the invitation code.',
+      newPasswordRequired: 'Enter a new password.',
+      confirmPasswordRequired: 'Confirm the new password.',
+    },
+    passwordChange: {
+      title: 'Change your password',
+      description: 'You must change your password after your first sign-in.',
+      currentPassword: 'Current password',
+      newPassword: 'New password',
+      confirmPassword: 'Confirm the new password',
+      submit: 'Change password',
+      mismatch: 'The two passwords do not match.',
+      wrongCurrent: 'The current password is incorrect.',
+      currentPasswordRequired: 'Enter your current password.',
+      newPasswordRequired: 'Enter a new password.',
+      confirmPasswordRequired: 'Confirm the new password.',
+    },
+    passwordStrength: {
+      label: 'Password strength',
+      hint: 'Use at least 12 characters and three kinds of character.',
+    },
+  },
+
+  review: {
+    title: 'Review',
+  },
+
+  admin: {
+    title: 'Tenant administration',
+    placeholder: 'This console arrives in a later phase.',
+  },
+
+  flow: {
+    title: 'Verification journey',
+    welcome: 'Let us verify your identity',
+    resume: 'Continue your verification',
+    resumeSent: 'We have sent a link to your mobile number.',
+    steps: {
+      PHONE_OTP: 'Mobile number verification',
+      ID_VERIFICATION: 'Identity document verification',
+      LIVENESS: 'Liveness check',
+      FACE_MATCH: 'Face match',
+      QUESTIONNAIRE: 'Questionnaire',
+      PROOF_OF_ADDRESS: 'Proof of address',
+      E_SIGNATURE: 'Signature',
+      EMAIL_OTP: 'Email verification',
+      BRANCH_DETAILS: 'Branch selection',
+    },
+    otp: {
+      title: 'We sent a verification code to your mobile number',
+      description: 'We sent a {length}-digit code to {phone}.',
+      code: 'Verification code',
+      resend: 'Resend',
+      resendIn: 'You can resend in {seconds} seconds',
+      verify: 'Verify',
+      invalidCode: 'The code is not correct.',
+      expired: 'The code has expired. Request a new one.',
+    },
+    document: {
+      uploadTitle: 'Take a photo of your identity document',
+      uploadDescription: 'Take a photo of the front of your identity document.',
+      retake: 'Take again',
+      usePhoto: 'Use this photo',
+      qualityFailed: 'The photo quality is not good enough. Please take it again.',
+      blurry: 'The photo is blurry.',
+      glare: 'There is glare on the photo.',
+      poorExposure: 'The lighting on the photo is not right.',
+      noDocument: 'No identity document photo was found.',
+      reviewTitle: 'Check the details',
+      correctField: 'Correct',
+      correctedNotice: 'Your correction has been recorded.',
+    },
+    face: {
+      title: 'Face match',
+      description: 'Look at the camera.',
+      livenessPrompt: 'Keep your face inside the frame',
+      blinkPrompt: 'Blink once',
+      smilePrompt: 'Give a slight smile',
+      capturing: 'Capturing...',
+      failed: 'The verification failed. Please try again.',
+      notMatched: 'We could not match your face.',
+    },
+    questionnaire: {
+      title: 'Answer a few questions',
+      answer: 'Answer',
+      yes: 'Yes',
+      no: 'No',
+      other: 'Other',
+    },
+    branch: {
+      title: 'Choose a branch',
+      description: 'Choose the branch nearest to you.',
+      select: 'Select a branch',
+      fixed: 'Your branch has already been assigned.',
+    },
+    submit: {
+      title: 'Submit your details',
+      description: 'After you submit, your application will be reviewed.',
+      success: 'Your application has been submitted.',
+    },
+  },
+
+  errors: {
+    DOCUMENT_QUALITY_FAILED: 'The photo quality was not good enough.',
+    DOCUMENT_NOT_FOUND: 'No identity document photo was found.',
+    FACE_MISMATCH: 'We could not match your face.',
+    LIVENESS_FAILED: 'The liveness check failed.',
+    OTP_INVALID: 'The code is not correct.',
+    OTP_EXPIRED: 'The code has expired.',
+    OTP_ATTEMPTS_EXCEEDED: 'Too many incorrect codes were entered.',
+    STEP_ALREADY_COMPLETED: 'This step has already been completed.',
+    SESSION_EXPIRED: 'Your session has expired.',
+    RATE_LIMITED: 'Too many attempts. Please try again in a moment.',
+    VALIDATION_FAILED: 'Some details are not correct. See the fields below.',
+  },
+};
