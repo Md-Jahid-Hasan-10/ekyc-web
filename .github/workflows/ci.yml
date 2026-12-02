@@ -30,7 +30,17 @@ env:
   # is updated in the SAME commit that updates the mirror in
   # src/capture/qualityThresholds.json — otherwise the check fails, which is the
   # point.
-  CONTRACTS_REF: 'f7e4a84'
+  #
+  # THE SHA MUST BE THE FULL FORTY CHARACTERS. This is not a style preference.
+  # actions/checkout passes `ref` straight to git as a remote ref, and git can only
+  # fetch a remote ref by its full object name. A short SHA fails with:
+  #
+  #     fatal: couldn't find remote ref f7e4a84
+  #
+  # and the job dies with "The process '/usr/bin/git' failed with exit code 1" —
+  # a message that names neither the repository nor the ref, so the failure reads as
+  # a broken checkout rather than a seven-character string.
+  CONTRACTS_REF: 'f7e4a84395875dfe47a13bf125ba879ebb371e4e'
 
 jobs:
   build:
