@@ -113,6 +113,15 @@ export const routes: RouteObject[] = [
       {
         // The handoff. The bank hands the customer {webBaseUrl}/flow/{sessionId}?code=...
         // This route exchanges the code for a session token.
+        //
+        // <p><strong>WHY THIS ROUTE AND NOT A SPLAT ONE.</strong> React Router ranks a
+        // splat route ({@code flow/:sessionId/*}) ABOVE its static sibling
+        // ({@code flow/:sessionId}) — the splat always wins. So a table with both would
+        // route the bank's handoff URL to the flow container, and the handoff code would
+        // never be exchanged for a session token: the customer would arrive at the
+        // journey with no session at all. The handoff therefore owns the path outright,
+        // and the flow lives at {@code /flow}, where the session is resolved from the
+        // token the customer already holds.
         path: 'flow/:sessionId',
         element: (
           <Suspense fallback={<RouteFallback />}>
@@ -122,26 +131,9 @@ export const routes: RouteObject[] = [
       },
       {
         // The flow with no session id in the path. The session is resolved from the
-        // token the customer already holds.
+        // token the customer already holds — which is the whole point of keeping the
+        // token in memory.
         path: 'flow',
-        element: (
-          <Suspense fallback={<RouteFallback />}>
-            <FlowLayout />
-          </Suspense>
-        ),
-        children: [
-          {
-            index: true,
-            element: (
-              <Suspense fallback={<RouteFallback />}>
-                <FlowContainer />
-              </Suspense>
-            ),
-          },
-        ],
-      },
-      {
-        path: 'flow/:sessionId/*',
         element: (
           <Suspense fallback={<RouteFallback />}>
             <FlowLayout />

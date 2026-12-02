@@ -89,7 +89,32 @@ export function useSession(sessionId?: string): UseSessionResult {
         frameAncestors: state.frameAncestors ?? [],
       });
 
-      setSteps(state.enabledSteps, state.sessionId);
+      /*
+        The step list, WITH the completed flags reconciled against the server's own list
+        of completed step types.
+
+        <p><strong>WHY THE TWO ARE RECONCILED AND NOT TAKEN AS SENT.</strong> The server
+        sends the journey twice: as {@code enabledSteps} (the steps, in order, each with a
+        {@code completed} flag) and as {@code completedSteps} (the types the customer has
+        finished). The second is unambiguous — a list of types, nothing to interpret. The
+        first carries a boolean per step, and a server that sets the list but forgets the
+        flag would leave the client believing the customer had completed nothing: the
+        review screen would list no steps, and the flow's "already done" checks would
+        treat a finished journey as unfinished.
+
+        <p>So {@code completedSteps} is the authority, and the per-step flag is derived
+        from it. A step is completed if the server named it as completed OR flagged it as
+        completed — the union, so a server that populates only one of the two is still
+        understood correctly. Neither source is discarded: the union cannot lose
+        information, and it cannot invent a completion the server did not report.
+       */
+      const completedTypes = new Set(state.completedSteps);
+      const steps = state.enabledSteps.map((step) => ({
+        ...step,
+        completed: step.completed || completedTypes.has(step.type),
+      }));
+
+      setSteps(steps, state.sessionId);
 
       // The pointer follows the server's next step. If the server says the next step is at
       // index 3, the customer is on step 3 — not on whatever the local index happened to be.

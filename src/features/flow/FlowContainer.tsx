@@ -38,12 +38,24 @@ export function FlowContainer() {
   /**
    * The step the server says is next.
    *
-   * <p>When the server has not named one, the local index is used — but only as a
-   * fallback. The server's word is the authority; the local index exists so that a
-   * session whose state has not loaded yet renders something rather than nothing.
+   * <p><strong>WHY THIS IS NOT {@code session?.nextStep ?? steps[currentStepIndex]}.</strong>
+   * The nullish-coalescing operator treats the server's {@code null} next step the same
+   * as "the server has not answered yet" — but they mean opposite things. A null next
+   * step is the server saying <em>the journey is finished</em>; the local index is only a
+   * fallback for a session whose state has not loaded yet. With {@code ??}, a customer
+   * who finished every step fell back to the stale local list and was shown the last
+   * step again, forever — the submit screen never appeared and the customer could not
+   * submit at all.
+   *
+   * <p>So the server's word is read literally: if the server has loaded, its next step
+   * IS the answer, and a null one means there is no next step. Only before the server has
+   * answered does the local index stand in, so that a session whose state has not loaded
+   * renders something rather than nothing.
    */
   const activeStep =
-    session?.nextStep ?? steps[currentStepIndex] ?? null;
+    session === null
+      ? (steps[currentStepIndex] ?? null)
+      : session.nextStep;
 
   const onPassed = useCallback(() => {
     void refresh();

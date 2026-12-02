@@ -62,7 +62,10 @@ export function HandoffPage() {
         // is NOT a secret — it is in the URL the bank gave the customer — but the code is.
         setSearchParams({}, { replace: true });
 
-        navigate(`/flow/${response.sessionId}`, { replace: true });
+        // The flow lives at /flow, with no session id in the path. The session is
+        // identified by the token, which is in memory — the id in the URL was the
+        // handoff's business, not the journey's.
+        navigate('/flow', { replace: true });
       } catch {
         if (!cancelled) {
           setError(t('common.error'));
