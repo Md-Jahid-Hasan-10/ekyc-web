@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from '@/i18n';
 import { useStep } from '@/hooks/useStep';
 import { useCaptureStore } from '@/stores/captureStore';
+import type { StepComponentProps } from '../stepRegistry';
 import { StepShell } from '../StepShell';
 
 /**
@@ -17,13 +18,7 @@ export function FaceMatchStep({
   onPassed,
   onBack,
   onCancel,
-}: {
-  index: number;
-  total: number;
-  onPassed: () => void;
-  onBack?: () => void;
-  onCancel?: () => void;
-}) {
+}: StepComponentProps) {
   const { t } = useTranslation();
   const { submit, isSubmitting, errorMessage } = useStep('FACE_MATCH');
 

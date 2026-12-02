@@ -153,6 +153,7 @@ export const bn: MessageTree = {
     welcome: 'আপনার পরিচয় যাচাই করতে শুরু করুন',
     resume: 'আপনার প্রক্রিয়া চালিয়ে যান',
     resumeSent: 'আপনার মোবাইল নম্বরে একটি লিংক পাঠানো হয়েছে।',
+    stepUnknown: 'এই ধাপটি এখনো উপলব্ধ নয়।',
     steps: {
       PHONE_OTP: 'মোবাইল নম্বর যাচাই',
       ID_VERIFICATION: 'পরিচয়পত্র যাচাই',
@@ -329,6 +330,7 @@ export const en: MessageTree = {
     welcome: 'Let us verify your identity',
     resume: 'Continue your verification',
     resumeSent: 'We have sent a link to your mobile number.',
+    stepUnknown: 'This step is not available yet.',
     steps: {
       PHONE_OTP: 'Mobile number verification',
       ID_VERIFICATION: 'Identity document verification',

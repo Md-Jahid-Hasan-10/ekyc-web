@@ -1,5 +1,6 @@
 import { useTranslation } from '@/i18n';
 import { useFlowStore } from '@/stores/flowStore';
+import type { StepComponentProps } from '../stepRegistry';
 import { StepShell } from '../StepShell';
 
 /**
@@ -15,16 +16,14 @@ import { StepShell } from '../StepShell';
  * are not really done either. The customer sees a message rather than a blank screen,
  * and the bank sees a defined state rather than an unexplained gap in the progress
  * indicator.
+ *
+ * <p><strong>WHY IT READS ITS OWN TYPE FROM THE PROPS.</strong> The registry hands every
+ * step component the same props, including the step type. That means this component can
+ * go into the registry like any other, with no binding wrapper — and the wrapper would
+ * have been a component created at lookup time, which is exactly the thing that defeats
+ * React's identity checks.
  */
-export function UnsupportedStep({
-  stepType,
-  index,
-  total,
-}: {
-  stepType: string;
-  index: number;
-  total: number;
-}) {
+export function UnsupportedStep({ stepType, index, total }: StepComponentProps) {
   const { t } = useTranslation();
   const steps = useFlowStore((state) => state.steps);
 

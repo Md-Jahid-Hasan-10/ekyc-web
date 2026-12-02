@@ -3,6 +3,7 @@ import { useTranslation } from '@/i18n';
 import { useStep } from '@/hooks/useStep';
 import { useSessionStore } from '@/stores/sessionStore';
 import { ResendCountdown } from '@/components/ResendCountdown';
+import type { StepComponentProps } from '../stepRegistry';
 import { StepShell } from '../StepShell';
 
 /**
@@ -25,13 +26,7 @@ export function PhoneOtpStep({
   onPassed,
   onBack,
   onCancel,
-}: {
-  index: number;
-  total: number;
-  onPassed: () => void;
-  onBack?: () => void;
-  onCancel?: () => void;
-}) {
+}: StepComponentProps) {
   const { t } = useTranslation();
   const { submit, isSubmitting, errorMessage } = useStep('PHONE_OTP');
 

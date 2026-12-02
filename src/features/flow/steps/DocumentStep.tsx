@@ -4,6 +4,7 @@ import { useStep } from '@/hooks/useStep';
 import { useCaptureStore } from '@/stores/captureStore';
 import { useFlowStore } from '@/stores/flowStore';
 import type { QualityFailureReason } from '@/capture/quality';
+import type { StepComponentProps } from '../stepRegistry';
 import { StepShell } from '../StepShell';
 
 /**
@@ -24,13 +25,7 @@ export function DocumentStep({
   onPassed,
   onBack,
   onCancel,
-}: {
-  index: number;
-  total: number;
-  onPassed: () => void;
-  onBack?: () => void;
-  onCancel?: () => void;
-}) {
+}: StepComponentProps) {
   const { t } = useTranslation();
   const { submit, isSubmitting, errorMessage } = useStep('ID_VERIFICATION');
 
