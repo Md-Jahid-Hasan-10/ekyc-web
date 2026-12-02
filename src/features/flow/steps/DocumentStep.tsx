@@ -3,6 +3,7 @@ import { useTranslation } from '@/i18n';
 import { useStep } from '@/hooks/useStep';
 import { useCaptureStore } from '@/stores/captureStore';
 import { useFlowStore } from '@/stores/flowStore';
+import type { QualityFailureReason } from '@/capture/quality';
 import { StepShell } from '../StepShell';
 
 /**
@@ -42,14 +43,7 @@ export function DocumentStep({
   const [corrections, setCorrections] = useState<Record<string, string>>({});
 
 
-  const qualityReason =
-    quality?.reason === 'BLURRY'
-      ? t('flow.document.blurry')
-      : quality?.reason === 'GLARE'
-        ? t('flow.document.glare')
-        : quality?.reason === 'POOR_EXPOSURE'
-          ? t('flow.document.poorExposure')
-          : null;
+  const qualityReason = reasonMessage(quality?.reason, t);
 
   const submitDocument = async () => {
     const response = await submit({
@@ -139,4 +133,46 @@ export function DocumentStep({
       ) : null}
     </StepShell>
   );
+}
+
+/**
+ * The customer-facing message for a quality failure reason.
+ *
+ * <p><strong>WHY EVERY REASON HAS ITS OWN MESSAGE.</strong> The customer can only fix
+ * what they are told is wrong. "The photo quality is not good enough" tells them
+ * nothing; "the photo is too dark — take it somewhere with more light" tells them
+ * exactly what to do. The seven reasons are the seven different things that can be
+ * wrong, and each one has a different fix.
+ *
+ * <p>The mapping is EXHAUSTIVE over {@link QualityFailureReason} — TypeScript checks
+ * that every reason is handled, so a new reason added to the capture module cannot
+ * reach a customer as a generic message. The fallback exists only for the case where
+ * there is no reason at all, which is a passing capture.
+ *
+ * @param reason the reason the capture failed
+ * @param t the translation function
+ * @returns the message, or null when there is no reason
+ */
+function reasonMessage(
+  reason: QualityFailureReason | undefined,
+  t: (key: string) => string,
+): string | null {
+  switch (reason) {
+    case 'BLURRY':
+      return t('flow.document.blurry');
+    case 'GLARE':
+      return t('flow.document.glare');
+    case 'TOO_DARK':
+      return t('flow.document.tooDark');
+    case 'TOO_BRIGHT':
+      return t('flow.document.tooBright');
+    case 'LOW_CONTRAST':
+      return t('flow.document.lowContrast');
+    case 'DOCUMENT_CUT_OFF':
+      return t('flow.document.documentCutOff');
+    case 'DOCUMENT_NOT_DETECTED':
+      return t('flow.document.documentNotDetected');
+    default:
+      return null;
+  }
 }

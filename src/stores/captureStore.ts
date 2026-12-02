@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 
+import type { QualityFailureReason } from '@/capture/quality';
+
 /**
  * The camera and capture state.
  *
@@ -26,20 +28,42 @@ import { create } from 'zustand';
 /**
  * The quality assessment of a capture.
  *
- * <p>This mirrors the server's quality result (task 8.13) and the in-browser metrics from
- * task 8.16's {@code useCaptureQuality}.
+ * <p><strong>WHY THE REASON IS A TYPE AND NOT A STRING.</strong> The reason is what the
+ * customer is told to fix — "the photo is too dark", "the edge of the document is cut off"
+ * — and a string field would let a typo through to a customer-facing message that says
+ * nothing. The union is the seven reasons the capture module can report, and the i18n
+ * mapping has to cover every one of them.
+ *
+ * <p>These are the SPECIFIC reasons, not one generic "bad image". The umbrella reason code
+ * is the server's {@code DOCUMENT_QUALITY_FAILED}; these are its sub-reasons.
  */
 export interface CaptureQuality {
   /** Whether the capture passed the quality gate. */
   passed: boolean;
-  /** Why it failed, when it did. e.g. {@code BLURRY}, {@code GLARE}, {@code POOR_EXPOSURE}. */
-  reason?: string;
+  /** Why it failed, when it did. */
+  reason?: QualityFailureReason;
   /** The variance-of-Laplacian, the blur metric. Higher is sharper. */
   sharpness?: number;
-  /** The proportion of the frame that is blown out. */
+  /** The proportion of the document region that is blown out, the glare metric. */
   glareRatio?: number;
-  /** The mean luminance, the exposure metric. */
+  /** The mean luminance of the document region, the exposure metric. */
   exposure?: number;
+  /** The standard deviation of the luminance of the document region. */
+  exposureSpread?: number;
+  /** The standard deviation divided by the mean — the contrast metric. */
+  contrastRatio?: number;
+  /** Whether the document's quadrilateral was found. */
+  documentDetected?: boolean;
+  /**
+   * Whether the image was rectified by the auto-crop.
+   *
+   * <p><strong>WHY THIS IS RECORDED.</strong> The crop falls back to the un-cropped image
+   * when the detection fails, and a slightly crooked document beats a failed capture. But
+   * the server should know the image was NOT rectified — a document that went through
+   * un-flattened is a document the OCR will read less reliably, and that is worth knowing
+   * when a verification comes back wrong.
+   */
+  cropped?: boolean;
 }
 
 /**
