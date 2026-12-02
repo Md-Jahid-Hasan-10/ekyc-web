@@ -45,6 +45,9 @@ logs/
 # --- Test output ---
 junit.xml
 test-results/
+playwright-report/
+blob-report/
+.playwright/
 
 # --- OS ---
 .DS_Store

@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, createBrowserRouter, type RouteObject } from 'react-router-dom';
 import { hasSessionToken } from '@/stores/sessionStore';
+import { UnauthorizedHandler } from '@/App';
 
 /**
  * The route table.
@@ -80,7 +81,18 @@ function RouteFallback() {
 export const routes: RouteObject[] = [
   {
     path: '/',
-    element: <AppShell />,
+    element: (
+      <>
+        {/*
+          The 401 handler is mounted HERE — inside the router — because it calls
+          useNavigate, and useNavigate needs the router's React context. Mounting it
+          above RouterProvider (as App originally did) throws during render and blanks
+          the entire app. See the note on UnauthorizedHandler.
+        */}
+        <UnauthorizedHandler />
+        <AppShell />
+      </>
+    ),
     children: [
       {
         index: true,

@@ -1,0 +1,218 @@
+name: CI
+
+# Every push runs the whole gate. The reason this is not "on pull_request only" is that
+# the image is built and published from here, and a branch that has never been built is a
+# branch whose Dockerfile is broken.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# A new push to the same branch cancels the run in flight. Without this, a burst of
+# pushes burns the minutes quota on runs whose result nobody will read.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22'
+  # The image tag. On a branch build it is the short SHA, so every commit has exactly
+  # one image and the tag can never be ambiguous.
+  IMAGE_NAME: ekyc-web
+
+jobs:
+  build:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # Node 22, because the router pin is react-router-dom@7.18.7, which requires
+      # Node >= 20, and the Dockerfile uses node:22-alpine. If these three drift apart
+      # the build passes locally and fails in production — or worse, passes in CI and
+      # fails on a customer's handset.
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      # `npm ci`, not `npm install`. `ci` installs exactly what the lockfile says and
+      # FAILS if the lockfile and package.json disagree — which is the check that stops
+      # a dependency from silently drifting from what was tested.
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit and component tests
+        run: npm run test
+
+      # The missing-translation check. A missing Bangla string is a defect in the
+      # customer-facing product, not a follow-up ticket, so it fails the build.
+      - name: Check the i18n catalogue
+        run: npm run check:i18n
+
+      - name: Build
+        run: npm run build
+
+      # The image is built here and handed to the Playwright job as an artifact, so the
+      # smoke tests run against EXACTLY the image that would be deployed. Rebuilding it
+      # in the next job would test a different artifact.
+      - name: Build the Docker image
+        run: |
+          docker build \
+            --tag ${{ env.IMAGE_NAME }}:${{ github.sha }} \
+            --tag ${{ env.IMAGE_NAME }}:ci \
+            .
+
+      - name: Save the image for the smoke job
+        run: |
+          docker save \
+            ${{ env.IMAGE_NAME }}:${{ github.sha }} \
+            | gzip > web-image.tar.gz
+
+      - name: Upload the image
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-image
+          path: web-image.tar.gz
+          retention-days: 1
+
+  smoke:
+    name: Playwright smoke
+    runs-on: ubuntu-latest
+    needs: build
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The browsers have to be installed before the image is loaded, because the install
+      # is the slow part and it is independent of the image. Doing it after would just
+      # serialise two things that do not depend on each other.
+      - name: Install the Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Download the image
+        uses: actions/download-artifact@v4
+        with:
+          name: web-image
+
+      - name: Load the image
+        run: docker load --input web-image.tar.gz
+
+      # The container serves the built SPA on port 8080. The health check in the
+      # Dockerfile is on /healthz, which nginx answers without touching the app.
+      - name: Start the container
+        run: |
+          docker run --detach \
+            --name web \
+            --publish 8080:8080 \
+            ${{ env.IMAGE_NAME }}:${{ github.sha }}
+
+      - name: Wait for the container to be healthy
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://localhost:8080/healthz > /dev/null; then
+              echo "the app is up"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "the app did not become healthy in 30 seconds"
+          docker logs web
+          exit 1
+
+      # The smoke suite is NOT part of the 22-scenario acceptance gate — it is coverage
+      # that runs on every push so that a broken build is caught here rather than by a
+      # customer. It is deliberately small and fast; if it becomes slow or flaky people
+      # will start ignoring it, and then it is worse than not having it.
+      - name: Run the Playwright smoke tests
+        run: npx playwright test
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:8080
+
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+      - name: Container logs
+        if: failure()
+        run: docker logs web
+
+  image:
+    name: Push the image
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download the image
+        uses: actions/download-artifact@v4
+        with:
+          name: web-image
+
+      - name: Load the image
+        run: docker load --input web-image.tar.gz
+
+      # The tag is the short SHA, plus `latest` for the main branch. A SHA tag is
+      # immutable in practice — two commits cannot share one — so a deployment can always
+      # name exactly the code it came from.
+      - name: Log in to the container registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+            ghcr.io/${{ github.repository }}/${{ env.IMAGE_NAME }}:latest

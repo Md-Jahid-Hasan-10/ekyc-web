@@ -18,6 +18,12 @@
 # ---------------------------------------------------------------------------------------
 FROM node:22-alpine AS build
 
+# The working directory. It has to be set EXPLICITLY. Without it the build stage's working
+# directory is `/`, so `COPY . .` lands the source in `/`, `vite` writes its output to
+# `/dist`, and the next stage's `COPY --from=build /app/dist` fails with "not found" —
+# a build failure that only shows up in the image build, never in `npm run build` locally.
+WORKDIR /app
+
 # `npm ci` needs both the manifest and the lockfile, and nothing else. Copying them first
 # means the install layer is cached until a dependency actually changes — a source-only
 # change does not re-run the install.
