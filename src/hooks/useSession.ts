@@ -84,6 +84,9 @@ export function useSession(sessionId?: string): UseSessionResult {
         expiresAt: state.expiresAt ?? null,
         phoneLastDigits: state.phoneLastDigits ?? null,
         completedStepTypes: state.completedSteps,
+        // The tenant's allowed origins. These are the target origin of the status
+        // messages the app posts to its parent — see parentMessaging.
+        frameAncestors: state.frameAncestors ?? [],
       });
 
       setSteps(state.enabledSteps, state.sessionId);

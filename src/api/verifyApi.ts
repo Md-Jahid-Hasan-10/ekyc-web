@@ -60,6 +60,20 @@ export interface SessionStateResponse {
   recordId?: string;
   /** Which step the customer failed on, if the journey failed. */
   failedAtStep?: string | null;
+  /**
+   * The origins allowed to embed this flow, from the tenant's configuration.
+   *
+   * <p><strong>WHY THE CLIENT NEEDS THEM.</strong> The server uses them to set the
+   * {@code frame-ancestors} CSP, which is what actually prevents a rogue site from
+   * framing the flow. But the client needs them too — as the {@code targetOrigin} of the
+   * status messages the app posts to its parent. A {@code postMessage} with {@code '*'}
+   * would deliver the customer's progress to whatever window happens to be the parent,
+   * so the message is addressed to an explicit origin or not sent at all.
+   *
+   * <p>Absent until the server's task 4.9 sends it. When it is absent, no status
+   * message is posted — the journey works, the bank just does not get told.
+   */
+  frameAncestors?: string[];
 }
 
 /**

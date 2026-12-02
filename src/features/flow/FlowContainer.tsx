@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useSession } from '@/hooks/useSession';
 import { useFlowStore } from '@/stores/flowStore';
@@ -6,6 +6,7 @@ import { useSessionStore } from '@/stores/sessionStore';
 import { useTranslation } from '@/i18n';
 import { ResumePanel } from './ResumePanel';
 import { stepComponentFor } from './stepRegistry';
+import { postStatusToParent, type FlowStatus } from './parentMessaging';
 
 /**
  * The flow container.
@@ -31,6 +32,7 @@ export function FlowContainer() {
   const currentStepIndex = useFlowStore((state) => state.currentStepIndex);
   const setCurrentStepIndex = useFlowStore((state) => state.setCurrentStepIndex);
   const clearSession = useSessionStore((state) => state.clear);
+  const frameAncestors = useSessionStore((state) => state.frameAncestors);
 
   /**
    * The step the server says is next.
@@ -45,6 +47,73 @@ export function FlowContainer() {
   const onPassed = useCallback(() => {
     void refresh();
   }, [refresh]);
+
+  /**
+   * The last status posted to the parent.
+   *
+   * <p><strong>WHY THE REPORT IS NOT POSTED FROM THE RENDER.</strong> A render is not a
+   * side effect, and React may render without committing. The report is posted from an
+   * effect, and this ref records what was already posted so that a re-render with the
+   * same step does not post a second time — the bank should get one message per step,
+   * not one per render.
+   */
+  const lastPosted = useRef<string | null>(null);
+
+  /**
+   * The status of the journey, as the parent is told about it.
+   *
+   * <p>Three shapes, and nothing else: which step the customer is on, that the journey
+   * is done, or that it failed. The payload never carries the customer's reference,
+   * their phone, or their document — see {@code parentMessaging}.
+   *
+   * <p><strong>WHY "DONE" IS READ FROM THE SESSION AND NOT FROM A MISSING STEP.</strong> A
+   * missing step looks the same before the session loads and after the last step passes.
+   * Deriving "the journey is complete" from that would tell the bank the customer
+   * finished before they had started. The session's own status is the authority — it is
+   * the server's word on where the customer is — and while the session is still loading
+   * there is no status to report, so none is.
+   */
+  const status: FlowStatus | null = useMemo(() => {
+    if (session === null) {
+      return null;
+    }
+
+    if (session.status === 'COMPLETED' || session.status === 'SUBMITTED') {
+      return { type: 'completed' };
+    }
+
+    if (session.status === 'FAILED') {
+      return {
+        type: 'failed',
+        stepType: session.failedAtStep ?? 'UNKNOWN',
+      };
+    }
+
+    if (activeStep === null) {
+      return null;
+    }
+
+    return { type: 'step', stepType: activeStep.type, index: activeStep.index };
+  }, [session, activeStep]);
+
+  useEffect(() => {
+    if (status === null) {
+      return;
+    }
+
+    // The key is what the bank would act on. For a step, that is the step itself; for
+    // the end of the journey, it is the end. A repeated key means the bank has already
+    // been told, so the message is not repeated.
+    const key =
+      status.type === 'step' ? `step:${status.stepType}:${status.index}` : status.type;
+
+    if (lastPosted.current === key) {
+      return;
+    }
+    lastPosted.current = key;
+
+    postStatusToParent(status, frameAncestors);
+  }, [status, frameAncestors]);
 
   /**
    * Goes back to the previous step.

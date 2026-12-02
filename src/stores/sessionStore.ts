@@ -62,6 +62,18 @@ export interface SessionState {
   phoneLastDigits: string | null;
   /** The step types the customer has already completed. */
   completedStepTypes: string[];
+  /**
+   * The origins allowed to embed this flow, from the tenant's configuration.
+   *
+   * <p><strong>WHY THIS IS IN THE STORE AND NOT COMPUTED.</strong> It comes from the
+   * server with the session, and it is the target origin of the status messages the app
+   * posts to its parent. It is a list of ORIGINS — not PII — so it is safe to hold here,
+   * unlike the token.
+   *
+   * <p>Empty until the server sends it (task 4.9). While it is empty, no status message
+   * is posted to the parent — the journey still works, the bank just does not get told.
+   */
+  frameAncestors: string[];
 }
 
 /** The initial state — no session. */
@@ -75,6 +87,7 @@ const INITIAL_SESSION: SessionState = {
   expiresAt: null,
   phoneLastDigits: null,
   completedStepTypes: [],
+  frameAncestors: [],
 };
 
 /**
@@ -111,6 +124,9 @@ export const useSessionStore = create<SessionStore>((set) => ({
       // server's list, and merging would keep steps completed in a session that has since
       // been replaced by a different one.
       completedStepTypes: session.completedStepTypes ?? [],
+      // The allowed origins are replaced for the same reason — they belong to the
+      // session, and a resumed session may be against a different tenant's config.
+      frameAncestors: session.frameAncestors ?? [],
     })),
 
   setCurrentStep: (step) => set((state) => ({ ...state, ...step })),
