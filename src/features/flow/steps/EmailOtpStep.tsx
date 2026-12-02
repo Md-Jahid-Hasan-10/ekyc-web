@@ -1,8 +1,6 @@
-import { useState } from 'react';
-import { useTranslation } from '@/i18n';
-import { useStep } from '@/hooks/useStep';
 import type { StepComponentProps } from '../stepRegistry';
-import { StepShell } from '../StepShell';
+import { OtpStep } from './OtpStep';
+import { EMAIL_CHANNEL } from './otpChannels';
 
 /**
  * The {@code EMAIL_OTP} step.
@@ -11,92 +9,22 @@ import { StepShell } from '../StepShell';
  * contact detail, and only a VERIFIED contact is a deliverable address — see decision
  * D27. An email the bank passed at session creation is stored but not deliverable, so it
  * has to be proven the same way the phone is.
+ *
+ * <p><strong>Why this is a wrapper and not a copy.</strong> The step is the shared
+ * {@link OtpStep} with the email channel's description. The behaviour lives in one place,
+ * so a fix to the OTP flow reaches both channels.
  */
-export function EmailOtpStep({
-  index,
-  total,
-  onPassed,
-  onBack,
-  onCancel,
-}: StepComponentProps) {
-  const { t } = useTranslation();
-  const { submit, isSubmitting, errorMessage } = useStep('EMAIL_OTP');
-
-  const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [codeSent, setCodeSent] = useState(false);
-
-
-  const sendCode = async () => {
-    const response = await submit({ email });
-    if (response !== null) {
-      setCodeSent(true);
-    }
-  };
-
-  const verifyCode = async () => {
-    const response = await submit({ email, otp: code });
-    if (response !== null && (response.passed || response.alreadyCompleted === true)) {
-      onPassed();
-    }
-  };
-
-  if (!codeSent) {
-    return (
-      <StepShell
-        stepType="EMAIL_OTP"
-        index={index}
-        total={total}
-        error={errorMessage ?? null}
-        canGoBack={onBack !== undefined}
-        onBack={onBack}
-        onCancel={onCancel}
-        submitLabel={t('flow.otp.resend')}
-        busy={isSubmitting}
-        onSubmit={() => void sendCode()}
-      >
-        <div className="field">
-          <label htmlFor="email">{t('common.reference')}</label>
-          <input
-            id="email"
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </div>
-      </StepShell>
-    );
-  }
-
+export function EmailOtpStep(props: StepComponentProps) {
   return (
-    <StepShell
-      stepType="EMAIL_OTP"
-      index={index}
-      total={total}
-      error={errorMessage ?? null}
-      canGoBack={onBack !== undefined}
-      onBack={onBack}
-      onCancel={onCancel}
-      submitLabel={t('flow.otp.verify')}
-      busy={isSubmitting}
-      onSubmit={() => void verifyCode()}
-    >
-      <p>{t('flow.otp.description', { length: 6, phone: email })}</p>
-
-      <div className="field">
-        <label htmlFor="emailOtp">{t('flow.otp.code')}</label>
-        <input
-          id="emailOtp"
-          type="text"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          maxLength={6}
-          value={code}
-          onChange={(event) => setCode(event.target.value)}
-        />
-      </div>
-    </StepShell>
+    <OtpStep
+      spec={EMAIL_CHANNEL}
+      index={props.index}
+      total={props.total}
+      onPassed={props.onPassed}
+      onBack={props.onBack}
+      onCancel={props.onCancel}
+    />
   );
 }
+
+export default EmailOtpStep;
