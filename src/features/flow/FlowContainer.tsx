@@ -6,6 +6,7 @@ import { useSessionStore } from '@/stores/sessionStore';
 import { useTranslation } from '@/i18n';
 import { ResumePanel } from './ResumePanel';
 import { stepComponentFor } from './stepRegistry';
+import { SubmitStep } from './SubmitStep';
 import { postStatusToParent, type FlowStatus } from './parentMessaging';
 
 /**
@@ -49,6 +50,20 @@ export function FlowContainer() {
   }, [refresh]);
 
   /**
+   * The customer has submitted. The session is refetched so the screen becomes the
+   * confirmation.
+   *
+   * <p><strong>WHY THE SESSION IS REFETCHED RATHER THAN SWAPPED LOCALLY.</strong> The
+   * server's status is the authority on whether the application exists. The client could
+   * set a local flag, but then the flag would be a second source of truth about a fact
+   * only the server has — and a reload would lose it, showing the review screen again to
+   * a customer who has already submitted. The refetch asks the server what happened.
+   */
+  const onSubmitted = useCallback(() => {
+    void refresh();
+  }, [refresh]);
+
+  /**
    * The last status posted to the parent.
    *
    * <p><strong>WHY THE REPORT IS NOT POSTED FROM THE RENDER.</strong> A render is not a
@@ -72,13 +87,19 @@ export function FlowContainer() {
    * finished before they had started. The session's own status is the authority — it is
    * the server's word on where the customer is — and while the session is still loading
    * there is no status to report, so none is.
+   *
+   * <p><strong>WHY THE SUBMITTED STATUS IS THE CONTRACT'S {@code PENDING_MAKER}.</strong> A
+   * submitted application is one waiting for a maker to review it. That is the contract's
+   * name for it, and the client uses the contract's names rather than inventing a
+   * friendlier one — a name that is not in the enum is a name the server will never send
+   * and the check will never pass.
    */
   const status: FlowStatus | null = useMemo(() => {
     if (session === null) {
       return null;
     }
 
-    if (session.status === 'COMPLETED' || session.status === 'SUBMITTED') {
+    if (session.status === 'PENDING_MAKER' || session.status === 'PENDING_CHECKER') {
       return { type: 'completed' };
     }
 
@@ -170,12 +191,31 @@ export function FlowContainer() {
     );
   }
 
+  /**
+   * Whether the journey has been submitted.
+   *
+   * <p><strong>WHY "NO NEXT STEP" IS NOT "SUBMITTED".</strong> The server names no next
+   * step in two situations: the customer has finished every step and may now submit, or
+   * the customer has already submitted. Telling a customer who has merely finished
+   * "your application has been submitted" would be a lie — nothing was submitted, and the
+   * bank has no application to review. The session's status tells the two apart.
+   */
+  const isSubmitted =
+    session?.status === 'PENDING_MAKER' || session?.status === 'PENDING_CHECKER';
+
   if (activeStep === null) {
-    return (
-      <div>
-        <p>{t('flow.submit.success')}</p>
-      </div>
-    );
+    // Already submitted — the confirmation. Nothing more to do, and no button that
+    // could submit a second time.
+    if (isSubmitted) {
+      return (
+        <div role="status">
+          <p>{t('flow.submit.success')}</p>
+        </div>
+      );
+    }
+
+    // Every step is done and the customer may submit. This is the review screen.
+    return <SubmitStep onSubmitted={onSubmitted} onCancel={onCancel} />;
   }
 
   const index = activeStep.index;
