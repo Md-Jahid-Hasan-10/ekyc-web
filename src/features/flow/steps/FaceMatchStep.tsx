@@ -20,7 +20,7 @@ export function FaceMatchStep({
   onCancel,
 }: StepComponentProps) {
   const { t } = useTranslation();
-  const { submit, isSubmitting, errorMessage } = useStep('FACE_MATCH');
+  const { submit, isSubmitting, error, errorMessage } = useStep('FACE_MATCH');
 
   const metadata = useCaptureStore((state) => state.metadata);
 
@@ -54,7 +54,16 @@ export function FaceMatchStep({
     >
       <p>{t('flow.face.description')}</p>
 
-      {errorMessage === t('errors.FACE_MISMATCH') ? (
+      {/*
+        The face-match failure is the one error the customer must not be told about
+        directly. MASTER.md 10.8: a customer told "your face did not match" is a
+        customer-service incident and a potential discrimination complaint. So the
+        message says the verification could not be completed and that the bank will be
+        in touch. The reason code stays internal — it is matched here on the CODE, not
+        on the translated message, so changing the wording can never silently break
+        which error this branch handles.
+      */}
+      {error?.is('FACE_MISMATCH') === true ? (
         <p className="field__note">{t('flow.face.notMatched')}</p>
       ) : null}
 
