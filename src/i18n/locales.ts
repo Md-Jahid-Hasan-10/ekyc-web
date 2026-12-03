@@ -204,7 +204,8 @@ export const bn: MessageTree = {
       smilePrompt: 'হালকা হাসি দিন',
       capturing: 'ছবি নেওয়া হচ্ছে...',
       failed: 'যাচাইকরণ ব্যর্থ হয়েছে। আবার চেষ্টা করুন।',
-      notMatched: 'আপনার মুখের মিল পাওয়া যায়নি।',
+      notMatched:
+        'যাচাইকরণ সম্পূর্ণ করা যায়নি। ব্যাংকের প্রতিনিধি আপনার সাথে যোগাযোগ করবেন।',
     },
     questionnaire: {
       title: 'কিছু প্রশ্নের উত্তর দিন',
@@ -229,7 +230,7 @@ export const bn: MessageTree = {
   errors: {
     DOCUMENT_QUALITY_FAILED: 'ছবির মান ঠিক মতো হয়নি।',
     DOCUMENT_NOT_FOUND: 'পরিচয়পত্রের ছবি পাওয়া যায়নি।',
-    FACE_MISMATCH: 'মুখের মিল পাওয়া যায়নি।',
+    FACE_MISMATCH: 'যাচাইকরণ সম্পূর্ণ করা যায়নি। ব্যাংকের প্রতিনিধি আপনার সাথে যোগাযোগ করবেন।',
     LIVENESS_FAILED: 'জীবিত সত্যায়ন ব্যর্থ হয়েছে।',
     OTP_INVALID: 'কোডটি সঠিক নয়।',
     OTP_EXPIRED: 'কোডের মেয়াদ শেষ।',
@@ -384,7 +385,8 @@ export const en: MessageTree = {
       smilePrompt: 'Give a slight smile',
       capturing: 'Capturing...',
       failed: 'The verification failed. Please try again.',
-      notMatched: 'We could not match your face.',
+      notMatched:
+        'We could not complete the verification. A bank representative will contact you.',
     },
     questionnaire: {
       title: 'Answer a few questions',
@@ -409,7 +411,7 @@ export const en: MessageTree = {
   errors: {
     DOCUMENT_QUALITY_FAILED: 'The photo quality was not good enough.',
     DOCUMENT_NOT_FOUND: 'No identity document photo was found.',
-    FACE_MISMATCH: 'We could not match your face.',
+    FACE_MISMATCH: 'We could not complete the verification. A bank representative will contact you.',
     LIVENESS_FAILED: 'The liveness check failed.',
     OTP_INVALID: 'The code is not correct.',
     OTP_EXPIRED: 'The code has expired.',
