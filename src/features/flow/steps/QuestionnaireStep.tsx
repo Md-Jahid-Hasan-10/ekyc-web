@@ -43,7 +43,7 @@ export function QuestionnaireStep({
   onBack,
   onCancel,
 }: StepComponentProps) {
-  const { t } = useTranslation();
+  const { t, numeral } = useTranslation();
   const { config, submit, isSubmitting, errorMessage } = useStep('QUESTIONNAIRE');
 
   const questionnaire = useMemo(() => readQuestionnaire(config), [config]);
@@ -161,6 +161,7 @@ export function QuestionnaireStep({
           control={control}
           errors={errors}
           t={t}
+          numeral={numeral}
         />
       ))}
 
@@ -178,13 +179,14 @@ interface QuestionFieldProps {
   question: Question;
   control: ReturnType<typeof useForm<Answers>>['control'];
   errors: ReturnType<typeof useForm<Answers>>['formState']['errors'];
-  t: (key: string) => string;
+  t: (key: string, params?: Record<string, string | number>) => string;
+  numeral: (value: string | number) => string;
 }
 
 /**
  * One question, rendered according to its answer type.
  */
-function QuestionField({ question, control, errors, t }: QuestionFieldProps) {
+function QuestionField({ question, control, errors, t, numeral }: QuestionFieldProps) {
   const error = errors[question.id];
 
   return (
@@ -197,7 +199,7 @@ function QuestionField({ question, control, errors, t }: QuestionFieldProps) {
       <Controller
         name={question.id}
         control={control}
-        rules={rulesFor(question, t)}
+        rules={rulesFor(question, t, numeral)}
         render={({ field }) => (
           <QuestionInput
             question={question}
@@ -390,10 +392,18 @@ function QuestionInput({
  * customer can never satisfy it, because the only two answers are "Yes" and "No". A
  * required boolean gets a validator that asks the right question: has the customer
  * chosen either way?
+ *
+ * <p><strong>WHY THE LIMITS ARE INTERPOLATED RATHER THAN BAKED INTO THE MESSAGE.</strong>
+ * "Your answer is too short" tells the customer that something is wrong and nothing about
+ * how to fix it. "Write at least 3 characters" tells them exactly what to do. The limit
+ * is the server's, so it is passed in as a parameter and the message carries a
+ * {@code {min}} or {@code {max}} placeholder — which is also why the number is a Bangla
+ * numeral in the Bangla locale.
  */
 function rulesFor(
   question: Question,
-  t: (key: string) => string,
+  t: (key: string, params?: Record<string, string | number>) => string,
+  numeral: (value: string | number) => string,
 ): Record<string, unknown> {
   const rules: Record<string, unknown> = {};
 
@@ -420,36 +430,52 @@ function rulesFor(
         }
         rules['required'] = validation.message ?? t('flow.questionnaire.required');
         break;
-      case 'MIN_LENGTH':
+      case 'MIN_LENGTH': {
+        const limit = Number(validation.value);
         rules['minLength'] = {
-          value: Number(validation.value),
-          message: validation.message ?? t('flow.questionnaire.minLength'),
+          value: limit,
+          message:
+            validation.message ??
+            t('flow.questionnaire.minLength', { min: numeral(limit) }),
         };
         break;
-      case 'MAX_LENGTH':
+      }
+      case 'MAX_LENGTH': {
+        const limit = Number(validation.value);
         rules['maxLength'] = {
-          value: Number(validation.value),
-          message: validation.message ?? t('flow.questionnaire.maxLength'),
+          value: limit,
+          message:
+            validation.message ??
+            t('flow.questionnaire.maxLength', { max: numeral(limit) }),
         };
         break;
+      }
       case 'PATTERN':
         rules['pattern'] = {
           value: new RegExp(String(validation.value)),
           message: validation.message ?? t('flow.questionnaire.invalid'),
         };
         break;
-      case 'MIN':
+      case 'MIN': {
+        const limit = Number(validation.value);
         rules['min'] = {
-          value: Number(validation.value),
-          message: validation.message ?? t('flow.questionnaire.min'),
+          value: limit,
+          message:
+            validation.message ??
+            t('flow.questionnaire.min', { min: numeral(limit) }),
         };
         break;
-      case 'MAX':
+      }
+      case 'MAX': {
+        const limit = Number(validation.value);
         rules['max'] = {
-          value: Number(validation.value),
-          message: validation.message ?? t('flow.questionnaire.max'),
+          value: limit,
+          message:
+            validation.message ??
+            t('flow.questionnaire.max', { max: numeral(limit) }),
         };
         break;
+      }
       default:
         break;
     }

@@ -132,7 +132,7 @@ describe('SubmitStep', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText('কিছু তথ্য সঠিক নয়। নিচের ক্ষেত্রগুলো দেখুন।'),
+        screen.getByText('কিছু তথ্য ঠিক নেই। নিচের ক্ষেত্রগুলো দেখে আবার পূরণ করুন।'),
       ).toBeInTheDocument();
     });
     expect(onSubmitted).not.toHaveBeenCalled();

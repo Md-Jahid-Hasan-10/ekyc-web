@@ -25,7 +25,7 @@ import type { StepComponentProps } from './stepRegistry';
  * and tells the bank which step to look at.
  */
 export function UnknownStep({ stepType, index, total }: StepComponentProps) {
-  const { t } = useTranslation();
+  const { t, numeral } = useTranslation();
 
   // The step type is rendered as a plain string rather than through the translation
   // catalogue. It is a server-side identifier — a bank's own step type, which this
@@ -35,7 +35,10 @@ export function UnknownStep({ stepType, index, total }: StepComponentProps) {
   return (
     <section className="step">
       <p className="step__progress">
-        {t('common.step')} {index + 1} {t('common.of')} {total}
+        {t('common.stepOf', {
+          current: numeral(index + 1),
+          total: numeral(total),
+        })}
       </p>
       <h2 className="step__title">{stepType}</h2>
       <p>{t('flow.stepUnknown')}</p>

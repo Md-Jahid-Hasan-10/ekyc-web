@@ -21,7 +21,7 @@ export function ResendCountdown({
   /** Called when the customer asks for a new code. */
   onResend: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, numeral } = useTranslation();
   const [remaining, setRemaining] = useState(seconds);
 
   useEffect(() => {
@@ -40,7 +40,7 @@ export function ResendCountdown({
   if (remaining > 0) {
     return (
       <p className="flow-countdown" aria-live="polite">
-        {t('flow.otp.resendIn', { seconds: remaining })}
+        {t('flow.otp.resendIn', { seconds: numeral(remaining) })}
       </p>
     );
   }

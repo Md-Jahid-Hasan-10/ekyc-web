@@ -1,18 +1,22 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-import {
-  DEFAULT_LOCALE,
-  LOCALES,
-  LOCALE_NAMES,
-  bn,
-  en,
-  type Locale,
-  type MessageTree,
-} from './locales';
+import { DEFAULT_LOCALE, LOCALES, LOCALE_NAMES, type Locale, type MessageTree } from './locales/types';
+import { bn } from './locales/bn';
+import { en } from './locales/en';
+import { toBanglaDigits } from './numerals';
 
 export { DEFAULT_LOCALE, LOCALES, LOCALE_NAMES };
 export type { Locale, MessageTree };
 
-/** The catalogues, keyed by locale. */
+/**
+ * The catalogues, keyed by locale.
+ *
+ * <p><strong>WHY THE IMPORTS ARE STATIC AND NOT A DIRECTORY SCAN.</strong> A glob
+ * ({@code import.meta.glob}) would pick up a new locale directory without anyone
+ * remembering to register it here — and then the i18n check script, which reads the
+ * catalogues out of the source, would not know about it either. The two facts that have
+ * to agree (the runtime's catalogue and the script's view of it) are kept in step by
+ * both naming the same two files explicitly.
+ */
 const CATALOGUES: Record<Locale, MessageTree> = { bn, en };
 
 /**
@@ -110,6 +114,18 @@ export interface I18nContextValue {
   locale: Locale;
   /** Translates a key in the current locale. */
   t: (key: string, params?: TranslationParams) => string;
+  /**
+   * Writes a number the way the current locale writes numbers.
+   *
+   * <p><strong>WHY THIS IS ON THE CONTEXT RATHER THAN A FREE FUNCTION.</strong> The
+   * digits a number is written in depend on the LOCALE, not on the call site. A
+   * component that called {@code toBanglaDigits} directly would have to remember to
+   * check the locale first, and every call site that forgot would show Bangla digits to
+   * an English reader. Putting it here means the conversion is right by construction:
+   * the same call site produces {@code ধাপ ৩ এর ৫} in Bangla and {@code Step 3 of 5} in
+   * English, with no condition at the call site at all.
+   */
+  numeral: (value: string | number) => string;
   /** Switches the locale. */
   setLocale: (locale: Locale) => void;
   /** Every locale, in switcher order. */
@@ -136,6 +152,7 @@ export function I18nProvider({
     () => ({
       locale,
       t: (key, params) => translate(locale, key, params),
+      numeral: (number) => (locale === 'bn' ? toBanglaDigits(number) : String(number)),
       setLocale,
       locales: LOCALES,
       localeNames: LOCALE_NAMES,
