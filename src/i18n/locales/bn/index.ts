@@ -109,6 +109,113 @@ export const bn: MessageTree = {
 
   review: {
     title: 'পর্যালোচনা',
+
+    /*
+     * THE REVIEWER'S STRINGS (task 9.12).
+     *
+     * <p><strong>WHY THE REVIEWER'S COPY IS IN THE SAME CATALOGUE AS THE CUSTOMER'S.</strong>
+     * The reviewer app and the customer flow are two modes of one bundle, and they share
+     * one translation machinery, one locale switcher and one check script. Splitting the
+     * catalogues would mean two sets of files to keep in step for no gain.
+     *
+     * <p><strong>AND WHY THERE IS NO FREE-TEXT REJECT REASON.</strong> The reason code is
+     * a select. A reviewer types a comment for the CASE FILE; the customer's message is
+     * built from the reason code, so no reviewer sentence can reach them.
+     */
+    connection: {
+      title: 'সংযোগ',
+      apiKey: 'ব্যাংকের API কী',
+      staffToken: 'আপনার স্টাফ টোকেন',
+      hint: 'API কী কেসের তালিকা পড়ে। স্টাফ টোকেন সিদ্ধান্ত লিখে — চার চোখের নিয়ম মানুষের জন্য, তাই সিদ্ধান্তের জন্য ব্যাংকের কী নয়, আপনার নিজের টোকেন লাগবে।',
+    },
+
+    queue: {
+      title: 'পর্যালোচনার অপেক্ষায় থাকা কেস',
+      filters: 'ছাঁকনি',
+      filterStatus: 'অবস্থা',
+      filterRisk: 'ঝুঁকির মাত্রা',
+      filterBranch: 'শাখা',
+      filterAgeDays: 'বয়স (দিন)',
+      filterFrom: 'জমার শুরু',
+      filterTo: 'জমার শেষ',
+      anyStatus: 'সব অবস্থা',
+      anyRisk: 'সব মাত্রা',
+      anyBranch: 'সব শাখা',
+      anyAge: 'সব বয়স',
+      clearFilters: 'ছাঁকনি মুছুন',
+      loading: 'কেস লোড হচ্ছে…',
+      loadFailed: 'কেস লোড করা যায়নি।',
+      empty: 'পর্যালোচনার অপেক্ষায় কোনো কেস নেই।',
+      emptyFiltered: 'এই ছাঁকনির সঙ্গে মেলে এমন কোনো কেস নেই। পুরো তালিকা দেখতে ছাঁকনি মুছুন।',
+      columnCustomer: 'গ্রাহক',
+      columnStatus: 'অবস্থা',
+      columnRisk: 'ঝুঁকি',
+      columnBranch: 'শাখা',
+      columnSubmitted: 'জমার সময়',
+      columnAge: 'বয়স',
+      pagination: 'পৃষ্ঠা',
+      previousPage: 'আগের পৃষ্ঠা',
+      nextPage: 'পরের পৃষ্ঠা',
+      pageNumber: 'পৃষ্ঠা {page}',
+    },
+
+    detail: {
+      title: 'কেস',
+      customer: 'গ্রাহকের তথ্য',
+      customerReference: 'গ্রাহকের পরিচিতি',
+      status: 'অবস্থা',
+      riskGrade: 'ঝুঁকির মাত্রা',
+      branch: 'শাখা',
+      phone: 'ফোন',
+      email: 'ইমেইল',
+      submitted: 'জমার সময়',
+      verdict: 'চূড়ান্ত সিদ্ধান্ত',
+      undecided: 'এখনো সিদ্ধান্ত হয়নি',
+      completedSteps: 'সম্পন্ন ধাপ',
+      noSteps: 'কোনো ধাপ সফল হয়নি।',
+      failedAt: '{step} ধাপে প্রক্রিয়া ব্যর্থ হয়েছিল।',
+      reviewers: 'পর্যালোচক',
+      noReviewers: 'এই কেসটি কেউ এখনো পর্যালোচনা করেননি।',
+      role: 'ভূমিকা',
+      action: 'কাজ',
+      reviewer: 'পর্যালোচক',
+      reasonCode: 'কারণ কোড',
+      decidedAt: 'সিদ্ধান্তের সময়',
+      trail: 'সিদ্ধান্তের ইতিহাস',
+      emptyTrail: 'সিদ্ধান্তের ইতিহাস খালি।',
+      decision: 'সিদ্ধান্ত',
+      noReasonCode: 'কারণ কোড নেই',
+      comment: 'কেস ফাইলের জন্য মন্তব্য',
+      commentHint: 'এই মন্তব্য কেস ফাইলেই থাকে। গ্রাহককে কারণ কোড জানানো হয়, এই লেখা নয়।',
+      approve: 'অনুমোদন',
+      reject: 'প্রত্যাখ্যান',
+      confirmReject: '{code} কারণ কোড দিয়ে এই কেসটি প্রত্যাখ্যান করবেন? গ্রাহককে জানানো হবে, এবং কেসটি আর খোলা যাবে না।',
+      shortcutHint: 'শর্টকাট: অনুমোদনের জন্য {approve}, প্রত্যাখ্যানের জন্য {reject}।',
+      nothingSelected: 'পর্যালোচনা করতে তালিকা থেকে একটি কেস বেছে নিন।',
+      needsToken: 'সিদ্ধান্ত লিখতে আপনার স্টাফ টোকেন লাগবে।',
+      approved: 'অনুমোদন করা হয়েছে। কেসটি এখন {status}।',
+      rejected: 'প্রত্যাখ্যান করা হয়েছে। কেসটি এখন {status}।',
+      recorded: 'সার্ভার আপনার টোকেনের পরিচয়ের সঙ্গে সিদ্ধান্তটি রেকর্ড করেছে।',
+      reasonCodesFromServer: 'কারণ কোডগুলো সার্ভার থেকে নেওয়া হয়েছে।',
+      reasonCodesFallback: 'সার্ভারে পৌঁছানো যায়নি, তাই অন্তর্নির্মিত কারণ কোডের তালিকা দেখানো হচ্ছে। এটি সার্ভারের তালিকার সঙ্গে হুবহু মিলতে হবে।',
+    },
+
+    status: {
+      PENDING_MAKER: 'নির্মাতার অপেক্ষায়',
+      PENDING_CHECKER: 'যাচাইকারীর অপেক্ষায়',
+      ACCEPTED: 'গ্রহণ করা হয়েছে',
+      REJECTED: 'প্রত্যাখ্যান করা হয়েছে',
+      IN_PROGRESS: 'চলমান',
+      FAILED: 'ব্যর্থ',
+      ABANDONED: 'পরিত্যাগ করা হয়েছে',
+    },
+
+    risk: {
+      LOW: 'কম',
+      MEDIUM: 'মাঝারি',
+      HIGH: 'বেশি',
+      CRITICAL: 'অত্যন্ত বেশি',
+    },
   },
 
   admin: {

@@ -45,6 +45,14 @@ const FlowContainer = lazy(() => import('@/features/flow/FlowContainer'));
 const ReviewLayout = lazy(() => import('@/features/review/ReviewLayout'));
 
 /**
+ * The reviewer's queue — the case list and the case detail.
+ *
+ * <p>Lazy for the same reason as the layout: a customer must never download the
+ * reviewer's diff viewer, and a reviewer must never download the camera code.
+ */
+const ReviewQueuePage = lazy(() => import('@/features/review/ReviewQueuePage'));
+
+/**
  * The tenant admin app. A placeholder for Phase 4 — but it is a ROUTE, not a 404, so that
  * the admin console has an address before it has a body.
  */
@@ -157,6 +165,19 @@ export const routes: RouteObject[] = [
             <ReviewLayout />
           </Suspense>
         ),
+        children: [
+          {
+            // The reviewer's queue. It is the INDEX route of the review tree, so
+            // `/review` opens the list rather than a blank layout with no way into
+            // it — a reviewer who types the URL expects to see the work.
+            index: true,
+            element: (
+              <Suspense fallback={<RouteFallback />}>
+                <ReviewQueuePage />
+              </Suspense>
+            ),
+          },
+        ],
       },
       {
         path: 'admin/*',

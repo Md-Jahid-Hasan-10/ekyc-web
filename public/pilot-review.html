@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<!--
+  THE PILOT REVIEWER PAGE — ONE SELF-CONTAINED HTML FILE.
+
+  MASTER.md task 9.11, decision D5: "The pilot reviewer UI is one static HTML file, no
+  framework, no build step."
+
+  WHY THIS FILE EXISTS AT ALL, AND WHY IT IS NOT THE STAFF APP.
+  The full Maker/Checker dashboard is a Stage 11 item. This is the deliberately minimal
+  version that gets the pilot running: one file the bank can open, no build step, no
+  bundler, no CDN. Everything the bank needs to work a queue is here.
+
+  ---------------------------------------------------------------------------
+  THE RULE THAT SHAPES EVERY LINE BELOW: THE SERVER IS THE AUTHORITY.
+  ---------------------------------------------------------------------------
+  This page does NOT implement the four-eyes rule, and it does NOT implement the state
+  machine. It renders what the API allows and shows the API's refusals verbatim.
+
+  That is not a limitation — it is the point. A client that pre-empted the server would
+  be a SECOND IMPLEMENTATION of the rules, and two implementations of a segregation
+  control drift. So when a reviewer here presses Approve and the server refuses with
+  409 review.four_eyes_violation, the page says exactly that. It does not decide the
+  reviewer "wasn't allowed to try", and it does not re-enable the button.
+
+  ---------------------------------------------------------------------------
+  TWO CREDENTIALS, AND WHY.
+  ---------------------------------------------------------------------------
+  The reads (the case list, the case detail) are BANK routes: GET /api/v1/kyc-records is
+  behind the API key, because it is the bank's own record of its own customers.
+
+  The action (approve / reject) is a STAFF route: POST /dashboard/v1/reviews/{id}/decision
+  is behind the staff JWT, because the four-eyes rule is about PEOPLE. An API key names a
+  BANK, not a reviewer — two requests with the same key would be the same "person", and
+  the second would be refused. So the reviewer signs in and the page sends their token,
+  and the server takes the reviewer's identity from the token's `sub` — never from
+  anything this page sends. The reviewer id is NOT a field in the request body, and this
+  page has no input for it, because an identity the caller supplies is an identity the
+  caller chooses.
+
+  ---------------------------------------------------------------------------
+  RUNNING IT.
+  ---------------------------------------------------------------------------
+  Open it from file://, or serve the directory statically. Then set the API base URL at
+  the top of the CONFIG block below and enter your credentials.
+
+  ONE THING ABOUT file:// AND CORS. A page loaded from file:// sends `Origin: null`.
+  The API's CORS allow-list is `ekyc.cors.allowed-origins`, and a `null` origin has to
+  be on it for the browser to let these calls through. If the calls fail with a CORS
+  error and the URL is right, add `null` to that list on the API. Serving the file over
+  http:// instead of file:// avoids the issue entirely — the origin is then a real one.
+
+  The API key is held IN MEMORY ONLY. It is never written to localStorage, sessionStorage,
+  or a cookie, and it is gone the moment the tab is closed. That is a deliberate
+  constraint, not an oversight: a credential in localStorage outlives the session and is
+  readable by any script that ever gets onto the origin.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pilot reviewer — eKYC</title>
+<style>
+  /* ---------------------------------------------------------------------------
+     THE STYLE IS IN THIS FILE BECAUSE THE FILE IS THE DELIVERABLE.
+     There is no stylesheet to import, because there is no build step to import one.
+     --------------------------------------------------------------------------- */
+  :root {
+    --ink: #16202c;
+    --muted: #5b6b7c;
+    --line: #d7dfe6;
+    --bg: #f4f6f8;
+    --panel: #ffffff;
+    --accent: #1c5d99;
+    --accent-ink: #ffffff;
+    --bad: #a02020;
+    --bad-bg: #fdeceb;
+    --good: #1c6b3f;
+    --good-bg: #e8f5ee;
+    --warn: #8a5a00;
+    --warn-bg: #fdf3dd;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  header {
+    background: var(--ink);
+    color: #fff;
+    padding: 14px 20px;
+  }
+  header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  header p { margin: 4px 0 0; font-size: 13px; color: #b9c6d2; }
+  main { padding: 18px 20px 60px; max-width: 1400px; margin: 0 auto; }
+  section {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 16px 18px;
+    margin-bottom: 18px;
+  }
+  h2 { margin: 0 0 12px; font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  h3 { margin: 18px 0 8px; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  tr.clickable { cursor: pointer; }
+  tr.clickable:hover { background: #eef4f9; }
+  tr.selected { background: #e2edf6; }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  input[type=text], input[type=password], input[type=url], select, textarea {
+    width: 100%;
+    padding: 7px 9px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font: inherit;
+    background: #fff;
+    color: var(--ink);
+  }
+  button {
+    font: inherit;
+    padding: 8px 16px;
+    border-radius: 4px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
+    cursor: pointer;
+  }
+  button.secondary { background: #fff; color: var(--accent); }
+  button.danger { background: var(--bad); border-color: var(--bad); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  .row > div { flex: 1 1 220px; }
+  .grid { display: grid; grid-template-columns: minmax(320px, 2fr) minmax(360px, 3fr); gap: 18px; align-items: start; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .notice { padding: 10px 12px; border-radius: 4px; margin: 10px 0; font-size: 14px; }
+  .notice.bad { background: var(--bad-bg); color: var(--bad); border: 1px solid #f0c8c5; }
+  .notice.good { background: var(--good-bg); color: var(--good); border: 1px solid #bfe0cd; }
+  .notice.warn { background: var(--warn-bg); color: var(--warn); border: 1px solid #ecd9a8; }
+  .notice.info { background: #eaf1f8; color: var(--accent); border: 1px solid #c6daec; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .pill.HIGH { background: var(--bad-bg); color: var(--bad); }
+  .pill.MEDIUM { background: var(--warn-bg); color: var(--warn); }
+  .pill.LOW { background: var(--good-bg); color: var(--good); }
+  .pill.PENDING_MAKER, .pill.PENDING_CHECKER { background: #eaf1f8; color: var(--accent); }
+  .pill.ACCEPTED { background: var(--good-bg); color: var(--good); }
+  .pill.REJECTED { background: var(--bad-bg); color: var(--bad); }
+  .hidden { display: none !important; }
+  .spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid var(--line);
+             border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite;
+             vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .trail li { margin-bottom: 4px; }
+  .trail ul { margin: 6px 0 0; padding-left: 20px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3px;
+        padding: 1px 5px; font-size: 12px; background: #fafbfc; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>eKYC — pilot reviewer</h1>
+  <p>The server decides. This page shows what the API allows and says so plainly when it refuses.</p>
+</header>
+
+<main>
+
+<!-- ===========================================================================
+     CONNECTION
+     =========================================================================== -->
+<section id="connection">
+  <h2>Connection</h2>
+
+  <div class="row">
+    <div>
+      <label for="apiBase">API base URL</label>
+      <input type="url" id="apiBase" spellcheck="false" autocomplete="off">
+    </div>
+    <div>
+      <label for="apiKey">Bank API key (for reading records)</label>
+      <input type="password" id="apiKey" spellcheck="false" autocomplete="off"
+             placeholder="X-API-Key — held in memory only">
+    </div>
+    <div>
+      <label for="staffToken">Staff token (for approving / rejecting)</label>
+      <input type="password" id="staffToken" spellcheck="false" autocomplete="off"
+             placeholder="Bearer — the staff JWT's sub is the reviewer">
+    </div>
+    <div style="flex:0 0 auto">
+      <button id="connectBtn">Connect</button>
+    </div>
+  </div>
+
+  <p class="small muted" style="margin-bottom:0">
+    The API key reads your bank's records. The staff token is what makes a decision yours —
+    the server takes the reviewer's identity from the token, never from anything this page
+    sends. Both are kept in memory only and are gone when this tab closes.
+  </p>
+
+  <div id="connectionNotice"></div>
+</section>
+
+<!-- ===========================================================================
+     THE QUEUE
+     =========================================================================== -->
+<section id="queue">
+  <h2>Cases awaiting review</h2>
+
+  <div class="row">
+    <div>
+      <label for="filterStatus">Status</label>
+      <select id="filterStatus">
+        <option value="">All statuses</option>
+        <option value="PENDING_MAKER">PENDING_MAKER</option>
+        <option value="PENDING_CHECKER">PENDING_CHECKER</option>
+        <option value="IN_PROGRESS">IN_PROGRESS</option>
+        <option value="ACCEPTED">ACCEPTED</option>
+        <option value="REJECTED">REJECTED</option>
+        <option value="FAILED">FAILED</option>
+        <option value="ABANDONED">ABANDONED</option>
+      </select>
+    </div>
+    <div>
+      <label for="filterRisk">Risk grade</label>
+      <select id="filterRisk">
+        <option value="">Any grade</option>
+        <option value="LOW">LOW</option>
+        <option value="MEDIUM">MEDIUM</option>
+        <option value="HIGH">HIGH</option>
+      </select>
+    </div>
+    <div>
+      <label for="filterBranch">Branch</label>
+      <input type="text" id="filterBranch" placeholder="e.g. BRANCH-1" autocomplete="off">
+    </div>
+    <div>
+      <label for="filterFrom">Submitted from</label>
+      <input type="text" id="filterFrom" placeholder="2026-12-01" autocomplete="off">
+    </div>
+    <div>
+      <label for="filterTo">Submitted to</label>
+      <input type="text" id="filterTo" placeholder="2026-12-31" autocomplete="off">
+    </div>
+    <div style="flex:0 0 auto">
+      <button class="secondary" id="refreshBtn">Refresh</button>
+    </div>
+  </div>
+
+  <p class="small muted" id="queueSummary"></p>
+  <div id="queueNotice"></div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Reference</th><th>Status</th><th>Risk</th><th>Branch</th>
+        <th>Submitted</th><th>Decision</th>
+      </tr>
+    </thead>
+    <tbody id="queueBody"></tbody>
+  </table>
+</section>
+
+<!-- ===========================================================================
+     THE CASE
+     =========================================================================== -->
+<section id="detail">
+  <h2>Case</h2>
+  <div id="detailNotice"></div>
+  <div id="detailBody" class="hidden">
+    <p id="detailHeading"></p>
+
+    <div class="grid">
+      <div>
+        <h3>Customer &amp; journey</h3>
+        <table><tbody id="detailFacts"></tbody></table>
+
+        <h3>Completed steps</h3>
+        <div id="detailSteps" class="small"></div>
+
+        <h3>Reviewers</h3>
+        <div id="detailReviewers" class="small"></div>
+      </div>
+
+      <div>
+        <h3>Decision trail</h3>
+        <div id="detailTrail" class="small trail"></div>
+
+        <h3>Your decision</h3>
+        <div class="row">
+          <div>
+            <label for="reasonCode">Reason code</label>
+            <select id="reasonCode"></select>
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <div>
+            <label for="comment">Note for the case file (optional — never shown to the customer)</label>
+            <textarea id="comment" rows="2" placeholder="Visible to the next reviewer and in the audit trail."></textarea>
+          </div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <div style="flex:0 0 auto">
+            <button id="approveBtn">Approve <kbd>A</kbd></button>
+          </div>
+          <div style="flex:0 0 auto">
+            <button class="danger" id="rejectBtn">Reject <kbd>R</kbd></button>
+          </div>
+        </div>
+        <p class="small muted" style="margin-bottom:0">
+          <kbd>A</kbd> approves, <kbd>R</kbd> rejects, <kbd>Esc</kbd> closes the confirmation.
+          Your decision is recorded against the identity in your token.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===========================================================================
+     SETTINGS
+     =========================================================================== -->
+<section id="settings">
+  <h2>Settings</h2>
+  <div id="settingsNotice"></div>
+  <div class="row">
+    <div>
+      <label style="display:flex; align-items:flex-start; gap:8px; color:var(--ink); font-size:14px">
+        <input type="checkbox" id="notifyCustomer" style="width:auto; margin-top:3px">
+        <span>Our platform notifies the customer of the KYC decision.
+              Uncheck this if your bank sends that notification itself.</span>
+      </label>
+      <p class="small muted" style="margin:6px 0 0">
+        Current value: <strong id="notifyCurrent">—</strong>
+        <span id="notifyEffective" class="muted"></span>
+      </p>
+      <p class="small muted" style="margin:6px 0 0">
+        <strong>Your webhook delivery is unchanged — you keep receiving every decision event.</strong>
+      </p>
+    </div>
+    <div style="flex:0 0 auto">
+      <button class="secondary" id="saveNotifyBtn">Save</button>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script>
+"use strict";
+
+/* ===========================================================================
+   CONFIG — THE ONE PLACE THE BANK CHANGES THINGS.
+   =========================================================================== */
+var CONFIG = {
+  // The bank's API. Point this at your environment.
+  apiBase: "http://localhost:8080",
+
+  // The two credentials are NOT here — they are typed into the page and held in
+  // memory only. A key committed into a file that gets emailed around is a key
+  // that leaks, and the "entered once, held in memory" rule is the whole point.
+
+  // How many records to ask for per page.
+  pageSize: 50
+};
+
+/* ===========================================================================
+   THE REASON CODES.
+   ===========================================================================
+   THESE MUST MATCH com.ekyc.contracts.domain.ReasonCode, IN THE SAME ORDER.
+
+   The page cannot import a Java enum, so it hardcodes the list — but a hardcoded
+   list is a promise nobody keeps, so the page FETCHES the server's list from
+   GET /dashboard/v1/reviews/reason-codes and uses THAT. The list below is only
+   the fallback for when the fetch fails, and when the fallback is used the page
+   says so, because a reviewer picking a stale code is picking a code the server
+   may refuse.
+
+   If you add a code to the server enum, add it here too. The page will tell you
+   if they have drifted apart.
+   =========================================================================== */
+var HARDCODED_REASON_CODES = [
+  "NID_MISMATCH",
+  "NID_NOT_FOUND",
+  "DOCUMENT_QUALITY_FAILED",
+  "OCR_LOW_CONFIDENCE",
+  "FACE_MATCH_BELOW_THRESHOLD",
+  "INCONSISTENT_DATA",
+  "CRITICAL_FIELD_CORRECTED",
+  "LIVENESS_FAILED",
+  "LIVENESS_SPOOF_DETECTED",
+  "PEP_HIT",
+  "SANCTIONS_HIT",
+  "HIGH_RISK_MANUAL_REVIEW",
+  "RISK_THRESHOLD_EXCEEDED",
+  "DUPLICATE_ID",
+  "CONSENT_WITHHELD",
+  "SESSION_EXPIRED",
+  "STEP_RETRY_LIMIT_EXCEEDED",
+  "OTP_EXPIRED"
+];
+
+/* ===========================================================================
+   STATE. Everything here is in memory. Nothing is persisted.
+   =========================================================================== */
+var state = {
+  apiKey: null,       // the bank's key — never written anywhere durable
+  staffToken: null,   // the reviewer's JWT
+  records: [],        // the case list
+  selected: null,     // the open case
+  reasonCodes: null,  // from the server, or null if the fetch failed
+  reasonCodesFromServer: false
+};
+
+/* ===========================================================================
+   SMALL HELPERS.
+   =========================================================================== */
+function $(id) { return document.getElementById(id); }
+
+function setText(id, text) { $(id).textContent = text; }
+
+function showNotice(id, kind, message, detail) {
+  var box = $(id);
+  box.innerHTML = "";
+  if (!message) { box.classList.add("hidden"); return; }
+  var div = document.createElement("div");
+  div.className = "notice " + kind;
+  var strong = document.createElement("strong");
+  strong.textContent = message;
+  div.appendChild(strong);
+  if (detail) {
+    var p = document.createElement("div");
+    p.className = "small";
+    p.style.marginTop = "4px";
+    p.textContent = detail;
+    div.appendChild(p);
+  }
+  box.appendChild(div);
+  box.classList.remove("hidden");
+}
+
+/**
+ * Renders an API error envelope the way the API sends it.
+ *
+ * The envelope is {data, error, requestId}. error.code is the branch key —
+ * a stable identifier a client can branch on — and error.message is for a
+ * human. BOTH are shown. The message is what the bank reads; the code is what
+ * their support engineer will ask for; the requestId is what the platform's
+ * logs will be searched by. A refusal shown without any of the three is a
+ * refusal the bank cannot act on.
+ */
+function describeError(status, body) {
+  if (body && body.error) {
+    var parts = [];
+    parts.push(body.error.code || ("HTTP " + status));
+    if (body.error.message) { parts.push(body.error.message); }
+    var detailParts = [];
+    if (body.error.details && Object.keys(body.error.details).length > 0) {
+      detailParts.push("details: " + JSON.stringify(body.error.details));
+    }
+    if (body.requestId) { detailParts.push("request id: " + body.requestId); }
+    return {
+      headline: parts.join(" — "),
+      detail: detailParts.join("  ·  ")
+    };
+  }
+  return {
+    headline: "HTTP " + status,
+    detail: body ? String(body).slice(0, 400) : "The server returned no body."
+  };
+}
+
+/**
+ * ONE request helper for every call the page makes.
+ *
+ * It never throws for an HTTP error — an error RESPONSE is a normal outcome
+ * here, because the server refusing a decision is the page's job to show. It
+ * only throws when the API could not be REACHED, which is a different thing
+ * entirely and is reported as "the API is unreachable" rather than as a
+ * refusal.
+ */
+function call(path, options) {
+  options = options || {};
+  var url = CONFIG.apiBase.replace(/\/+$/, "") + path;
+
+  var headers = { "Accept": "application/json" };
+  if (options.body !== undefined) { headers["Content-Type"] = "application/json"; }
+  if (options.apiKey) { headers["X-API-Key"] = state.apiKey; }
+  if (options.bearer) { headers["Authorization"] = "Bearer " + state.staffToken; }
+
+  return fetch(url, {
+    method: options.method || "GET",
+    headers: headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body)
+  }).then(function (response) {
+    return response.text().then(function (text) {
+      var parsed = null;
+      if (text) {
+        try { parsed = JSON.parse(text); } catch (e) { parsed = { raw: text }; }
+      }
+      if (!response.ok) {
+        var described = describeError(response.status, parsed);
+        var error = new Error(described.headline);
+        error.httpStatus = response.status;
+        error.headline = described.headline;
+        error.detail = described.detail;
+        error.isHttpError = true;
+        throw error;
+      }
+      return parsed;
+    });
+  });
+}
+
+/**
+ * Turns an unreachable-API failure into a sentence a human can act on.
+ *
+ * The distinction matters: "the server refused" and "the server is not
+ * answering" are different problems with different fixes, and a page that
+ * blurs them sends the bank to the wrong place.
+ */
+function describeNetworkError(error) {
+  if (error && error.isHttpError) { return error; }
+  var reason = error && error.message ? error.message : String(error);
+  return {
+    headline: "Could not reach the API at " + CONFIG.apiBase,
+    detail: reason + " — check the API base URL, that the API is running, and that it "
+        + "allows this page's origin (a file:// page sends Origin: null)."
+  };
+}
+
+/* ===========================================================================
+   THE CASE LIST.
+   ===========================================================================
+   The list endpoint takes ONE status at a time, so a list with no status
+   filter is fetched twice and merged. That is a property of the API, not a
+   choice made here, and it is why the merge below de-duplicates on the
+   record id.
+   =========================================================================== */
+function fetchRecords() {
+  var params = [];
+  var status = $("filterStatus").value;
+  var risk = $("filterRisk").value;
+  var branch = $("filterBranch").value.trim();
+  var from = $("filterFrom").value.trim();
+  var to = $("filterTo").value.trim();
+
+  if (risk) { params.push("riskGrade=" + encodeURIComponent(risk)); }
+  if (branch) { params.push("branchCode=" + encodeURIComponent(branch)); }
+  if (from) { params.push("from=" + encodeURIComponent(from + "T00:00:00Z")); }
+  if (to) { params.push("to=" + encodeURIComponent(to + "T23:59:59Z")); }
+  params.push("size=" + CONFIG.pageSize);
+
+  var statuses = status ? [status] : ["PENDING_MAKER", "PENDING_CHECKER"];
+  var requests = statuses.map(function (one) {
+    var query = params.concat(["status=" + encodeURIComponent(one)]).join("&");
+    return call("/api/v1/kyc-records?" + query, { apiKey: true });
+  });
+
+  return Promise.all(requests).then(function (pages) {
+    var merged = [];
+    var seen = {};
+    pages.forEach(function (page) {
+      var records = page && page.data && page.data.records ? page.data.records : [];
+      records.forEach(function (record) {
+        if (!record) { return; }
+        var key = record.recordId || record.sessionId;
+        if (key && seen[key]) { return; }
+        if (key) { seen[key] = true; }
+        merged.push(record);
+      });
+    });
+    return merged;
+  });
+}
+
+function renderQueue(records) {
+  var body = $("queueBody");
+  body.innerHTML = "";
+
+  if (!records.length) {
+    var empty = document.createElement("tr");
+    var cell = document.createElement("td");
+    cell.colSpan = 6;
+    cell.className = "muted";
+    cell.textContent = "No cases match. Either the queue is empty, or the filters are "
+        + "narrower than the cases you want.";
+    empty.appendChild(cell);
+    body.appendChild(empty);
+    setText("queueSummary", "");
+    return;
+  }
+
+  records.forEach(function (record) {
+    var row = document.createElement("tr");
+    row.className = "clickable";
+    if (state.selected && state.selected.applicationId
+        && record.applicationId === state.selected.applicationId) {
+      row.classList.add("selected");
+    }
+
+    row.appendChild(cellText(record.customerReference || record.recordId || "—"));
+    row.appendChild(pillCell(record.status));
+    row.appendChild(pillCell(record.riskGrade || "—"));
+    row.appendChild(cellText(record.branchCode || "—"));
+    row.appendChild(cellText(record.submittedAt ? formatInstant(record.submittedAt) : "—"));
+    row.appendChild(cellText(record.verdict || "—"));
+
+    row.addEventListener("click", function () { openCase(record); });
+    body.appendChild(row);
+  });
+
+  setText("queueSummary", records.length + " case(s). ");
+}
+
+function cellText(text) {
+  var td = document.createElement("td");
+  td.textContent = text;
+  return td;
+}
+
+function pillCell(value) {
+  var td = document.createElement("td");
+  var span = document.createElement("span");
+  span.className = "pill " + value;
+  span.textContent = value;
+  td.appendChild(span);
+  return td;
+}
+
+function formatInstant(instant) {
+  var date = new Date(instant);
+  if (isNaN(date.getTime())) { return instant; }
+  return date.toLocaleString();
+}
+
+/* ===========================================================================
+   THE CASE DETAIL.
+   =========================================================================== */
+function openCase(record) {
+  if (!record.applicationId) {
+    showNotice("detailNotice", "warn",
+        "This attempt was never submitted, so there is no case to review.",
+        "It is a customer journey that has not finished. Only submitted applications "
+        + "enter a review queue.");
+    $("detailBody").classList.add("hidden");
+    state.selected = null;
+    return;
+  }
+
+  showNotice("detailNotice", "info", "Loading the case…");
+  $("detailBody").classList.add("hidden");
+
+  call("/api/v1/kyc-records/" + record.applicationId, { apiKey: true })
+    .then(function (page) {
+      var data = page && page.data ? page.data : null;
+      if (!data) { throw new Error("The server returned no record."); }
+      state.selected = data;
+      showNotice("detailNotice", "");
+      renderDetail(data);
+      $("detailBody").classList.remove("hidden");
+      renderQueue(state.records);
+    })
+    .catch(function (error) {
+      var described = describeNetworkError(error);
+      showNotice("detailNotice", "bad", described.headline, described.detail);
+      $("detailBody").classList.add("hidden");
+    });
+}
+
+function renderDetail(record) {
+  setText("detailHeading",
+    "Case " + (record.customerReference || record.applicationId)
+    + " — " + record.status
+    + (record.riskGrade ? " — risk " + record.riskGrade : ""));
+
+  var facts = $("detailFacts");
+  facts.innerHTML = "";
+  addFact(facts, "Reference", record.customerReference || "—");
+  addFact(facts, "Case id", record.applicationId || "—");
+  addFact(facts, "Status", record.status || "—");
+  addFact(facts, "Risk grade", record.riskGrade || "—");
+  addFact(facts, "Risk score", record.riskScore === null || record.riskScore === undefined
+      ? "—" : String(record.riskScore));
+  addFact(facts, "Branch", record.branchCode || "—");
+  addFact(facts, "Phone", record.phoneMasked || "—");
+  addFact(facts, "Email", record.customerEmailMasked || "—");
+  addFact(facts, "Submitted", record.submittedAt ? formatInstant(record.submittedAt) : "—");
+  addFact(facts, "Decided", record.decidedAt ? formatInstant(record.decidedAt) : "—");
+  addFact(facts, "Decision", record.verdict || "not yet decided");
+  addFact(facts, "Decision source", record.decisionSource || "—");
+  addFact(facts, "Failed at step", record.failedAtStep || "—");
+
+  var steps = $("detailSteps");
+  steps.innerHTML = "";
+  var completed = record.completedSteps || [];
+  if (!completed.length) {
+    steps.textContent = "No completed steps recorded.";
+  } else {
+    var ul = document.createElement("ul");
+    completed.forEach(function (step) {
+      var li = document.createElement("li");
+      li.textContent = step;
+      ul.appendChild(li);
+    });
+    steps.appendChild(ul);
+  }
+
+  var reviewers = $("detailReviewers");
+  reviewers.innerHTML = "";
+  var decision = record.decision || {};
+  var acts = decision.reviewers || [];
+  if (!acts.length) {
+    reviewers.textContent = "Nobody has reviewed this case yet.";
+  } else {
+    var table = document.createElement("table");
+    var head = document.createElement("tr");
+    ["Role", "Action", "Reason code", "When"].forEach(function (label) {
+      var th = document.createElement("th");
+      th.textContent = label;
+      head.appendChild(th);
+    });
+    table.appendChild(head);
+    acts.forEach(function (act) {
+      var row = document.createElement("tr");
+      row.appendChild(cellText(act.role || "—"));
+      row.appendChild(cellText(act.action || "—"));
+      row.appendChild(cellText(act.reasonCode || "—"));
+      row.appendChild(cellText(act.decidedAt ? formatInstant(act.decidedAt) : "—"));
+      table.appendChild(row);
+    });
+    reviewers.appendChild(table);
+  }
+
+  var trail = $("detailTrail");
+  trail.innerHTML = "";
+  var events = record.trail || [];
+  if (!events.length) {
+    trail.textContent = "The decision trail is empty.";
+  } else {
+    var list = document.createElement("ul");
+    events.forEach(function (event) {
+      var li = document.createElement("li");
+      li.textContent = "#" + event.sequenceNumber + "  " + event.eventType
+        + " — " + event.action + "  by " + event.actorType
+        + (event.actorId ? " " + event.actorId : "")
+        + "  at " + formatInstant(event.occurredAt);
+      list.appendChild(li);
+    });
+    trail.appendChild(list);
+  }
+}
+
+function addFact(table, label, value) {
+  var row = document.createElement("tr");
+  var th = document.createElement("th");
+  th.textContent = label;
+  var td = document.createElement("td");
+  td.textContent = value;
+  row.appendChild(th);
+  row.appendChild(td);
+  table.appendChild(row);
+}
+
+/* ===========================================================================
+   THE DECISION.
+   ===========================================================================
+   The request carries the WHAT and never the WHO. The reviewer's identity
+   comes from the token, on the server, and there is no field in this payload
+   that could override it — that is the whole point of the four-eyes rule
+   living on the server.
+   =========================================================================== */
+function submitDecision(action) {
+  if (!state.selected || !state.selected.applicationId) {
+    showNotice("detailNotice", "warn", "Open a case first.");
+    return;
+  }
+  if (!state.staffToken) {
+    showNotice("detailNotice", "bad",
+      "A staff token is required to decide a case.",
+      "The decision endpoint is a staff route: the four-eyes rule is about people, so the "
+      + "server takes the reviewer from your token rather than from the request.");
+    return;
+  }
+
+  var reasonCode = $("reasonCode").value;
+
+  // A REJECTION MUST CARRY A REASON CODE, AND THE PAGE SAYS SO BEFORE SENDING.
+  //
+  // This is not a client-side re-implementation of a rule — the server enforces it
+  // too, and will refuse a rejection with no code. The page checks it so the
+  // reviewer finds out before a round trip, and so the reason code list is
+  // presented as the thing a rejection REQUIRES rather than as an optional field.
+  if (action === "REJECT" && !reasonCode) {
+    showNotice("detailNotice", "warn",
+      "A rejection needs a reason code.",
+      "The reason code is what the customer's notification is built from, and a rejection "
+      + "nobody can report on is not a decision.");
+    return;
+  }
+
+  var body = {
+    action: action,
+    reasonCode: reasonCode || null,
+    comment: $("comment").value.trim() || null
+  };
+
+  setBusy(true);
+  call("/dashboard/v1/reviews/" + state.selected.applicationId + "/decision", {
+    method: "POST",
+    bearer: true,
+    body: body
+  }).then(function (response) {
+    setBusy(false);
+    var data = response && response.data ? response.data : null;
+    var status = data && data.status ? data.status : "unknown";
+    showNotice("detailNotice", "good",
+      (action === "APPROVE" ? "Approved." : "Rejected.") + " The case is now " + status + ".",
+      "The server recorded your decision against your token's identity.");
+    $("comment").value = "";
+    refreshQueue();
+  }).catch(function (error) {
+    setBusy(false);
+    var described = describeNetworkError(error);
+    // THE REFUSAL IS SHOWN AS THE SERVER SENT IT.
+    //
+    // Not paraphrased, not worked around, not hidden behind "something went wrong".
+    // A four-eyes refusal is a fact about the case and the page says so.
+    showNotice("detailNotice", "bad", described.headline, described.detail);
+  });
+}
+
+function setBusy(busy) {
+  $("approveBtn").disabled = busy;
+  $("rejectBtn").disabled = busy;
+  $("saveNotifyBtn").disabled = busy;
+}
+
+/* ===========================================================================
+   THE REASON CODES — FETCHED, WITH A FALLBACK.
+   =========================================================================== */
+function loadReasonCodes() {
+  var select = $("reasonCode");
+  select.innerHTML = "";
+
+  var addOptions = function (codes) {
+    codes.forEach(function (code) {
+      var option = document.createElement("option");
+      option.value = code;
+      option.textContent = code;
+      select.appendChild(option);
+    });
+  };
+
+  if (!state.staffToken) {
+    addOptions(HARDCODED_REASON_CODES);
+    return;
+  }
+
+  call("/dashboard/v1/reviews/reason-codes", { bearer: true })
+    .then(function (response) {
+      var codes = response && response.data && response.data.length
+          ? response.data : null;
+      if (!codes) { throw new Error("The server returned no codes."); }
+      state.reasonCodes = codes;
+      state.reasonCodesFromServer = true;
+      select.innerHTML = "";
+      addOptions(codes);
+    })
+    .catch(function () {
+      // THE FALLBACK IS USED, AND THE PAGE SAYS THE LIST IS THE HARD-CODED ONE.
+      state.reasonCodes = HARDCODED_REASON_CODES.slice();
+      state.reasonCodesFromServer = false;
+      select.innerHTML = "";
+      addOptions(HARDCODED_REASON_CODES);
+      showNotice("detailNotice", "warn",
+        "Using the page's built-in reason code list.",
+        "The server's list could not be fetched, so these are the codes compiled into this "
+        + "file. They must match the server's enum. If a code here is refused, the server's "
+        + "list has probably changed.");
+    });
+}
+
+/* ===========================================================================
+   THE SETTINGS TOGGLE.
+   ===========================================================================
+   One checkbox, and it reads and writes notify_customer_on_decision through the
+   compliance-policies endpoint. The webhook line is stated once, plainly, because
+   a bank that unchecks this and assumes it has broken its own integration is a
+   support call this sentence prevents.
+   =========================================================================== */
+function loadSettings() {
+  if (!state.staffToken) {
+    showNotice("settingsNotice", "warn",
+      "The notification setting needs a staff token.",
+      "It is read through the staff route, because changing it is a TENANT_ADMIN action.");
+    return;
+  }
+
+  call("/dashboard/v1/client/compliance-policies", { bearer: true })
+    .then(function (response) {
+      var data = response && response.data ? response.data : null;
+      if (!data) { throw new Error("The server returned no policies."); }
+      var policies = data.policies || {};
+      var on = policies.notifyCustomerOnDecision === true;
+      $("notifyCustomer").checked = on;
+      setText("notifyCurrent", on ? "on" : "off");
+      var effective = data.customerWillBeNotified === true;
+      var channels = [];
+      if (data.decisionEmailEnabled) { channels.push("email"); }
+      if (data.decisionSmsEnabled) { channels.push("SMS"); }
+      setText("notifyEffective",
+        effective
+          ? " — the customer WILL be notified" +
+            (channels.length ? " (via " + channels.join(" and ") + ")" : "")
+          : " — the customer will NOT be notified"
+            + (channels.length ? "" : " (no notification channel is enabled)"));
+      showNotice("settingsNotice", "");
+    })
+    .catch(function (error) {
+      var described = describeNetworkError(error);
+      showNotice("settingsNotice", "bad", described.headline, described.detail);
+      setText("notifyCurrent", "unknown");
+    });
+}
+
+function saveSettings() {
+  if (!state.staffToken) {
+    showNotice("settingsNotice", "warn", "A staff token is required to change this.");
+    return;
+  }
+  var wanted = $("notifyCustomer").checked;
+  setBusy(true);
+  call("/dashboard/v1/client/compliance-policies", {
+    method: "PATCH",
+    bearer: true,
+    body: { notifyCustomerOnDecision: wanted }
+  }).then(function (response) {
+    setBusy(false);
+    var data = response && response.data ? response.data : null;
+    var policies = (data && data.policies) || {};
+    $("notifyCustomer").checked = policies.notifyCustomerOnDecision === true;
+    setText("notifyCurrent", policies.notifyCustomerOnDecision ? "on" : "off");
+    showNotice("settingsNotice", "good",
+      "Saved. The setting is now " + (policies.notifyCustomerOnDecision ? "on" : "off") + ".",
+      "Your webhook delivery is unchanged — you keep receiving every decision event.");
+  }).catch(function (error) {
+    setBusy(false);
+    var described = describeNetworkError(error);
+    // THE REFUSAL IS SHOWN, AND THE CHECKBOX IS PUT BACK.
+    //
+    // The control is not hidden when the caller lacks the role, and the change
+    // is not pretended to have worked: the checkbox is restored to what the
+    // server actually holds, so the page never shows a state the server does
+    // not have.
+    showNotice("settingsNotice", "bad", described.headline, described.detail);
+    restoreSettingsFromServer();
+  });
+}
+
+/**
+ * Puts the checkbox back to what the server actually holds.
+ *
+ * <p><strong>AND IT DOES NOT WIPE THE REFUSAL.</strong> A plain reload of the
+ * settings would clear the notice that explains WHY the checkbox moved — so the
+ * reviewer would see the box spring back with no explanation, which is the
+ * confusing version of the same fact. So the reload is a separate function that
+ * updates the VALUE and leaves the notice alone.
+ */
+function restoreSettingsFromServer() {
+  call("/dashboard/v1/client/compliance-policies", { bearer: true })
+    .then(function (response) {
+      var data = response && response.data ? response.data : null;
+      if (!data) { return; }
+      var policies = data.policies || {};
+      $("notifyCustomer").checked = policies.notifyCustomerOnDecision === true;
+      setText("notifyCurrent", policies.notifyCustomerOnDecision ? "on" : "off");
+    })
+    .catch(function () {
+      // The refusal in the notice is the important thing, and a failure to re-read
+      // the value does not replace it. The checkbox is left where it was rather
+      // than being set to a value nothing confirms.
+    });
+}
+
+/* ===========================================================================
+   THE CONNECT BUTTON, AND THE REFRESH.
+   =========================================================================== */
+function refreshQueue() {
+  $("queueSummary").innerHTML = '<span class="spinner"></span>Loading cases…';
+  showNotice("queueNotice", "");
+  fetchRecords()
+    .then(function (records) {
+      state.records = records;
+      renderQueue(records);
+    })
+    .catch(function (error) {
+      var described = describeNetworkError(error);
+      showNotice("queueNotice", "bad", described.headline, described.detail);
+      $("queueSummary").textContent = "";
+      $("queueBody").innerHTML = "";
+    });
+}
+
+function connect() {
+  CONFIG.apiBase = $("apiBase").value.trim().replace(/\/+$/, "");
+  state.apiKey = $("apiKey").value.trim();
+  state.staffToken = $("staffToken").value.trim();
+
+  if (!CONFIG.apiBase) {
+    showNotice("connectionNotice", "warn", "Set the API base URL first.");
+    return;
+  }
+  if (!state.apiKey) {
+    showNotice("connectionNotice", "warn", "The bank API key is needed to read your records.");
+    return;
+  }
+
+  showNotice("connectionNotice", "info", "Connecting…");
+
+  fetchRecords()
+    .then(function (records) {
+      state.records = records;
+      renderQueue(records);
+      showNotice("connectionNotice", "good",
+        "Connected. " + records.length + " case(s) in the queue.",
+        state.staffToken
+          ? "Your staff token is loaded, so you can decide cases."
+          : "No staff token yet — you can read cases but not decide them.");
+      loadReasonCodes();
+      loadSettings();
+    })
+    .catch(function (error) {
+      var described = describeNetworkError(error);
+      showNotice("connectionNotice", "bad", described.headline, described.detail);
+      $("queueSummary").textContent = "";
+      $("queueBody").innerHTML = "";
+    });
+}
+
+/* ===========================================================================
+   THE CONFIRM STEP BEFORE A REJECTION.
+   ===========================================================================
+   A rejection is consequential and, for the customer, irreversible. An
+   accidental click is a customer impact, so a rejection asks first. An approval
+   does not: it is reversible in the correction path and it is the action a
+   reviewer works a queue to take.
+   =========================================================================== */
+function confirmRejection() {
+  var reasonCode = $("reasonCode").value;
+  var question = reasonCode
+      ? "Reject this case with the reason code " + reasonCode + "?"
+      : "Reject this case? No reason code is selected, so the server will refuse it.";
+
+  if (window.confirm(question + "\n\nThe customer is notified according to your bank's "
+      + "notification setting. This cannot be undone from this page.")) {
+    submitDecision("REJECT");
+  }
+}
+
+/* ===========================================================================
+   WIRING.
+   =========================================================================== */
+document.addEventListener("DOMContentLoaded", function () {
+  $("apiBase").value = CONFIG.apiBase;
+  $("connectBtn").addEventListener("click", connect);
+  $("refreshBtn").addEventListener("click", refreshQueue);
+  $("approveBtn").addEventListener("click", function () { submitDecision("APPROVE"); });
+  $("rejectBtn").addEventListener("click", confirmRejection);
+  $("saveNotifyBtn").addEventListener("click", saveSettings);
+
+  ["filterStatus", "filterRisk"].forEach(function (id) {
+    $(id).addEventListener("change", refreshQueue);
+  });
+  ["filterBranch", "filterFrom", "filterTo"].forEach(function (id) {
+    $(id).addEventListener("change", refreshQueue);
+  });
+
+  // THE KEYBOARD SHORTCUTS.
+  //
+  // A reviewer works through a queue, so the common action must be reachable
+  // without the mouse. These are bound on the document rather than on the
+  // buttons so they work wherever focus happens to be — except while the
+  // reviewer is typing, where a keystroke is text and not a command.
+  document.addEventListener("keydown", function (event) {
+    var tag = (event.target && event.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") { return; }
+    if (event.metaKey || event.ctrlKey || event.altKey) { return; }
+
+    var key = event.key.toLowerCase();
+    if (key === "a") {
+      event.preventDefault();
+      submitDecision("APPROVE");
+    } else if (key === "r") {
+      event.preventDefault();
+      confirmRejection();
+    }
+  });
+
+  // The list starts empty and says why, rather than showing a spinner forever
+  // because nothing has been asked for yet.
+  $("queueSummary").textContent = "Not connected yet. Set the API base URL and enter "
+    + "your credentials, then press Connect.";
+  loadReasonCodes();
+});
+</script>
+</body>
+</html>
