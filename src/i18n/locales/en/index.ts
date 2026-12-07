@@ -91,6 +91,113 @@ export const en: MessageTree = {
 
   review: {
     title: 'Review',
+
+    /*
+     * THE REVIEWER'S STRINGS (task 9.12).
+     *
+     * <p><strong>WHY THE REVIEWER'S COPY IS IN THE SAME CATALOGUE AS THE CUSTOMER'S.</strong>
+     * The reviewer app and the customer flow are two modes of one bundle, and they share
+     * one translation machinery, one locale switcher and one check script. Splitting the
+     * catalogues would mean two sets of files to keep in step for no gain.
+     *
+     * <p><strong>AND WHY THERE IS NO FREE-TEXT REJECT REASON.</strong> The reason code is
+     * a select. A reviewer types a comment for the CASE FILE; the customer's message is
+     * built from the reason code, so no reviewer sentence can reach them.
+     */
+    connection: {
+      title: 'Connection',
+      apiKey: "Bank's API key",
+      staffToken: 'Your staff token',
+      hint: 'The API key reads the case list. The staff token records a decision — the four-eyes rule is about people, so a decision needs your own token, not the bank’s.',
+    },
+
+    queue: {
+      title: 'Cases awaiting review',
+      filters: 'Filters',
+      filterStatus: 'Status',
+      filterRisk: 'Risk grade',
+      filterBranch: 'Branch',
+      filterAgeDays: 'Age (days)',
+      filterFrom: 'Submitted from',
+      filterTo: 'Submitted to',
+      anyStatus: 'Any status',
+      anyRisk: 'Any grade',
+      anyBranch: 'Any branch',
+      anyAge: 'Any age',
+      clearFilters: 'Clear filters',
+      loading: 'Loading cases…',
+      loadFailed: 'The cases could not be loaded.',
+      empty: 'There are no cases waiting for review.',
+      emptyFiltered: 'No case matches these filters. Clear them to see the whole queue.',
+      columnCustomer: 'Customer',
+      columnStatus: 'Status',
+      columnRisk: 'Risk',
+      columnBranch: 'Branch',
+      columnSubmitted: 'Submitted',
+      columnAge: 'Age',
+      pagination: 'Pagination',
+      previousPage: 'Previous',
+      nextPage: 'Next',
+      pageNumber: 'Page {page}',
+    },
+
+    detail: {
+      title: 'Case',
+      customer: 'Customer record',
+      customerReference: 'Customer reference',
+      status: 'Status',
+      riskGrade: 'Risk grade',
+      branch: 'Branch',
+      phone: 'Phone',
+      email: 'Email',
+      submitted: 'Submitted',
+      verdict: 'Verdict',
+      undecided: 'Not decided yet',
+      completedSteps: 'Completed steps',
+      noSteps: 'No step completed successfully.',
+      failedAt: 'The journey failed at {step}.',
+      reviewers: 'Reviewers',
+      noReviewers: 'Nobody has reviewed this case yet.',
+      role: 'Role',
+      action: 'Action',
+      reviewer: 'Reviewer',
+      reasonCode: 'Reason code',
+      decidedAt: 'Decided at',
+      trail: 'Decision trail',
+      emptyTrail: 'The decision trail is empty.',
+      decision: 'Decision',
+      noReasonCode: 'No reason code',
+      comment: 'Comment for the case file',
+      commentHint: 'This comment stays in the case file. The customer is told the reason code, not this text.',
+      approve: 'Approve',
+      reject: 'Reject',
+      confirmReject: 'Reject this case with the reason code {code}? The customer is told, and the case cannot be reopened.',
+      shortcutHint: 'Shortcuts: {approve} to approve, {reject} to reject.',
+      nothingSelected: 'Choose a case from the list to review it.',
+      needsToken: 'Your staff token is required to record a decision.',
+      approved: 'Approved. The case is now {status}.',
+      rejected: 'Rejected. The case is now {status}.',
+      recorded: 'The server recorded the decision against your token’s identity.',
+      reasonCodesFromServer: 'The reason codes were loaded from the server.',
+      reasonCodesFallback: 'The server could not be reached, so the built-in reason code list is shown. It must match the server’s enum.',
+    },
+
+    status: {
+      PENDING_MAKER: 'Waiting for the maker',
+      PENDING_CHECKER: 'Waiting for the checker',
+      ACCEPTED: 'Accepted',
+      REJECTED: 'Rejected',
+      IN_PROGRESS: 'In progress',
+      FAILED: 'Failed',
+      ABANDONED: 'Abandoned',
+    },
+
+    risk: {
+      LOW: 'Low',
+      MEDIUM: 'Medium',
+      HIGH: 'High',
+      CRITICAL: 'Critical',
+    },
   },
 
   admin: {
