@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 
 import { UnknownStep } from './StepFallbacks';
-import { BranchStep } from './steps/BranchStep';
+import { BranchSelectionStep } from './steps/BranchSelectionStep';
 import { DocumentStep } from './steps/DocumentStep';
 import { EmailOtpStep } from './steps/EmailOtpStep';
 import { FaceMatchStep } from './steps/FaceMatchStep';
@@ -94,7 +94,7 @@ export const STEP_REGISTRY: Record<KnownStepType, StepComponent> = {
   FACE_MATCH: FaceMatchStep,
   QUESTIONNAIRE: QuestionnaireStep,
   EMAIL_OTP: EmailOtpStep,
-  BRANCH_DETAILS: BranchStep,
+  BRANCH_DETAILS: BranchSelectionStep,
 };
 
 /**

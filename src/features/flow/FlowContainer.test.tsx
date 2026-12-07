@@ -40,7 +40,17 @@ function sessionState(nextStep: SessionStateResponse['nextStep']): SessionStateR
     status: 'IN_PROGRESS',
     enabledSteps: [
       { type: 'PHONE_OTP', index: 0, completed: true },
-      { type: 'BRANCH_DETAILS', index: 1, completed: false },
+      {
+        type: 'BRANCH_DETAILS',
+        index: 1,
+        completed: false,
+        // The mode is the tenant's, and it comes from the server's step config. The
+        // customer chooses under this one, so the branch step renders a picker.
+        config: {
+          mode: 'CUSTOMER_SELECT',
+          branches: [{ id: 'b-001', name: 'ঢাকা বিভাগীয় কেন্দ্র', district: 'ঢাকা' }],
+        },
+      },
     ],
     completedSteps: ['PHONE_OTP'],
     nextStep,
@@ -56,6 +66,10 @@ beforeEach(() => {
   // The local flow store holds a step list — this is the STALE list the server's answer
   // has to override. It is the fallback the container falls back to when the server has
   // not loaded yet, and it is exactly what used to hijack a completed journey.
+  //
+  // The step's config here is deliberately absent, and so is the stale list's
+  // BRANCH_DETAILS config: the server's list replaces this one wholesale, so what
+  // arrives is what the server sent.
   useFlowStore.setState({
     steps: [
       { type: 'PHONE_OTP', index: 0, completed: true },
@@ -89,9 +103,14 @@ describe('FlowContainer', () => {
     );
 
     // The server named the branch step, so the branch step is what the customer sees.
+    // The step's heading is the marker — the branch step's internals have changed
+    // shape more than once, and what this test is about is WHICH screen appears.
     await waitFor(() => {
-      expect(screen.getByLabelText('শাখা বেছে নিন')).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { name: 'শাখা নির্বাচন' }),
+      ).toBeInTheDocument();
     });
+    expect(screen.getByLabelText('ঢাকা বিভাগীয় কেন্দ্র')).toBeInTheDocument();
   });
 
   it('shows the submit screen when the server names no next step', async () => {
@@ -118,7 +137,9 @@ describe('FlowContainer', () => {
     });
 
     // And the stale step is NOT on screen — the customer's journey is not over.
-    expect(screen.queryByLabelText('শাখা বেছে নিন')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'শাখা নির্বাচন' }),
+    ).not.toBeInTheDocument();
   });
 
   it('shows the confirmation when the session has already been submitted', async () => {
