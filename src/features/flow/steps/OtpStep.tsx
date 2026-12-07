@@ -48,7 +48,7 @@ export interface OtpStepProps {
  * The OTP step, for whichever channel.
  */
 export function OtpStep({ spec, index, total, onPassed, onBack, onCancel }: OtpStepProps) {
-  const { t } = useTranslation();
+  const { t, numeral } = useTranslation();
   const { submit, isSubmitting, errorMessage } = useStep(spec.stepType);
 
   const [contact, setContact] = useState('');
@@ -134,7 +134,14 @@ export function OtpStep({ spec, index, total, onPassed, onBack, onCancel }: OtpS
       */}
       {spec.channel === 'phone' ? (
         <>
-          <p>{t(spec.descriptionKey, { length: 6, phone: phoneLastDigits ?? '' })}</p>
+          {/*
+            The code LENGTH is part of a sentence, so it is a Bangla numeral. The phone
+            digits are an IDENTIFIER — the customer reads them out to check which handset
+            the code went to — so they stay in Latin digits. A Bangla reader recognises
+            "৪৫৬৭" perfectly well, but a phone number is the one number in the app that has
+            to match the one in the SMS.
+          */}
+          <p>{t(spec.descriptionKey, { length: numeral(6), phone: phoneLastDigits ?? '' })}</p>
           {phoneLastDigits !== null ? (
             <p className="flow-phone">
               {t('common.phoneLastDigits')}: {phoneLastDigits}
@@ -142,7 +149,7 @@ export function OtpStep({ spec, index, total, onPassed, onBack, onCancel }: OtpS
           ) : null}
         </>
       ) : (
-        <p>{t(spec.descriptionKey, { length: 6, email: contact })}</p>
+        <p>{t(spec.descriptionKey, { length: numeral(6), email: contact })}</p>
       )}
 
       <div className="field">

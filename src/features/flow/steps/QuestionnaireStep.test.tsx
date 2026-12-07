@@ -114,7 +114,7 @@ describe('the questionnaire step', () => {
     arrangeQuestionnaire({ questions: [] });
     renderStep();
 
-    expect(screen.getByText('এই মুহূর্তে কোনো প্রশ্ন নেই।')).toBeInTheDocument();
+    expect(screen.getByText('এই মুহূর্তে কোনো প্রশ্ন নেই। জমা দিয়ে এগিয়ে যান।')).toBeInTheDocument();
   });
 
   it('drops a question whose type the client does not implement', () => {
@@ -163,7 +163,7 @@ describe('the questionnaire step', () => {
     await user.click(screen.getByRole('button', { name: 'জমা দিন' }));
 
     await waitFor(() => {
-      expect(screen.getByText('এই প্রশ্নের উত্তর দেওয়া আবশ্যক।')).toBeInTheDocument();
+      expect(screen.getByText('এই প্রশ্নের উত্তর দিন।')).toBeInTheDocument();
     });
     expect(submitStep).not.toHaveBeenCalled();
   });
@@ -282,7 +282,7 @@ describe('the questionnaire step', () => {
         version: undefined,
       });
     });
-    expect(screen.queryByText('এই প্রশ্নের উত্তর দেওয়া আবশ্যক।')).not.toBeInTheDocument();
+    expect(screen.queryByText('এই প্রশ্নের উত্তর দিন।')).not.toBeInTheDocument();
   });
 
   it('shows a date question as a date field', async () => {
@@ -487,7 +487,7 @@ describe('the questionnaire step', () => {
     // on it.
     await user.click(screen.getByRole('button', { name: 'জমা দিন' }));
     await waitFor(() => {
-      expect(screen.getByText('এই প্রশ্নের উত্তর দেওয়া আবশ্যক।')).toBeInTheDocument();
+      expect(screen.getByText('এই প্রশ্নের উত্তর দিন।')).toBeInTheDocument();
     });
 
     // The customer hides the question. Its error must go with it, or the customer is
@@ -495,7 +495,7 @@ describe('the questionnaire step', () => {
     await user.click(screen.getByLabelText('না'));
 
     await waitFor(() => {
-      expect(screen.queryByText('এই প্রশ্নের উত্তর দেওয়া আবশ্যক।')).not.toBeInTheDocument();
+      expect(screen.queryByText('এই প্রশ্নের উত্তর দিন।')).not.toBeInTheDocument();
     });
   });
 
@@ -543,7 +543,7 @@ describe('the questionnaire step', () => {
     await user.click(screen.getByRole('button', { name: 'জমা দিন' }));
 
     await waitFor(() => {
-      expect(screen.getByText('উত্তরটি আরও ছোট করে লিখুন।')).toBeInTheDocument();
+      expect(screen.getByText('কমপক্ষে ৩ অক্ষর লিখুন।')).toBeInTheDocument();
     });
   });
 

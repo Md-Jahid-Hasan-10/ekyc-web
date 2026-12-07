@@ -1,0 +1,225 @@
+import type { MessageTree } from '../types';
+
+/**
+ * The English messages.
+ *
+ * <p>Structurally identical to the Bangla catalogue: the same keys, the same placeholders.
+ * The i18n check script fails the build if they ever diverge.
+ *
+ * <p><strong>Why English exists at all.</strong> The bank's own staff and the reviewers
+ * read it, and a customer who prefers English should not be forced into Bangla. It is the
+ * secondary locale; Bangla is the primary one.
+ *
+ * <p><strong>Why the English is not a word-for-word mirror of the Bangla.</strong> It is
+ * the other way round. The Bangla is the copy that has to read naturally to the customer
+ * (MASTER.md task 8.21), and the English says the same thing in the way English says it.
+ * Where the Bangla needed a phrase English does not have, the English says what the
+ * customer needs to know rather than translating the grammar.
+ */
+export const en: MessageTree = {
+  app: {
+    title: 'eKYC Verification',
+    tagline: 'Secure, simple, in your language',
+    loading: 'Please wait...',
+    retry: 'Try again',
+    cancel: 'Cancel',
+    next: 'Next',
+    back: 'Back',
+    submit: 'Submit',
+    close: 'Close',
+    skipToContent: 'Skip to main content',
+    footerNote: 'Your information is kept secure.',
+  },
+
+  common: {
+    error: 'Something went wrong. Please try again.',
+    networkError: 'There is a problem with the internet connection. Check your connection and try again.',
+    timeout: 'The request did not finish in time. Please try again.',
+    tooManyRequests: 'Too many attempts. Please try again in a moment.',
+    sessionExpired: 'Your session has expired. Contact the branch to start again.',
+    unknownError: 'An unexpected problem occurred. Please try again, or contact the branch.',
+    phone: 'Mobile number',
+    phoneLastDigits: 'last 4 digits',
+    email: 'Email address',
+    reference: 'Customer reference',
+    stepOf: 'Step {current} of {total}',
+  },
+
+  auth: {
+    login: {
+      title: 'Sign in',
+      staffOnly: 'This page is for staff only.',
+      username: 'Username',
+      password: 'Password',
+      submit: 'Sign in',
+      failed: 'The username or password is incorrect. Please check both and try again.',
+      usernameRequired: 'Enter your username.',
+      passwordRequired: 'Enter your password.',
+    },
+    passwordSet: {
+      title: 'Set your password',
+      description: 'Set a new password using the one in your invitation email.',
+      invitationCode: 'Invitation code',
+      newPassword: 'New password',
+      confirmPassword: 'Confirm the new password',
+      submit: 'Set password',
+      mismatch: 'The two passwords do not match. Type the same password twice.',
+      invalidInvitation:
+        'The invitation code is incorrect or has expired. Ask for a new invitation email.',
+      invitationCodeRequired: 'Enter the invitation code.',
+      newPasswordRequired: 'Enter a new password.',
+      confirmPasswordRequired: 'Confirm the password.',
+    },
+    passwordChange: {
+      title: 'Change your password',
+      description: 'You must change your password after your first sign-in.',
+      currentPassword: 'Current password',
+      newPassword: 'New password',
+      confirmPassword: 'Confirm the new password',
+      submit: 'Change password',
+      mismatch: 'The two passwords do not match. Type the same password twice.',
+      wrongCurrent: 'The current password is incorrect. Please enter it again.',
+      currentPasswordRequired: 'Enter your current password.',
+      newPasswordRequired: 'Enter a new password.',
+      confirmPasswordRequired: 'Confirm the password.',
+    },
+    passwordStrength: {
+      label: 'Password strength',
+      hint: 'Use at least 12 characters and three kinds of character.',
+    },
+  },
+
+  review: {
+    title: 'Review',
+  },
+
+  admin: {
+    title: 'Tenant administration',
+    placeholder: 'This console arrives in a later phase.',
+  },
+
+  flow: {
+    title: 'Verification journey',
+    welcome: 'Let us verify your identity',
+    resume: 'Continue your verification',
+    resumeSent: 'We have sent a link to your mobile number. Tap the link to continue.',
+    stepUnknown: 'This step is not available yet. Please contact the branch.',
+    steps: {
+      PHONE_OTP: 'Mobile number verification',
+      ID_VERIFICATION: 'Identity document verification',
+      LIVENESS: 'Liveness check',
+      FACE_MATCH: 'Face match',
+      QUESTIONNAIRE: 'Questionnaire',
+      PROOF_OF_ADDRESS: 'Proof of address',
+      E_SIGNATURE: 'Signature',
+      EMAIL_OTP: 'Email verification',
+      BRANCH_DETAILS: 'Branch selection',
+    },
+    otp: {
+      title: 'We sent a verification code to your mobile number',
+      phoneDescription: 'We sent a {length}-digit code to {phone}.',
+      emailDescription: 'We sent a {length}-digit code to {email}.',
+      code: 'Verification code',
+      send: 'Send code',
+      resend: 'Resend',
+      resendIn: 'You can resend in {seconds} seconds.',
+      verify: 'Verify',
+      invalidCode: 'The code is not correct. Enter it again, or request a new code.',
+      expired: 'The code has expired. Request a new code and start again.',
+    },
+    camera: {
+      starting: 'Starting the camera...',
+      unavailable:
+        'The camera could not be used. Allow camera access in your browser settings, then try again.',
+    },
+    document: {
+      uploadTitle: 'Take a photo of your identity document',
+      uploadDescription: 'Take a photo of the front of your identity document.',
+      takePhoto: 'Take the photo',
+      cameraLabel: 'Your identity document',
+      frameGuide: 'Keep the whole document inside the frame',
+      retake: 'Take again',
+      usePhoto: 'Use this photo',
+      qualityFailed: 'The photo quality was not good enough. Please take it again.',
+      blurry: 'The photo is blurry. Hold the phone still and take it again.',
+      glare: 'There is glare on the photo. Take it somewhere the light does not fall directly on it.',
+      tooBright: 'The photo is too bright. Take it out of direct sunlight.',
+      tooDark: 'The photo is too dark. Take it somewhere with more light.',
+      lowContrast: 'The writing on the photo is not clear enough. Take it in better light.',
+      documentCutOff: 'One edge of the document is outside the photo. Move the phone back a little.',
+      documentNotDetected:
+        'The document could not be found. Take the photo on a flat, plain surface.',
+      reviewTitle: 'Check the details',
+      correctField: 'Correct',
+      correctedNotice: 'Your correction has been recorded.',
+    },
+    face: {
+      title: 'Face match',
+      description: 'Look at the camera.',
+      livenessPrompt: 'Keep your face inside the frame',
+      blinkPrompt: 'Blink once',
+      turnPrompt: 'Turn your head to one side',
+      capturing: 'Capturing...',
+      measuring: 'Checking your challenge...',
+      motionDetected: 'Your challenge was detected',
+      submitLiveness: 'Complete the liveness check',
+      whyLiveness:
+        'We ask this to confirm that you are really you. It is compared with the photo on your identity document, so that nobody else can use your identity.',
+      takeSelfie: 'Take the selfie',
+      selfieTaken: 'Your photo has been taken.',
+      selfieUnclear:
+        'The photo is not clear. Face the camera in a well-lit place, keep your face inside the frame, and take it again.',
+      whyFaceMatch:
+        'We compare your selfie with the photo on your identity document. This makes sure the application is really yours.',
+      cameraLabel: 'Your selfie',
+      failed: 'The verification failed. Please take it again, or contact the branch.',
+      notMatched:
+        'We could not complete the verification. A bank representative will contact you.',
+    },
+    questionnaire: {
+      title: 'Answer a few questions',
+      yes: 'Yes',
+      no: 'No',
+      other: 'Other',
+      none: 'There are no questions at the moment. Please continue.',
+      required: 'Please answer this question.',
+      minLength: 'Please write at least {min} characters.',
+      maxLength: 'You can write up to {max} characters.',
+      invalid: 'That answer is not acceptable. Please give a different answer.',
+      min: 'Please enter at least {min}.',
+      max: 'Please do not enter more than {max}.',
+    },
+    branch: {
+      title: 'Choose a branch',
+      description: 'Choose the branch nearest to you.',
+      select: 'Select a branch',
+      fixed: 'Your branch has already been assigned.',
+      search: 'Search for a branch',
+      required: 'Please choose a branch.',
+      noResults: 'No branch was found under that name. Please try another name.',
+    },
+    submit: {
+      title: 'Submit your details',
+      description:
+        'After you submit, your application will be reviewed. The bank will contact you with the result.',
+      success: 'Your application has been submitted.',
+    },
+  },
+
+  errors: {
+    DOCUMENT_QUALITY_FAILED: 'The photo quality was not good enough. Please take the photo again.',
+    DOCUMENT_NOT_FOUND:
+      'No identity document photo was found. Take the photo on a flat, plain surface.',
+    FACE_MISMATCH: 'We could not complete the verification. A bank representative will contact you.',
+    LIVENESS_FAILED:
+      'The liveness check failed. Please try the challenge again, or contact the branch.',
+    OTP_INVALID: 'The code is not correct. Enter it again, or request a new code.',
+    OTP_EXPIRED: 'The code has expired. Request a new code and start again.',
+    OTP_ATTEMPTS_EXCEEDED:
+      'Too many incorrect codes were entered. Contact the branch for a new code.',
+    STEP_ALREADY_COMPLETED: 'This step has already been completed. Please go to the next step.',
+    SESSION_EXPIRED: 'Your session has expired. Contact the branch to start again.',
+    RATE_LIMITED: 'Too many attempts. Please wait a moment and try again.',
+    VALIDATION_FAILED: 'Some details are not correct. Please check the fields below and fill them in again.',
+  },
+};

@@ -35,7 +35,26 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SRC = join(ROOT, 'src');
-const LOCALES_DIR = join(SRC, 'i18n', 'locales.ts');
+
+/**
+ * The catalogue files, keyed by locale.
+ *
+ * <p><strong>WHY EACH LOCALE IS ITS OWN FILE.</strong> The catalogue is customer-facing
+ * copy that a translator has to read, and one file holding two languages is one file in
+ * which the two languages drift apart — a string added to one side and forgotten on the
+ * other is invisible when they are interleaved. Separate files make the drift obvious.
+ *
+ * <p><strong>WHY THE PATHS ARE NAMED HERE RATHER THAN DISCOVERED.</strong> The runtime
+ * assembles the same two catalogues by importing them by name
+ * ({@code src/i18n/index.tsx}), and this script has to read the same two files. If the
+ * script discovered the catalogues by walking a directory while the runtime imported them
+ * by name, the two could disagree — the script would check a file the app never loads.
+ * Naming both here keeps the check and the runtime pointed at the same two files.
+ */
+const CATALOGUE_FILES = {
+  bn: join(SRC, 'i18n', 'locales', 'bn', 'index.ts'),
+  en: join(SRC, 'i18n', 'locales', 'en', 'index.ts'),
+};
 
 /**
  * Reads the two catalogues out of the TypeScript source.
@@ -50,15 +69,20 @@ const LOCALES_DIR = join(SRC, 'i18n', 'locales.ts');
  * the strippers did not cover. Extracting just the two {@code export const bn = {...}}
  * blocks and evaluating those is a much smaller surface: the block is a plain object literal
  * and needs almost no rewriting.
+ *
+ * <p><strong>Why the marker is the exact literal it is.</strong> The marker includes the
+ * {@code : MessageTree} type annotation, so a catalogue that drops the annotation is
+ * reported as "could not find" rather than silently skipped. A catalogue that is renamed
+ * or moved is a build failure, not a check that quietly passes over a file it cannot read.
  */
 function loadCatalogues() {
-  const source = readFileSync(LOCALES_DIR, 'utf8');
-
   const extract = (name) => {
+    const file = CATALOGUE_FILES[name];
+    const source = readFileSync(file, 'utf8');
     const marker = `export const ${name}: MessageTree = {`;
     const start = source.indexOf(marker);
     if (start === -1) {
-      throw new Error(`could not find '${marker}' in ${LOCALES_DIR}`);
+      throw new Error(`could not find '${marker}' in ${file}`);
     }
 
     // Walk the braces from the opening one to find the matching close.
@@ -118,18 +142,29 @@ function placeholders(template) {
   return [...template.matchAll(/\{(\w+)\}/g)].map((match) => match[1]);
 }
 
-/** Every source file under src/, excluding the test directory and the locales file itself. */
+/**
+ * Every source file under src/, excluding the test directory and the catalogue files
+ * themselves.
+ *
+ * <p><strong>WHY THE {@code locales} DIRECTORY IS EXCLUDED BY NAME.</strong> The "unused
+ * key" check works by searching the app's own source for each key. If the catalogues were
+ * part of that corpus, then any key mentioned in a catalogue comment — or written as a
+ * dotted literal in a translator's note — would count as used, and the check would
+ * silently stop finding unused keys. The exclusion is by DIRECTORY name rather than by
+ * file suffix, so it keeps working when the catalogue moves, splits, or gains a
+ * per-namespace file.
+ */
 function sourceFiles() {
   const files = [];
   const walk = (dir) => {
     for (const entry of readdirSync(dir)) {
       const full = join(dir, entry);
       if (statSync(full).isDirectory()) {
-        if (entry === 'test' || entry === 'node_modules') {
+        if (entry === 'test' || entry === 'node_modules' || entry === 'locales') {
           continue;
         }
         walk(full);
-      } else if (/\.tsx?$/.test(entry) && !full.endsWith('locales.ts')) {
+      } else if (/\.tsx?$/.test(entry)) {
         files.push(full);
       }
     }

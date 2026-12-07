@@ -114,7 +114,7 @@ describe('LoginPage', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText('ব্যবহারকারীর নাম বা পাসওয়ার্ড সঠিক নয়।'),
+        screen.getByText('ব্যবহারকারীর নাম বা পাসওয়ার্ড সঠিক নয়। দুটো আবার দেখে নিন।'),
       ).toBeInTheDocument();
     });
   });

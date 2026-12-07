@@ -270,7 +270,9 @@ describe('the branch selection step', () => {
 
     // An empty list on screen is a dead end the customer cannot interpret.
     await waitFor(() => {
-      expect(screen.getByText('কোনো শাখা পাওয়া যায়নি।')).toBeInTheDocument();
+      expect(
+        screen.getByText('এই নামে কোনো শাখা পাওয়া যায়নি। অন্য নামে খুঁজুন।'),
+      ).toBeInTheDocument();
     });
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
   });

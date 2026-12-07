@@ -67,12 +67,15 @@ export function StepShell({
   onBack,
   onCancel,
 }: StepShellProps) {
-  const { t } = useTranslation();
+  const { t, numeral } = useTranslation();
 
   return (
     <section className="step" aria-labelledby={`step-${stepType}-title`}>
       <p className="step__progress">
-        {t('common.step')} {index + 1} {t('common.of')} {total}
+        {t('common.stepOf', {
+          current: numeral(index + 1),
+          total: numeral(total),
+        })}
       </p>
 
       <h2 className="step__title" id={`step-${stepType}-title`}>
