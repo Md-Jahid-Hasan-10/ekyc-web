@@ -1,10 +1,11 @@
-import { describe, expect, it, vi, afterEach } from 'vitest';
+import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nProvider, translate, type Locale } from '@/i18n';
 import { FaceMatchStep } from './FaceMatchStep';
 import * as verifyApi from '@/api/verifyApi';
 import { ApiError } from '@/api/client';
+import { installFakeCamera, stubCanvas2d, stubVideoSize, type FakeCamera } from '@/test/fakeCamera';
 
 /**
  * The face-match step's test.
@@ -37,6 +38,30 @@ import { ApiError } from '@/api/client';
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+/**
+ * The fake camera, installed for every test in this file.
+ *
+ * <p><strong>WHY IT IS INSTALLED FOR EVERY TEST, NOT ONLY THE FAILURE ONE.</strong> A
+ * step whose camera never opens renders with a DISABLED submit button. A click on a
+ * disabled button does nothing, so a test that clicks it is testing nothing at all — it
+ * would fail for the wrong reason, or (worse) pass because the assertion it made was
+ * about something the click never reached. Installing the camera makes the button live
+ * and makes every click mean what it says.
+ */
+let camera: FakeCamera;
+let restoreCanvas: () => void;
+
+beforeEach(() => {
+  camera = installFakeCamera();
+  stubVideoSize();
+  restoreCanvas = stubCanvas2d();
+});
+
+afterEach(() => {
+  camera.restore();
+  restoreCanvas();
 });
 
 /** The props every step gets. */
@@ -138,6 +163,15 @@ describe('the face-match copy', () => {
 
     renderStep();
 
+    // The step now takes a selfie before it can submit, so the flow has two presses.
+    // The selfie press is what moves the step to its "shot taken" state, where the
+    // submit button lives; the submit press is what raises the rejection.
+    await user.click(screen.getByRole('button', { name: 'সেলফি তুলুন' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'জমা দিন' })).toBeEnabled();
+    });
+
     await user.click(screen.getByRole('button', { name: 'জমা দিন' }));
 
     // The message appears twice — once in the shell's error area and once in the step's
@@ -146,8 +180,61 @@ describe('the face-match copy', () => {
       expect(screen.getAllByText(/ব্যাংকের প্রতিনিধি/).length).toBeGreaterThan(0);
     });
 
+    // The step's OWN note carries it too, and that is the branch the failure actually
+    // happens in — the selfie is taken first, and the match is decided on the submit
+    // that follows. A test that only checked "somewhere on the screen" would pass even
+    // if the note were missing from the branch the customer is looking at.
+    const notes = document.querySelectorAll('.field__note');
+    const noteTexts = Array.from(notes).map((note) => note.textContent ?? '');
+    expect(
+      noteTexts.some((text) => text.includes('ব্যাংকের প্রতিনিধি')),
+      `the step's own note does not carry the safe message: ${JSON.stringify(noteTexts)}`,
+    ).toBe(true);
+
     // The server's own message named the failure in as many words. It must not reach the
     // customer — the catalogue entry is the one that is shown.
     expect(screen.queryByText(/your face did not match the record/i)).toBeNull();
+  });
+
+  /**
+   * <p><strong>WHY THE CAMERA IS ASSERTED ON AT ALL.</strong> The step used to be two
+   * text boxes — {@code captureId} and {@code livenessId} — that the customer typed in.
+   * That is not a capture UI, and worse, a customer who typed ANYTHING into it passed a
+   * face-match check that never happened. The step now opens the front camera. If that
+   * wiring is ever removed and the boxes come back, this test must fail.
+   */
+  it('opens the front camera instead of asking the customer to type identifiers', async () => {
+    renderStep();
+
+    await waitFor(() => {
+      expect(camera.callCount()).toBeGreaterThan(0);
+    });
+
+    // The selfie must come from the FRONT camera — the customer is holding the phone
+    // up to their own face, not photographing the room.
+    expect(camera.lastConstraints()?.video).toEqual({ facingMode: 'user' });
+
+    // And there is no box the customer can type an identifier into.
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByLabelText(/captureId|livenessId/i)).toBeNull();
+  });
+
+  /**
+   * <p><strong>WHY THE STREAM IS STOPPED WHEN THE STEP IS LEFT.</strong> The camera
+   * light stays on until every track is stopped. A customer who navigates away with the
+   * stream still running leaves their camera recording into a component that is no
+   * longer on screen — the difference between a customer who felt in control and one who
+   * felt watched.
+   */
+  it('stops the camera when the step is taken off the screen', async () => {
+    const { unmount } = renderStep();
+
+    await waitFor(() => {
+      expect(camera.callCount()).toBeGreaterThan(0);
+    });
+
+    unmount();
+
+    expect(camera.allStopped()).toBe(true);
   });
 });

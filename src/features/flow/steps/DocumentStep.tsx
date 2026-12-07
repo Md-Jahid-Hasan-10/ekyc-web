@@ -1,25 +1,51 @@
 import { useState } from 'react';
+
 import { useTranslation } from '@/i18n';
 import { useStep } from '@/hooks/useStep';
 import { useCaptureStore } from '@/stores/captureStore';
 import { useFlowStore } from '@/stores/flowStore';
-import type { QualityFailureReason } from '@/capture/quality';
 import type { StepComponentProps } from '../stepRegistry';
 import { StepShell } from '../StepShell';
+import { DocumentCaptureStep } from './DocumentCaptureStep';
+import { qualityReasonMessage } from './qualityReasonMessage';
 
 /**
- * The {@code ID_VERIFICATION} step.
+ * The {@code ID_VERIFICATION} step — the capture and the field review.
  *
- * <p><strong>Why the capture is not uploaded from here.</strong> The camera capture and
- * the quality gate are task 8.16's {@code useCaptureQuality} and this step's sibling. This
- * component renders what the capture produced; it does not own the camera.
+ * <p><strong>Why this step has two halves.</strong> Task 8.17 names a
+ * {@code DocumentCaptureStep} — "ID capture, upload, OCR, and the field review" — and
+ * task 8.18 names the field review as its own piece of work. So the step type
+ * {@code ID_VERIFICATION} covers both: the customer photographs their document, and then
+ * checks what the OCR read. The two halves are separate components, because they are
+ * separate jobs with separate failure modes — one is about getting a good photo, the
+ * other is about getting the customer to correct a field — and a customer must never be
+ * asked to correct a field before they have a photo.
+ *
+ * <p><strong>Why the capture half decides which half is shown.</strong> The capture
+ * store holds the image. While it is empty, the customer has no photo and the review
+ * screen would show them an empty form — so the capture half is shown. Once there is an
+ * image, the review half is shown. That is a fact about the customer, not about the
+ * step, so it is read from the store rather than from a local flag that could drift.
  *
  * <p><strong>Why the OCR correction keeps the original.</strong> The original value is
  * what the document said, and it is a regulatory record. The correction is what the
  * customer says it said. They are different facts, and the difference is what an auditor
  * asks about — so the original is never overwritten. See {@code flowStore}.
  */
-export function DocumentStep({
+export function DocumentStep(props: StepComponentProps) {
+  const image = useCaptureStore((state) => state.image);
+
+  if (image === null) {
+    return <DocumentCaptureStep {...props} />;
+  }
+
+  return <DocumentReviewStep {...props} />;
+}
+
+/**
+ * The review half — what the OCR read, and what the customer says it said.
+ */
+function DocumentReviewStep({
   index,
   total,
   onPassed,
@@ -29,7 +55,6 @@ export function DocumentStep({
   const { t } = useTranslation();
   const { submit, isSubmitting, errorMessage } = useStep('ID_VERIFICATION');
 
-  const image = useCaptureStore((state) => state.image);
   const quality = useCaptureStore((state) => state.quality);
   const metadata = useCaptureStore((state) => state.metadata);
 
@@ -37,8 +62,7 @@ export function DocumentStep({
 
   const [corrections, setCorrections] = useState<Record<string, string>>({});
 
-
-  const qualityReason = reasonMessage(quality?.reason, t);
+  const qualityReason = qualityReasonMessage(quality?.reason, t);
 
   const submitDocument = async () => {
     const response = await submit({
@@ -49,14 +73,6 @@ export function DocumentStep({
       onPassed();
     }
   };
-
-  if (image === null) {
-    return (
-      <StepShell stepType="ID_VERIFICATION" index={index} total={total}>
-        <p>{t('flow.document.noDocument')}</p>
-      </StepShell>
-    );
-  }
 
   if (quality !== null && !quality.passed) {
     return (
@@ -128,46 +144,4 @@ export function DocumentStep({
       ) : null}
     </StepShell>
   );
-}
-
-/**
- * The customer-facing message for a quality failure reason.
- *
- * <p><strong>WHY EVERY REASON HAS ITS OWN MESSAGE.</strong> The customer can only fix
- * what they are told is wrong. "The photo quality is not good enough" tells them
- * nothing; "the photo is too dark — take it somewhere with more light" tells them
- * exactly what to do. The seven reasons are the seven different things that can be
- * wrong, and each one has a different fix.
- *
- * <p>The mapping is EXHAUSTIVE over {@link QualityFailureReason} — TypeScript checks
- * that every reason is handled, so a new reason added to the capture module cannot
- * reach a customer as a generic message. The fallback exists only for the case where
- * there is no reason at all, which is a passing capture.
- *
- * @param reason the reason the capture failed
- * @param t the translation function
- * @returns the message, or null when there is no reason
- */
-function reasonMessage(
-  reason: QualityFailureReason | undefined,
-  t: (key: string) => string,
-): string | null {
-  switch (reason) {
-    case 'BLURRY':
-      return t('flow.document.blurry');
-    case 'GLARE':
-      return t('flow.document.glare');
-    case 'TOO_DARK':
-      return t('flow.document.tooDark');
-    case 'TOO_BRIGHT':
-      return t('flow.document.tooBright');
-    case 'LOW_CONTRAST':
-      return t('flow.document.lowContrast');
-    case 'DOCUMENT_CUT_OFF':
-      return t('flow.document.documentCutOff');
-    case 'DOCUMENT_NOT_DETECTED':
-      return t('flow.document.documentNotDetected');
-    default:
-      return null;
-  }
 }
