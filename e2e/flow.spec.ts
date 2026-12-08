@@ -41,18 +41,50 @@ import { expect, test, type Page } from '@playwright/test';
  * in a browser without a camera, so the journey can genuinely reach the end. The camera
  * steps — document capture, liveness, face match — are the subject of their own tests,
  * and faking a camera feed to get past them would test the fake, not the app.
+ *
+ * <p><strong>WHY THE BRANCH STEP CARRIES A CONFIG.</strong> It did not, and that was the
+ * bug: the step was listed with no config at all, so the client read no mode, no
+ * branches, and no fixed branch, and fell back to BANK_FIXED with nothing to show. The
+ * step then rendered neither a radio list nor a read-only textbox, and the test sat on
+ * a locator that could never match until it timed out. This is the failure the CI
+ * pipeline reported for days — a locator.fill timeout at line 281 — and it was never
+ * the component's fault. The client cannot invent a branch list; the server names the
+ * mode and the branches, and the client renders what it is given. A mock that omits
+ * the config tests a branch step that cannot exist in production.
  */
 const SERVER_STEPS = [
   { type: 'PHONE_OTP', index: 0, completed: false },
-  { type: 'BRANCH_DETAILS', index: 1, completed: false },
+  {
+    type: 'BRANCH_DETAILS',
+    index: 1,
+    completed: false,
+    config: {
+      mode: 'CUSTOMER_SELECT',
+      branches: [
+        { id: 'BRANCH-001', name: 'ঢাকা বিভাগীয় শাখা', nameEn: 'Dhaka Division', district: 'ঢাকা' },
+        { id: 'BRANCH-002', name: 'চট্টগ্রাম বিভাগীয় শাখা', nameEn: 'Chattogram Division', district: 'চট্টগ্রাম' },
+      ],
+    },
+  },
 ];
 
 /**
  * The session state, for a given point in the journey.
  */
 interface ScriptedSession {
-  /** The step the server says is next, or null when the journey is finished. */
-  nextStep: { type: string; index: number; completed: boolean } | null;
+  /**
+   * The step the server says is next, or null when the journey is finished.
+   *
+   * The `config` is the step's configuration, as the server sends it — it is
+   * what the client renders the step FROM. A step with no config is a step the
+   * client has nothing to draw, which is why BRANCH_DETAILS carries one.
+   */
+  nextStep: {
+    type: string;
+    index: number;
+    completed: boolean;
+    config?: Record<string, unknown>;
+  } | null;
   /** The steps the customer has completed. */
   completedSteps: string[];
   /** The session's status. */
@@ -278,7 +310,15 @@ test.describe('the customer journey', () => {
     await expect(page.getByRole('heading', { name: 'শাখা নির্বাচন' })).toBeVisible();
 
     // The customer picks a branch and completes the step.
-    await page.getByRole('textbox', { name: 'শাখা বেছে নিন' }).fill('BRANCH-001');
+    //
+    // A RADIO, not a textbox. Under CUSTOMER_SELECT the branch list the server
+    // named is rendered as a radio list, grouped by district — the customer
+    // chooses one of the bank's branches, and the client cannot offer a branch
+    // the server did not send. The earlier version of this test filled a
+    // textbox named 'শাখা বেছে নিন', which is the label of the READ-ONLY field
+    // the BANK_FIXED mode renders; that mode is not the one the server named
+    // here, so the locator could never match and the test timed out.
+    await page.getByRole('radio', { name: 'ঢাকা বিভাগীয় শাখা' }).check();
     await page.getByRole('button', { name: 'জমা দিন' }).click();
 
     // Every step is done, so the server names no next step. That is the signal that the
