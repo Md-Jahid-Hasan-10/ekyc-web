@@ -47,7 +47,36 @@ FROM nginx:alpine AS serve
 
 # The nginx configuration. It sets the SPA fallback, the cache headers and the security
 # headers, none of which the default nginx image gets right on its own.
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+#
+# ---------------------------------------------------------------------------
+# IT IS COPIED TO /etc/nginx/templates/, NOT TO /etc/nginx/conf.d/.
+#
+# The nginx image's entrypoint runs envsubst over every file in
+# /etc/nginx/templates/ and writes the result into /etc/nginx/conf.d/, so a
+# file placed there can contain ${VARIABLE} placeholders that are resolved
+# from the container's environment AT START.
+#
+# That is how the API origin reaches nginx. The SPA calls relative paths
+# (/api/..., /verify/...) and never a hard-coded origin — vite.config.ts
+# states the rule: "the same built bundle works in every environment without
+# a rebuild, and it means a wrong backend URL can never be baked into the
+# shipped JavaScript." The proxy that turns those relative paths into real
+# backend calls is the dev server in development and THIS file in
+# production, and the production one needs the origin from the environment
+# or the rule is only half-kept.
+#
+# Measured on 09 Dec 2026: before this, nginx.conf had no proxy_pass at all,
+# so every API call from the built bundle fell through to the SPA fallback
+# and came back as index.html WITH A 200. The request SUCCEEDED and the
+# user saw a JSON parse error — the worst shape a missing proxy can have.
+# ---------------------------------------------------------------------------
+COPY nginx.conf /etc/nginx/templates/default.conf.template
+
+# The default API origin. The compose file overrides it. It is a default and
+# not a requirement because it is a SERVICE NAME on the compose network, not
+# a secret and not an address that can be wrong — but the override is what
+# lets the same image be pointed at a staging API.
+ENV EKYC_API_BASE_URL=http://api:8080
 
 # The built bundle.
 COPY --from=build /app/dist /usr/share/nginx/html
