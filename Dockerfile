@@ -88,9 +88,38 @@ EXPOSE 8080
 # The non-root user. The nginx image ships an `nginx` user (uid 101) already; the image
 # runs as it rather than as root, so a compromise of the web server is a compromise of an
 # unprivileged process.
+#
+# ---------------------------------------------------------------------------
+# /etc/nginx/conf.d MUST BE WRITABLE BY THE `nginx` USER — AND IT IS NOT BY
+# DEFAULT.
+#
+# The nginx image's own entrypoint runs envsubst over /etc/nginx/templates/
+# and writes the result into /etc/nginx/conf.d/. That script refuses to run
+# when the output directory is not writable, and it says so:
+#
+#     20-envsubst-on-templates.sh: ERROR: /etc/nginx/templates exists, but
+#     /etc/nginx/conf.d is not writable
+#
+# Measured on 09 Dec 2026, in CI, on the first run of the proxy change: the
+# container came up but the TEMPLATE WAS NEVER RENDERED, so nginx served the
+# SPA for every API call — the very defect the proxy was added to fix, back
+# again, in a new shape. The health check failed and the smoke test caught it.
+#
+# /etc/nginx/conf.d is owned by root in the base image (verified with `ls -ld`
+# against nginx:alpine: `drwxr-xr-x 2 root root`), and the container runs
+# as uid 101. So the directory has to be given to the `nginx` user here.
+#
+# The SAME script also appends a `stream { include ... }` block to
+# /etc/nginx/nginx.conf when the config has no stream block. That file is
+# also root-owned, and the script's `touch` on it fails for the same reason
+# — it logs "can not modify ... (read-only file system?)" and skips the
+# block, which is harmless. It is listed here so nobody reads that warning
+# as a second defect: it is the same ownership issue, and the fix covers it.
+# ---------------------------------------------------------------------------
 RUN chown -R nginx:nginx /usr/share/nginx/html /var/cache/nginx /var/log/nginx \
     && touch /var/run/nginx.pid \
-    && chown nginx:nginx /var/run/nginx.pid
+    && chown nginx:nginx /var/run/nginx.pid \
+    && chown -R nginx:nginx /etc/nginx/conf.d /etc/nginx/templates
 
 USER nginx
 
