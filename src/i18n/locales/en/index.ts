@@ -247,6 +247,8 @@ export const en: MessageTree = {
       frameGuide: 'Keep the whole document inside the frame',
       retake: 'Take again',
       usePhoto: 'Use this photo',
+      photoTaken:
+        'The photo has been taken. Send it and we will read the details from your document.',
       qualityFailed: 'The photo quality was not good enough. Please take it again.',
       blurry: 'The photo is blurry. Hold the phone still and take it again.',
       glare: 'There is glare on the photo. Take it somewhere the light does not fall directly on it.',
@@ -256,9 +258,42 @@ export const en: MessageTree = {
       documentCutOff: 'One edge of the document is outside the photo. Move the phone back a little.',
       documentNotDetected:
         'The document could not be found. Take the photo on a flat, plain surface.',
-      reviewTitle: 'Check the details',
-      correctField: 'Correct',
-      correctedNotice: 'Your correction has been recorded.',
+    },
+    fieldReview: {
+      title: 'Check the details on your document',
+      description:
+        'These are the details read from your photo. Correct anything that is wrong — the original reading is kept on record, so you will still see it after you correct it.',
+      summary:
+        'Some details could not be read clearly. Check them against your document and correct them, or leave them if they are right.',
+      checkThisField: 'We could not read this clearly. Please check it against your document.',
+      criticalField: 'This detail is important',
+      originalValue: 'What we read first',
+      highRiskNotice:
+        'Correcting an important detail flags your application as high risk, and a bank representative will review it before a decision is made. This is normal — correcting a detail we misread is exactly what we want you to do.',
+      submit: 'Submit the corrections',
+      noFields:
+        'We could not read any details from the document. Take the photo again, or contact the branch.',
+      rulesTitle: 'The rules for a correction',
+      ruleNotEmpty: 'A detail cannot be left empty.',
+      ruleDate:
+        'A date of birth must be after 1900 and on or before today. Write it as 15.01.1990.',
+      ruleDocumentNumber:
+        'A document number must be made of letters and numbers, written exactly as it appears on the document.',
+      fullName: 'Name',
+      dateOfBirth: 'Date of birth',
+      documentNumber: 'Document number',
+      nationality: 'Nationality',
+      fatherName: "Father's name",
+      motherName: "Mother's name",
+      dateOfExpiry: 'Expiry date',
+      address: 'Address',
+      errorEmpty: 'This detail cannot be left empty. Write what is on the document.',
+      errorInvalidDate:
+        'That date could not be read. Write it as 15.01.1990 — day, month, then year.',
+      errorImplausibleDate:
+        'That date cannot be right. Write the date of birth exactly as it appears on the document.',
+      errorInvalidDocumentNumber:
+        'That document number does not look right. Write the number exactly as it appears on the document.',
     },
     face: {
       title: 'Face match',

@@ -113,6 +113,30 @@ export interface OcrFieldResponse {
 }
 
 /**
+ * One correction, as the customer sends it.
+ *
+ * <p><strong>WHY THE ORIGINAL IS SENT ALONGSIDE THE CORRECTION.</strong> Task 8.12
+ * requires that the original OCR value is preserved and never overwritten, so the
+ * server writes the correction into a SEPARATE column and leaves the original alone.
+ * Sending the original here means the server's correction record says what was
+ * corrected — "from X to Y" — rather than only what it became, which is what an
+ * auditor asks for.
+ *
+ * <p>The client sending the original does not let it overwrite anything: the server's
+ * trigger refuses any write to the original column regardless of what the request body
+ * says. The field is here so the correction is recorded against the reading it
+ * corrects, not so the client can replace it.
+ */
+export interface OcrCorrectionRequest {
+  /** The field's name. */
+  field: string;
+  /** What the OCR read. */
+  originalValue: string;
+  /** What the customer says it said. */
+  correctedValue: string;
+}
+
+/**
  * The response to {@code POST /verify/v1/resume}.
  */
 export interface ResumeResponse {

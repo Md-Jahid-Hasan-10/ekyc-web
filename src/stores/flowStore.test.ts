@@ -57,8 +57,20 @@ describe('flowStore — the step list comes from the server', () => {
 
 describe('flowStore — the OCR original is never overwritten', () => {
   const fields: OcrField[] = [
-    { field: 'documentNumber', ocrValue: '1234567890', correctedValue: null, critical: true },
-    { field: 'name', ocrValue: 'আব্দুল করিম', correctedValue: null, critical: false },
+    {
+      field: 'documentNumber',
+      ocrValue: '1234567890',
+      correctedValue: null,
+      critical: true,
+      confidence: 0.95,
+    },
+    {
+      field: 'name',
+      ocrValue: 'আব্দুল করিম',
+      correctedValue: null,
+      critical: false,
+      confidence: 0.9,
+    },
   ];
 
   it('records a correction in a separate field', () => {
@@ -104,7 +116,13 @@ describe('flowStore — the OCR original is never overwritten', () => {
     // The server re-sends the OCR fields. The original it sends is authoritative, and
     // the correction the customer already made is preserved on top of it.
     useFlowStore.getState().setOcrFields([
-      { field: 'documentNumber', ocrValue: '1234567890', correctedValue: null, critical: true },
+      {
+        field: 'documentNumber',
+        ocrValue: '1234567890',
+        correctedValue: null,
+        critical: true,
+        confidence: 0.95,
+      },
     ]);
 
     const field = useFlowStore
@@ -137,7 +155,13 @@ describe('flowStore — the clear', () => {
     useFlowStore.getState().setSteps([{ type: 'PHONE_OTP', index: 0, completed: false }]);
     useFlowStore.getState().setAnswer('PHONE_OTP', { phone: '+8801712345678' });
     useFlowStore.getState().setOcrFields([
-      { field: 'x', ocrValue: '1', correctedValue: null, critical: false },
+      {
+        field: 'x',
+        ocrValue: '1',
+        correctedValue: null,
+        critical: false,
+        confidence: 0.9,
+      },
     ]);
 
     useFlowStore.getState().clear();
