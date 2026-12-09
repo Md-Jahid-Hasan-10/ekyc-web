@@ -185,14 +185,20 @@ describe('apiRequest — the correlation id', () => {
 });
 
 describe('apiRequest — the token', () => {
-  it('attaches the session token for the session context', async () => {
+  it('attaches the session token in X-Session-Token, not in Authorization', async () => {
+    // THE HEADER IS THE CONTRACT. The API's `JwtAuthenticationFilter` reads the customer
+    // credential from `X-Session-Token` and NEVER from `Authorization` — a staff JWT and a
+    // customer session must not be interchangeable. Sending the session token as
+    // `Authorization: Bearer` produced a 401 on every customer route with a perfectly
+    // valid token. Measured 09 Dec 2026 against the running API.
     const calls = stubFetch([jsonResponse(200, envelope({ ok: true }))]);
     setSessionToken('session-token-value');
 
     await apiRequest({ path: '/verify/v1/session', auth: 'session' });
 
     const headers = calls[0]?.init.headers as Record<string, string>;
-    expect(headers['Authorization']).toBe('Bearer session-token-value');
+    expect(headers['X-Session-Token']).toBe('session-token-value');
+    expect(headers['Authorization']).toBeUndefined();
   });
 
   it('attaches the staff token for the staff context', async () => {
@@ -212,6 +218,7 @@ describe('apiRequest — the token', () => {
 
     const headers = calls[0]?.init.headers as Record<string, string>;
     expect(headers['Authorization']).toBeUndefined();
+    expect(headers['X-Session-Token']).toBeUndefined();
   });
 
   it('never sends the staff token to a session endpoint', async () => {
@@ -225,6 +232,7 @@ describe('apiRequest — the token', () => {
 
     const headers = calls[0]?.init.headers as Record<string, string>;
     expect(headers['Authorization']).toBeUndefined();
+    expect(headers['X-Session-Token']).toBeUndefined();
   });
 
   it('does not send cookies', async () => {

@@ -3,6 +3,41 @@ import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
 
 /**
+ * Where the dev server's proxy sends API calls.
+ *
+ * <p><strong>WHY THE TARGET IS READ FROM THE ENVIRONMENT.</strong> The proxy runs INSIDE
+ * the dev server, and the dev server may be running in three different places:
+ *
+ * <ul>
+ *   <li>on the developer's own machine — where the API is {@code localhost:8080};
+ *   <li>inside the compose {@code web} container — where the API is {@code api:8080} on
+ *       the compose network, and {@code localhost} is the WEB CONTAINER ITSELF;
+ *   <li>in CI, where the API is a service container under another name.
+ * </ul>
+ *
+ * The target used to be hard-coded to {@code http://localhost:8080}, which is correct in
+ * exactly one of those three cases. In the container it is wrong in a way that fails
+ * silently and confusingly: the proxy cannot connect, so Vite logs
+ * {@code http proxy error: /verify/v1/session} and {@code AggregateError
+ * [ECONNREFUSED]}, and the browser sees a bare HTTP 500 with an empty body — while the API
+ * itself is UP and answering the same path with 200. Measured on 09 Dec 2026 against the
+ * running stack: the same request that returned 200 from {@code localhost:8080} returned
+ * 500 through the dev server's proxy on {@code localhost:5173}.
+ *
+ * {@code EKYC_DEV_PROXY_TARGET} names the API from the DEV SERVER's point of view. The
+ * compose file sets it to {@code http://api:8080} for the container and leaves it unset on
+ * the host, where the default of {@code http://localhost:8080} is right.
+ *
+ * <p><strong>WHY THIS IS READ AT MODULE SCOPE AND NOT IN A CONFIG CALLBACK.</strong>
+ * {@code vitest.config.ts} imports this file's default export and passes it to
+ * {@code mergeConfig}, and {@code mergeConfig} cannot merge a callback-form config — it
+ * throws {@code Error: Cannot merge config in form of callback}. The env var is a process
+ * value and does not vary per call, so reading it at module scope is both correct and the
+ * only shape the vitest config can consume.
+ */
+const proxyTarget = process.env.EKYC_DEV_PROXY_TARGET ?? 'http://localhost:8080';
+
+/**
  * The dev server proxies every API path to the local backend.
  *
  * <p><strong>Why the frontend calls relative paths.</strong> The app never hard-codes
@@ -28,10 +63,10 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': { target: 'http://localhost:8080', changeOrigin: true },
-      '/verify': { target: 'http://localhost:8080', changeOrigin: true },
-      '/dashboard': { target: 'http://localhost:8080', changeOrigin: true },
-      '/internal': { target: 'http://localhost:8080', changeOrigin: true },
+      '/api': { target: proxyTarget, changeOrigin: true },
+      '/verify': { target: proxyTarget, changeOrigin: true },
+      '/dashboard': { target: proxyTarget, changeOrigin: true },
+      '/internal': { target: proxyTarget, changeOrigin: true },
     },
   },
 

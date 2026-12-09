@@ -385,7 +385,25 @@ export async function apiRequest<T>(options: RequestOptions): Promise<T> {
 
   const token = tokenFor(auth);
   if (token !== null) {
-    headers['Authorization'] = `Bearer ${token}`;
+    // THE TWO TOKENS GO IN TWO DIFFERENT HEADERS, AND THE HEADER IS THE POINT.
+    //
+    // A STAFF JWT IS A BEARER TOKEN and goes in `Authorization: Bearer`. The API's
+    // `JwtAuthenticationFilter` reads it there and refuses a session token on a staff
+    // route.
+    //
+    // A CUSTOMER SESSION TOKEN IS NOT A BEARER TOKEN, and it goes in `X-Session-Token`.
+    // The API's filter reads the customer credential from THAT header and nowhere else —
+    // it never reads a session token out of `Authorization`, because a staff JWT and a
+    // customer session must not be interchangeable.
+    //
+    // Sending the session token as `Authorization: Bearer` produced HTTP 401 on every
+    // customer route, with a valid token and a valid session: the API simply was not
+    // looking there. Found by RUNNING it — see the integration report of 09 Dec 2026.
+    if (auth === 'staff') {
+      headers['Authorization'] = `Bearer ${token}`;
+    } else {
+      headers['X-Session-Token'] = token;
+    }
   }
 
   const init: RequestInit = {
