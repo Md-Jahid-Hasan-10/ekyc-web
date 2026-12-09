@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { ReviewField } from '@/features/flow/fieldReview';
 
 /**
  * The customer's journey state.
@@ -44,16 +45,18 @@ export interface FlowStep {
  * should be, and is null until they change it. A field the customer did NOT correct has a
  * null {@code correctedValue} and the original stands.
  */
-export interface OcrField {
-  /** The field's name, e.g. {@code documentNumber}. */
-  field: string;
-  /** What the OCR read. Never modified. */
-  ocrValue: string;
+/**
+ * The fields the OCR read, with the corrections kept apart from the originals.
+ *
+ * <p><strong>WHY THE REVIEW READS THIS SHAPE RATHER THAN ITS OWN.</strong> The store
+ * holds the reading and the correction, and it is the flow's state. A second type with
+ * the same fields would be a second thing to keep in step, and the two would drift —
+ * and the drift would show up as a field the customer cannot correct.
+ */
+export type OcrField = ReviewField & {
   /** What the customer corrected it to. Null when they did not correct it. */
   correctedValue: string | null;
-  /** Whether this field is critical — a correction to a critical field raises the risk. */
-  critical: boolean;
-}
+};
 
 /**
  * The flow state.
@@ -67,6 +70,19 @@ interface FlowStore {
   answers: Record<string, Record<string, unknown>>;
   /** The OCR fields, with the corrections kept apart from the originals. */
   ocrFields: OcrField[];
+  /**
+   * Whether the document has been sent to the server.
+   *
+   * <p><strong>WHY THIS IS A FLAG AND NOT DERIVED FROM THE FIELDS.</strong> The server
+   * may read NO fields from a document — a blurry photo, a document it could not
+   * parse. "The document has been sent and there was nothing to read" and "the document
+   * has not been sent yet" are different facts, and both of them have zero fields. A
+   * customer whose document read as nothing must be told so and offered another
+   * attempt; a customer who has not sent anything yet must not be told the platform
+   * could not read a document it has never seen. So the flag is what tells the two
+   * apart.
+   */
+  documentSubmitted: boolean;
   /** The session this flow belongs to. */
   sessionId: string | null;
 
@@ -80,6 +96,17 @@ interface FlowStore {
   correctOcrField: (field: string, correctedValue: string) => void;
   /** Replaces the OCR fields wholesale, when the server sends them. */
   setOcrFields: (fields: OcrField[]) => void;
+  /** Records that the document has been sent to the server. */
+  markDocumentSubmitted: () => void;
+  /**
+   * Throws the document away, so the customer can take it again.
+   *
+   * <p>The fields go with it. They were read from the photo the customer has just
+   * rejected, and a field left over from a discarded photo is a field the customer
+   * would be shown and asked to correct — a correction of a document that is no longer
+   * the one in front of them.
+   */
+  discardDocument: () => void;
   /** Clears everything. */
   clear: () => void;
 }
@@ -90,6 +117,7 @@ const INITIAL_FLOW = {
   currentStepIndex: 0,
   answers: {} as Record<string, Record<string, unknown>>,
   ocrFields: [] as OcrField[],
+  documentSubmitted: false,
   sessionId: null as string | null,
 };
 
@@ -128,6 +156,11 @@ export const useFlowStore = create<FlowStore>((set) => ({
     })),
 
   setOcrFields: (fields) => set((state) => ({ ...state, ocrFields: fields })),
+
+  markDocumentSubmitted: () => set((state) => ({ ...state, documentSubmitted: true })),
+
+  discardDocument: () =>
+    set((state) => ({ ...state, ocrFields: [], documentSubmitted: false })),
 
   clear: () => set({ ...INITIAL_FLOW }),
 }));

@@ -145,6 +145,73 @@ describe('the document-capture step', () => {
   });
 
   /**
+   * <p><strong>WHY THE WARNING FOLLOWS THE PHOTO.</strong> The camera screen's warning
+   * tells the customer what is wrong while they still have the document in their hand.
+   * The warning on the "photo taken" screen tells them what is wrong with the photo
+   * they are about to SEND. Both are needed, and the second is the one that is easy to
+   * lose: a screen that replaces the camera with a bare confirmation drops the
+   * warning, and the customer sends a photo they were just told was too dark.
+   */
+  it('still says what is wrong with the photo, on the screen that sends it', async () => {
+    const user = userEvent.setup();
+
+    restoreCanvas();
+    restoreCanvas = stubCanvas2d(paintDocument(DARK_DOCUMENT_TONES));
+
+    renderStep();
+
+    await waitFor(() => {
+      expect(camera.callCount()).toBeGreaterThan(0);
+    });
+
+    await user.click(screen.getByRole('button', { name: 'ছবি তুলুন' }));
+
+    // The camera screen has gone; the send screen has taken its place.
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'এই ছবি ব্যবহার করুন' })).not.toBeNull();
+    });
+
+    // And the warning came with it.
+    expect(screen.getByRole('status')).toHaveTextContent('ছবিটি খুব অন্ধকার');
+  });
+
+  /**
+   * <p><strong>WHY THE RETAKE PUTS THE CAMERA BACK.</strong> The customer who is told
+   * the photo is too dark needs to take another one, and the button that says so has to
+   * actually do it — a control that does nothing is worse than no control, because the
+   * customer presses it and nothing improves.
+   */
+  it('puts the camera back when the customer takes the photo again', async () => {
+    const user = userEvent.setup();
+
+    restoreCanvas();
+    restoreCanvas = stubCanvas2d(paintDocument(GOOD_DOCUMENT_TONES));
+
+    renderStep();
+
+    await waitFor(() => {
+      expect(camera.callCount()).toBeGreaterThan(0);
+    });
+
+    await user.click(screen.getByRole('button', { name: 'ছবি তুলুন' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'এই ছবি ব্যবহার করুন' })).not.toBeNull();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'আবার তুলুন' }));
+
+    // The camera screen is back.
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'ছবি তুলুন' })).not.toBeNull();
+    });
+
+    // And the rejected photo is gone, so the next shot's metadata describes the next
+    // shot and not this one.
+    expect(useCaptureStore.getState().image).toBeNull();
+  });
+
+  /**
    * <p><strong>WHY A GOOD PHOTO SHOWS NO WARNING.</strong> The counterpart of the
    * too-dark case. If the quality note were shown unconditionally — or if the gate
    * reported a failure for a perfectly good document — the customer would be told their
