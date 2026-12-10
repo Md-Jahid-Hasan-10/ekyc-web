@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { setPassword } from '@/api/authApi';
 import { ApiError, setStaffRefreshToken, storeToken } from '@/api/client';
 import { useTranslation } from '@/i18n';
@@ -202,6 +202,21 @@ export function PasswordSetPage() {
           {isSubmitting ? t('app.loading') : t('auth.passwordSet.submit')}
         </button>
       </form>
+
+      {/*
+       * THE WAY BACK.
+       *
+       * <p><strong>WHY IT IS HERE.</strong> Somebody who already has a password can land
+       * on this page by mistake — a stale link, a bookmark, a colleague's invitation
+       * email. Without a way out they are stuck: the form refuses a code they do not
+       * have, and the page never mentions that signing in is the other thing one can do
+       * here.
+       */}
+      <p className="mt-5 text-center text-sm text-ink-600">
+        <Link to="/auth/login" className="font-semibold text-brand-800 underline">
+          {t('auth.passwordSet.signInLink')}
+        </Link>
+      </p>
     </AuthCard>
   );
 }

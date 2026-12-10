@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { login } from '@/api/authApi';
 import { ApiError } from '@/api/client';
 import { setStaffRefreshToken, storeToken } from '@/api/client';
@@ -153,6 +153,29 @@ export function LoginPage() {
           {isSubmitting ? t('app.loading') : t('auth.login.submit')}
         </button>
       </form>
+
+      {/*
+       * THE WAY TO THE SIGN-UP PAGE.
+       *
+       * <p><strong>WHY THE INVITED ADMINISTRATOR NEEDS A LINK FROM HERE.</strong> The
+       * browser starts everyone at the sign-in page, and an invited administrator has
+       * never signed in — they have never had a password. Without this link their only
+       * route to the sign-up page is a URL somebody has to tell them, and the invitation
+       * email is not always to hand.
+       *
+       * <p><strong>WHY IT IS BELOW THE FORM AND NOT BESIDE THE TITLE.</strong> It is the
+       * secondary action on this page. A person who came here to sign in should see the
+       * sign-in form first, and the alternative only if they recognise themselves in it.
+       *
+       * <p><strong>AND IT IS A REAL LINK.</strong> It points at a route, so it can be
+       * opened in a new tab, shared, and reached by the browser's back button — which a
+       * button that navigates with JavaScript cannot.
+       */}
+      <p className="mt-5 text-center text-sm text-ink-600">
+        <Link to="/auth/password-set" className="font-semibold text-brand-800 underline">
+          {t('auth.login.signUpLink')}
+        </Link>
+      </p>
     </AuthCard>
   );
 }

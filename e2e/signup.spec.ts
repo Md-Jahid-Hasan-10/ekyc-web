@@ -149,6 +149,35 @@ test('a tenant admin signs up and lands in their console', async ({ page }) => {
   });
 });
 
+test('the sign-in page offers a way to the sign-up page', async ({ page }) => {
+  await page.goto('/auth/login');
+
+  // THE INVITED ADMINISTRATOR ARRIVES HERE FIRST. The browser starts everyone at the
+  // sign-in page, and an invitee has never had a password — so without this link their
+  // only route to the sign-up page is a URL somebody has to tell them.
+  const link = page.getByRole('link', { name: 'ব্যাংকে আমন্ত্রিত? পাসওয়ার্ড নির্ধারণ করুন' });
+
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute('href', '/auth/password-set');
+
+  await link.click();
+  await expect(page.getByRole('heading', { name: 'পাসওয়ার্ড নির্ধারণ করুন' })).toBeVisible();
+});
+
+test('the sign-up page offers a way back to signing in', async ({ page }) => {
+  await page.goto('/auth/password-set');
+
+  // SOMEBODY WHO ALREADY HAS A PASSWORD can land here by mistake — a stale link, a
+  // bookmark, a colleague's invitation email. Without a way out they are stuck.
+  const link = page.getByRole('link', { name: 'পাসওয়ার্ড আছে? লগ ইন করুন' });
+
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute('href', '/auth/login');
+
+  await link.click();
+  await expect(page.getByRole('heading', { name: 'লগ ইন করুন' })).toBeVisible();
+});
+
 test('a refused invitation shows the Bangla message, not the raw server text', async ({
   page,
 }) => {

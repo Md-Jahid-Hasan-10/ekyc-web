@@ -64,6 +64,22 @@ export const en: MessageTree = {
         'The email address or password is incorrect. Please check both and try again.',
       emailRequired: 'Enter your email address.',
       passwordRequired: 'Enter your password.',
+      /*
+       * THE LINK TO THE SIGN-UP PAGE.
+       *
+       * <p><strong>WHY IT IS HERE AND NOT ONLY ON THE SIGN-UP PAGE.</strong> An invited
+       * administrator arrives at the sign-in page first — it is where the browser starts
+       * them — and if that page offers no way through to the sign-up page, the invitee has
+       * to be told a URL by their administrator. The invitation EMAIL already tells them,
+       * but the email is not the only way in, and a page that knows how to offer the
+       * alternative beats one that makes the user know it exists.
+       *
+       * <p><strong>AND IT IS A LINK, NOT A SECOND SUBMIT BUTTON.</strong> A person on this
+       * page is trying to SIGN IN. Offering "set your password" as a button of equal
+       * weight would offer them the wrong action for the state they are in. It reads as
+       * the secondary path, which is what it is.
+       */
+      signUpLink: 'Invited to a bank? Set your password',
     },
     passwordSet: {
       title: 'Set your password',
@@ -79,6 +95,15 @@ export const en: MessageTree = {
       invitationCodeRequired: 'Enter the invitation code.',
       newPasswordRequired: 'Enter a new password.',
       confirmPasswordRequired: 'Confirm the password.',
+      /*
+       * THE WAY BACK TO SIGNING IN.
+       *
+       * <p>Somebody who already has a password can land here by mistake — a stale link, a
+       * bookmark, a colleague's invitation email. Without a way out they are stuck: the
+       * form refuses a code they do not have, and the page never mentions that signing in
+       * is the other thing one can do here.
+       */
+      signInLink: 'Already have a password? Sign in',
     },
     passwordChange: {
       title: 'Change your password',

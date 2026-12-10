@@ -43,6 +43,7 @@ function renderLoginPage() {
           <Route path="/admin/platform" element={<p>প্ল্যাটফর্ম কনসোল</p>} />
           <Route path="/admin/tenant" element={<p>টেন্যান্ট কনসোল</p>} />
           <Route path="/auth/password-change" element={<p>পাসওয়ার্ড পরিবর্তন</p>} />
+          <Route path="/auth/password-set" element={<p>পাসওয়ার্ড নির্ধারণ</p>} />
         </Routes>
       </I18nProvider>
     </MemoryRouter>,
@@ -247,5 +248,38 @@ describe('LoginPage', () => {
     });
     expect(useStaffStore.getState().email).toBe('checker@demobank.bd');
     expect(useStaffStore.getState().signedIn).toBe(true);
+  });
+
+  /*
+   * THE WAY TO THE SIGN-UP PAGE.
+   *
+   * <p><strong>WHY THIS IS HERE.</strong> The browser starts everyone at the sign-in
+   * page, and an invited administrator has never signed in — they have never had a
+   * password. Without this link their only route to the sign-up page is a URL somebody
+   * has to tell them.
+   *
+   * <p><strong>AND WHY IT IS A REAL LINK.</strong> A link points at a route, so it can be
+   * opened in a new tab and reached by the back button — which a button that navigates
+   * with JavaScript cannot. The href is the assertion; a click would only prove that
+   * React Router is installed.
+   */
+  it('offers a link to the sign-up page', () => {
+    renderLoginPage();
+
+    const link = screen.getByRole('link', { name: 'ব্যাংকে আমন্ত্রিত? পাসওয়ার্ড নির্ধারণ করুন' });
+
+    expect(link).toBeInTheDocument();
+    expect(link).toHaveAttribute('href', '/auth/password-set');
+  });
+
+  it('takes an invited administrator to the sign-up page', async () => {
+    const user = userEvent.setup();
+    renderLoginPage();
+
+    await user.click(screen.getByRole('link', { name: 'ব্যাংকে আমন্ত্রিত? পাসওয়ার্ড নির্ধারণ করুন' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('পাসওয়ার্ড নির্ধারণ')).toBeInTheDocument();
+    });
   });
 });

@@ -41,6 +41,7 @@ function renderPasswordSetPage() {
           <Route path="/admin/platform" element={<p>প্ল্যাটফর্ম কনসোল</p>} />
           <Route path="/admin/tenant" element={<p>টেন্যান্ট কনসোল</p>} />
           <Route path="/auth/password-change" element={<p>পাসওয়ার্ড পরিবর্তন</p>} />
+          <Route path="/auth/login" element={<p>লগ ইন করুন</p>} />
         </Routes>
       </I18nProvider>
     </MemoryRouter>,
@@ -59,6 +60,38 @@ describe('the password-set page', () => {
 
     expect(screen.getByRole('heading', { name: 'পাসওয়ার্ড নির্ধারণ করুন' })).toBeInTheDocument();
     expect(screen.getByLabelText('আমন্ত্রণ কোড')).toBeInTheDocument();
+  });
+
+  /*
+   * THE WAY BACK.
+   *
+   * <p><strong>WHY IT IS HERE.</strong> Somebody who already has a password can land on
+   * this page by mistake — a stale link, a bookmark, a colleague's invitation email.
+   * Without a way out they are stuck: the form refuses a code they do not have, and the
+   * page never mentions that signing in is the other thing one can do here.
+   *
+   * <p><strong>AND WHY IT IS A REAL LINK.</strong> A link points at a route, so it can be
+   * opened in a new tab and reached by the back button — which a button that navigates
+   * with JavaScript cannot.
+   */
+  it('offers a link back to signing in', () => {
+    renderPasswordSetPage();
+
+    const link = screen.getByRole('link', { name: 'পাসওয়ার্ড আছে? লগ ইন করুন' });
+
+    expect(link).toBeInTheDocument();
+    expect(link).toHaveAttribute('href', '/auth/login');
+  });
+
+  it('takes somebody who already has a password back to the sign-in page', async () => {
+    const user = userEvent.setup();
+    renderPasswordSetPage();
+
+    await user.click(screen.getByRole('link', { name: 'পাসওয়ার্ড আছে? লগ ইন করুন' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('লগ ইন করুন')).toBeInTheDocument();
+    });
   });
 
   it('sends the invitation token and the new password to the API', async () => {
