@@ -29,6 +29,7 @@ export const en: MessageTree = {
     close: 'Close',
     skipToContent: 'Skip to main content',
     footerNote: 'Your information is kept secure.',
+    signOut: 'Sign out',
   },
 
   common: {
@@ -113,10 +114,9 @@ export const en: MessageTree = {
      * built from the reason code, so no reviewer sentence can reach them.
      */
     connection: {
-      title: 'Connection',
-      apiKey: "Bank's API key",
+      title: 'Sign in again',
       staffToken: 'Your staff token',
-      hint: 'The API key reads the case list. The staff token records a decision — the four-eyes rule is about people, so a decision needs your own token, not the bank’s.',
+      hint: 'Your staff token is not in this browser any more — a page refresh clears it, because a token kept on a shared machine is a token on a shared machine. Paste it here to carry on. It is held in memory only.',
     },
 
     queue: {

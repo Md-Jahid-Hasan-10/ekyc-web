@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { setStaffAccessToken } from '@/api/client';
 import {
   NO_FILTERS,
   fetchReasonCodes,
@@ -15,11 +16,12 @@ import {
  * wrong and expensive when they are:
  *
  * <ol>
- *   <li><strong>THE TWO CREDENTIALS GO TO DIFFERENT ROUTES.</strong> The case list is
- *       read with the bank's API key; a decision is written with the reviewer's staff
- *       token. A key that names a bank sent to a decision route would put "the bank"
- *       into the review row, and two requests with the same key would be the same
- *       "person" — so the second would be refused by the four-eyes rule.</li>
+ *   <li><strong>ONE CREDENTIAL, AND IT IS THE STAFF TOKEN.</strong> Every call here goes
+ *       out with the reviewer's own JWT, over {@code /dashboard/v1/reviews/**}. The bank's
+ *       API key is a MACHINE credential that names a bank — it belongs in the bank's own
+ *       server, never in a person's browser. And a key sent to a decision route would put
+ *       "the bank" into the review row, so two requests with the same key would be the
+ *       same "person" and the second would be refused by the four-eyes rule.</li>
  *   <li><strong>THE BODY CARRIES NO IDENTITY.</strong> The reviewer comes from the
  *       token. A body field would be an identity the caller chooses.</li>
  *   <li><strong>"NO STATUS" IS TWO REQUESTS, MERGED.</strong> The API's list route takes
@@ -107,29 +109,36 @@ const A_RECORD = {
 describe('the reviewer API layer', () => {
   beforeEach(() => {
     globalThis.fetch = vi.fn() as unknown as typeof fetch;
+    // THE REVIEWER IS SIGNED IN. The token lives in the API client's own module-level
+    // variable, exactly as the customer's session token lives in the session store's —
+    // and this layer reads it from there, so the test has to put it there too.
+    setStaffAccessToken('staff-jwt');
   });
 
   afterEach(() => {
     globalThis.fetch = vi.fn() as unknown as typeof fetch;
+    setStaffAccessToken(null);
   });
 
-  it('reads the case list with the bank\'s API key', async () => {
+  it('reads the case list with the staff token and NOT with the bank\'s API key', async () => {
     const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
       envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } }),
     );
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    await listRecords({ ...NO_FILTERS, status: 'PENDING_MAKER' }, 'key-123', ['MAKER']);
+    await listRecords({ ...NO_FILTERS, status: 'PENDING_MAKER' }, ['MAKER']);
 
     const call = callsOf(fetchMock)[0];
     const url = call?.url ?? '';
     const headers = (call?.init?.headers ?? {}) as Record<string, string>;
 
-    expect(url).toContain('/api/v1/kyc-records');
+    // THE REVIEWER'S OWN ROUTE. The bank route still exists for the bank's backend,
+    // but the reviewer queue reads over the staff token.
+    expect(url).toContain('/dashboard/v1/reviews/records');
     expect(url).toContain('status=PENDING_MAKER');
-    // THE BANK'S KEY, AND NO STAFF TOKEN.
-    expect(headers['X-API-Key']).toBe('key-123');
-    expect(headers.Authorization).toBeUndefined();
+    // THE STAFF TOKEN, AND NO BANK KEY.
+    expect(headers.Authorization).toBe('Bearer staff-jwt');
+    expect(headers['X-API-Key']).toBeUndefined();
   });
 
   it('fetches the two review queues and merges them for an ADMIN, who may work either', async () => {
@@ -157,7 +166,7 @@ describe('the reviewer API layer', () => {
     });
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    const page = await listRecords(NO_FILTERS, 'key-123', ['TENANT_ADMIN']);
+    const page = await listRecords(NO_FILTERS, ['TENANT_ADMIN']);
 
     // TWO REQUESTS — one per queue.
     expect(fetchMock.mock.calls.length).toBe(2);
@@ -174,7 +183,7 @@ describe('the reviewer API layer', () => {
     );
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    await listRecords(NO_FILTERS, 'key-123', ['MAKER']);
+    await listRecords(NO_FILTERS, ['MAKER']);
 
     // THE BREAK: both queues being fetched — which is what the code did before the
     // reviewer's role was consulted.
@@ -188,7 +197,7 @@ describe('the reviewer API layer', () => {
     );
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    await listRecords(NO_FILTERS, 'key-123', ['CHECKER']);
+    await listRecords(NO_FILTERS, ['CHECKER']);
 
     // THE BREAK: both queues being fetched.
     expect(fetchMock.mock.calls.length).toBe(1);
@@ -201,7 +210,7 @@ describe('the reviewer API layer', () => {
     );
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    await listRecords({ ...NO_FILTERS, status: 'PENDING_MAKER' }, 'key-123', ['CHECKER']);
+    await listRecords({ ...NO_FILTERS, status: 'PENDING_MAKER' }, ['CHECKER']);
 
     // THE BREAK: the filter widening the authority. A request cannot widen an
     // authority — and asking the server for a queue the reviewer may not see and then
@@ -215,7 +224,7 @@ describe('the reviewer API layer', () => {
     );
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    await listRecords({ ...NO_FILTERS, status: 'ACCEPTED' }, 'key-123', ['CHECKER']);
+    await listRecords({ ...NO_FILTERS, status: 'ACCEPTED' }, ['CHECKER']);
 
     // THE BREAK: the decided states being filtered out along with the maker queue.
     expect(fetchMock.mock.calls.length).toBe(1);
@@ -228,7 +237,7 @@ describe('the reviewer API layer', () => {
     );
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    const page = await listRecords(NO_FILTERS, 'key-123', ['TENANT_ADMIN']);
+    const page = await listRecords(NO_FILTERS, ['TENANT_ADMIN']);
 
     expect(page.records.length).toBe(1);
     expect(page.page.total).toBe(1);
@@ -253,7 +262,7 @@ describe('the reviewer API layer', () => {
     // AND THE REVIEWER IS A CHECKER — the filter names the checker queue, and only a
     // checker (or an admin) may ask for it. A reviewer with no role would fetch nothing,
     // and the filter assertions would pass vacuously.
-    await listRecords(filters, 'key-123', ['CHECKER']);
+    await listRecords(filters, ['CHECKER']);
 
     const url = callsOf(fetchMock)[0]?.url ?? '';
     expect(url).toContain('status=PENDING_CHECKER');
@@ -276,14 +285,15 @@ describe('the reviewer API layer', () => {
     );
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    await submitDecision('app-1', 'staff-jwt', 'APPROVE', null, null, null);
+    await submitDecision('app-1', 'APPROVE', null, null, null);
 
     const call = callsOf(fetchMock)[0];
     const headers = (call?.init?.headers ?? {}) as Record<string, string>;
 
     // THE STAFF TOKEN IS SENT, because the four-eyes rule is about PEOPLE.
     expect(headers.Authorization).toBe('Bearer staff-jwt');
-    // AND THE BANK'S KEY IS NOT — a key names a BANK, not a reviewer.
+    // AND THE BANK'S KEY IS NOT — a key names a BANK, not a reviewer, and it never
+    // belongs in a reviewer's browser.
     expect(headers['X-API-Key']).toBeUndefined();
   });
 
@@ -291,7 +301,7 @@ describe('the reviewer API layer', () => {
     const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => envelope({ status: 'ACCEPTED', version: 3 }));
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    await submitDecision('app-1', 'staff-jwt', 'REJECT', 'NID_MISMATCH', 'a note', null);
+    await submitDecision('app-1', 'REJECT', 'NID_MISMATCH', 'a note', null);
 
     const body = JSON.parse(String(callsOf(fetchMock)[0]?.init?.body)) as Record<
       string,
@@ -312,7 +322,7 @@ describe('the reviewer API layer', () => {
     const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => envelope({ status: 'ACCEPTED', version: 4 }));
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    await submitDecision('app-1', 'staff-jwt', 'APPROVE', null, null, 3);
+    await submitDecision('app-1', 'APPROVE', null, null, 3);
 
     const body = JSON.parse(String(callsOf(fetchMock)[0]?.init?.body)) as Record<
       string,
@@ -330,16 +340,16 @@ describe('the reviewer API layer', () => {
     ) as unknown as typeof fetch;
 
     // THE REFUSAL IS NOT SWALLOWED. The reviewer is told what the server said.
-    await expect(
-      submitDecision('app-1', 'staff-jwt', 'APPROVE', null, null, null),
-    ).rejects.toThrow('already been decided by the same person');
+    await expect(submitDecision('app-1', 'APPROVE', null, null, null)).rejects.toThrow(
+      'already been decided by the same person',
+    );
   });
 
   it('fetches the reason codes through the staff route', async () => {
     const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => envelope(['NID_MISMATCH', 'OTP_EXPIRED']));
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    const codes = await fetchReasonCodes('staff-jwt');
+    const codes = await fetchReasonCodes();
 
     expect(codes).toEqual(['NID_MISMATCH', 'OTP_EXPIRED']);
     expect(callsOf(fetchMock)[0]?.url ?? '').toContain('/dashboard/v1/reviews/reason-codes');
@@ -347,15 +357,16 @@ describe('the reviewer API layer', () => {
     expect(headers.Authorization).toBe('Bearer staff-jwt');
   });
 
-  it('fetches one case with the API key', async () => {
+  it('fetches one case over the staff route, not the bank route', async () => {
     const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => envelope(A_RECORD));
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    await fetchRecord('rec-1', 'key-123');
+    await fetchRecord('rec-1');
 
     const call = callsOf(fetchMock)[0];
-    expect(call?.url ?? '').toContain('/api/v1/kyc-records/rec-1');
+    expect(call?.url ?? '').toContain('/dashboard/v1/reviews/records/rec-1');
     const headers = (call?.init?.headers ?? {}) as Record<string, string>;
-    expect(headers['X-API-Key']).toBe('key-123');
+    expect(headers.Authorization).toBe('Bearer staff-jwt');
+    expect(headers['X-API-Key']).toBeUndefined();
   });
 });

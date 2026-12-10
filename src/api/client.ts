@@ -162,6 +162,26 @@ export type AuthContext =
  */
 let staffAccessToken: string | null = null;
 
+/**
+ * The staff refresh token, held in memory beside the access token.
+ *
+ * <p><strong>WHY IT IS HELD AT ALL.</strong> The server's sign-out route revokes a REFRESH
+ * token, not an access token — a JWT cannot be revoked, so the only thing a sign-out can
+ * actually destroy is the refresh token that mints new access tokens. Without this the
+ * sign-out would clear the browser's copy of the access token and leave the refresh token
+ * alive on the server, so anyone who had it could mint a new access token and carry on
+ * working. The access token would also live out its remaining lifetime, which is 15
+ * minutes — long enough for a person who walked away from a shared branch machine to still
+ * be signed in.
+ *
+ * <p><strong>WHY IT IS IN MEMORY AND NOT ON DISK.</strong> The same reason the access token
+ * is: a token on a shared machine's disk is a token on a shared machine's disk. The cost
+ * is that a refresh loses it, and the reviewer signs in again — which is the honest
+ * outcome, and is strictly better than a token that outlives the browser tab on a machine
+ * the reviewer shares with a colleague.
+ */
+let staffRefreshToken: string | null = null;
+
 /** Records the staff access token. */
 export function setStaffAccessToken(token: string | null): void {
   staffAccessToken = token;
@@ -170,6 +190,16 @@ export function setStaffAccessToken(token: string | null): void {
 /** The staff access token, or null. */
 export function getStaffAccessToken(): string | null {
   return staffAccessToken;
+}
+
+/** Records the staff refresh token. */
+export function setStaffRefreshToken(token: string | null): void {
+  staffRefreshToken = token;
+}
+
+/** The staff refresh token, or null. */
+export function getStaffRefreshToken(): string | null {
+  return staffRefreshToken;
 }
 
 /**
@@ -446,6 +476,10 @@ export async function apiRequest<T>(options: RequestOptions): Promise<T> {
         clearSessionToken();
       } else if (auth === 'staff') {
         staffAccessToken = null;
+        // THE REFRESH TOKEN GOES WITH IT. The access token was refused, so the pair it
+        // belongs to is dead; leaving the refresh token behind would leave a live
+        // credential the user has been told is over.
+        staffRefreshToken = null;
       }
       onUnauthorized?.(auth);
     }
@@ -513,4 +547,5 @@ export function storeToken(kind: 'session' | 'staff', token: string): void {
 export function clearTokens(): void {
   clearSessionToken();
   staffAccessToken = null;
+  staffRefreshToken = null;
 }

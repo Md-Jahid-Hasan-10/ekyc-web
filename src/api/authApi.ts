@@ -126,3 +126,41 @@ export async function changePassword(
     auth: 'staff',
   });
 }
+
+/**
+ * Signs a staff user out.
+ *
+ * <p><strong>THE REFRESH TOKEN IS THE CREDENTIAL, AND IT IS THE ONLY ONE THAT CAN BE
+ * REVOKED.</strong> A JWT cannot be withdrawn — the server has no list of issued tokens to
+ * check. So the sign-out route takes the REFRESH token, marks it revoked, and the
+ * access token dies on its own when it expires. That is why the client holds the refresh
+ * token at all.
+ *
+ * <p><strong>WHY THE ROUTE CARRIES NO STAFF TOKEN.</strong> It is on the API-key exempt
+ * list: the refresh token IS the credential, so attaching an access token would prove
+ * nothing the refresh token does not already prove.
+ *
+ * <p><strong>AND WHY A REFUSAL IS NOT AN ERROR.</strong> The server answers 200 whether or
+ * not the token existed, precisely so that a caller cannot learn whether it did. The same
+ * applies here: a failed sign-out must still clear the browser, because a user who asked
+ * to sign out and is left holding a token is worse than one whose revocation was a no-op.
+ * So the caller clears its own state regardless of what the server said.
+ */
+export async function logout(
+  refreshToken: string | null,
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body' | 'auth'>> = {},
+): Promise<void> {
+  // NOTHING TO REVOKE. The user was signed in with a token the app no longer holds, so
+  // there is no server-side session to end.
+  if (refreshToken === null) {
+    return;
+  }
+
+  await apiRequest<Record<string, never>>({
+    ...options,
+    path: '/api/v1/auth/logout',
+    method: 'POST',
+    body: { refreshToken },
+    auth: 'none',
+  });
+}

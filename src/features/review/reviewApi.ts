@@ -3,18 +3,18 @@ import { apiRequest } from '@/api/client';
 /**
  * The reviewer's API.
  *
- * <p><strong>TWO CREDENTIALS, TWO ROUTE FAMILIES, AND THE PAGE MUST KNOW WHICH IS
- * WHICH.</strong> The reviewer app reads the bank's case list through
- * {@code /api/v1/kyc-records}, which is behind the API KEY — the key names a BANK. But it
- * acts through {@code /dashboard/v1/reviews/**}, which is behind the staff JWT — because
- * the four-eyes rule is about PEOPLE, and an API key names a bank rather than a reviewer.
- * Two requests with the same API key would be the same "person", so the second one would
- * be refused.
+ * <p><strong>ONE CREDENTIAL, ONE ROUTE FAMILY.</strong> Everything here goes through
+ * {@code /dashboard/v1/reviews/**}, which is behind the STAFF JWT. The reviewer signed in
+ * with their own user and password, and that token is the only credential this app needs.
  *
- * <p>So the two are kept apart here, deliberately, and the {@link ReviewCredentials} type
- * makes a caller state which credential it is using. A reviewer signs in with their own
- * user and password and gets a staff token; the bank's API key is configured once for the
- * tenant. Neither one can stand in for the other.
+ * <p><strong>WHY THERE IS NO API KEY HERE ANY MORE.</strong> The case list used to be read
+ * through {@code GET /api/v1/kyc-records}, which is behind the API key — so the page asked a
+ * human being to paste the bank's MACHINE credential into a browser, and the queue stayed
+ * permanently empty without it. That was wrong twice over: an API key names a BANK and is a
+ * server-to-server credential, so it has no business in a reviewer's browser; and the
+ * four-eyes rule is about PEOPLE, so the person is the one whose credential must be
+ * presented. The bank route still exists — a bank's own backend keeps integrating against
+ * it — but the reviewer queue no longer needs it.
  *
  * <p><strong>AND NOTHING HERE COMPUTES A DECISION.</strong> The page renders what the API
  * allows. The four-eyes rule, the transition table and the queue a reviewer may act in are
@@ -22,11 +22,11 @@ import { apiRequest } from '@/api/client';
  */
 
 /**
- * One record in the case list, as the bank route serves it.
+ * One record in the case list, as the reviewer's route serves it.
  *
  * <p><strong>THE SHAPE IS THE API'S, NOT THIS APP'S.</strong> The fields mirror what
- * {@code GET /api/v1/kyc-records} returns, so a change to the server's response is a
- * change to this interface and not a silent mismatch that only shows up at runtime.
+ * {@code GET /dashboard/v1/reviews/records} returns, so a change to the server's response is
+ * a change to this interface and not a silent mismatch that only shows up at runtime.
  */
 export interface ReviewRecord {
   /** The record's identifier — the session id. */
@@ -276,7 +276,7 @@ export function statusesToFetch(filters: ReviewFilters, roles: string[]): string
 }
 
 /**
- * Lists the bank's cases.
+ * Lists the reviewer's cases.
  *
  * <p><strong>THE REVIEWER'S ROLE DECIDES WHICH QUEUE IS FETCHED.</strong> A maker asks
  * for the maker queue and a checker asks for the checker queue, so neither sees the
@@ -292,13 +292,11 @@ export function statusesToFetch(filters: ReviewFilters, roles: string[]): string
  * may see them, because a decided case is history and history belongs to everybody.
  *
  * @param filters the filters
- * @param apiKey the bank's API key
  * @param roles the reviewer's staff roles
  * @returns the page of records
  */
 export async function listRecords(
   filters: ReviewFilters,
-  apiKey: string,
   roles: string[] = [],
 ): Promise<ReviewRecordPage> {
   const statuses = statusesToFetch(filters, roles);
@@ -306,9 +304,8 @@ export async function listRecords(
   const pages = await Promise.all(
     statuses.map((status) =>
       apiRequest<ReviewRecordPage>({
-        path: '/api/v1/kyc-records',
-        auth: 'none',
-        headers: { 'X-API-Key': apiKey },
+        path: '/dashboard/v1/reviews/records',
+        auth: 'staff',
         query: {
           status,
           branchCode: filters.branchCode ?? undefined,
@@ -343,28 +340,24 @@ export async function listRecords(
  * Fetches one case, with its decision trail.
  *
  * @param id the session id or the application id
- * @param apiKey the bank's API key
  * @returns the record
  */
-export async function fetchRecord(id: string, apiKey: string): Promise<ReviewRecord> {
+export async function fetchRecord(id: string): Promise<ReviewRecord> {
   return apiRequest<ReviewRecord>({
-    path: `/api/v1/kyc-records/${encodeURIComponent(id)}`,
-    auth: 'none',
-    headers: { 'X-API-Key': apiKey },
+    path: `/dashboard/v1/reviews/records/${encodeURIComponent(id)}`,
+    auth: 'staff',
   });
 }
 
 /**
  * The reason codes the platform knows.
  *
- * @param staffToken the reviewer's staff token
  * @returns the codes, in enum order
  */
-export async function fetchReasonCodes(staffToken: string): Promise<string[]> {
+export async function fetchReasonCodes(): Promise<string[]> {
   return apiRequest<string[]>({
     path: '/dashboard/v1/reviews/reason-codes',
-    auth: 'none',
-    headers: { Authorization: `Bearer ${staffToken}` },
+    auth: 'staff',
   });
 }
 
@@ -395,7 +388,6 @@ export interface DecisionOutcome {
  * four-eyes rule is precisely about not letting the caller choose who decided.
  *
  * @param applicationId the case
- * @param staffToken the reviewer's staff token
  * @param action APPROVE or REJECT
  * @param reasonCode the reason code, or null
  * @param comment the reviewer's comment, or null
@@ -404,7 +396,6 @@ export interface DecisionOutcome {
  */
 export async function submitDecision(
   applicationId: string,
-  staffToken: string,
   action: 'APPROVE' | 'REJECT',
   reasonCode: string | null,
   comment: string | null,
@@ -413,8 +404,7 @@ export async function submitDecision(
   return apiRequest<DecisionOutcome>({
     path: `/dashboard/v1/reviews/${encodeURIComponent(applicationId)}/decision`,
     method: 'POST',
-    auth: 'none',
-    headers: { Authorization: `Bearer ${staffToken}` },
+    auth: 'staff',
     body: {
       action,
       reasonCode: reasonCode ?? null,
