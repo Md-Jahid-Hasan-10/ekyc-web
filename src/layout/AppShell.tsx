@@ -32,7 +32,28 @@ export function AppShell() {
   const signedIn = useStaffStore((state) => state.signedIn);
 
   return (
-    <div className="flex min-h-100dvh flex-col bg-ink-50 text-ink-900">
+    /*
+      THE SHELL FILLS THE VIEWPORT, AND THE FOOTER SITS AT ITS BOTTOM.
+
+      <p><strong>THE HEIGHT IS THE ARBITRARY-VALUE FORM, AND IT HAS TO BE.</strong> The
+      class this used to carry — {@code min-h-100dvh} — DOES NOT EXIST IN TAILWIND v4,
+      and the build did not complain: an unknown utility is simply not emitted. So the
+      shell had no height at all, {@code main}'s {@code flex-1} had nothing to fill, and
+      on a short page — the sign-in page, above all — the footer sat directly under the
+      card, halfway up the screen, instead of at the bottom.
+
+      <p><strong>WHY {@code min-h-[100dvh]} AND NOT {@code min-h-full}.</strong> A
+      percentage min-height resolves against the PARENT's height, and {@code #root}'s
+      height is itself only a min-height — so {@code min-h-full} would resolve against an
+      indefinite height and fall back to the content's own height, which is the same bug
+      wearing a different name. The arbitrary value is the viewport, stated directly.
+
+      <p><strong>WHY dvh AND NOT vh.</strong> On a phone the browser's chrome slides in
+      and out as the page scrolls, so {@code vh} is taller than the visible area and
+      {@code dvh} tracks it. The footer is at the bottom of what the user can actually
+      see.
+    */
+    <div className="flex min-h-[100dvh] flex-col bg-ink-50 text-ink-900">
       {/*
         The skip link. A keyboard user on a form page would otherwise have to tab through
         the header on every step. It is hidden until focused, which is the standard pattern

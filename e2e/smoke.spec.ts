@@ -42,6 +42,34 @@ test('the login page is reachable directly', async ({ page }) => {
   await expect(page.getByLabel('পাসওয়ার্ড')).toBeVisible();
 });
 
+/**
+ * The footer sits at the BOTTOM of the viewport, not under the login card.
+ *
+ * <p>This assertion exists because of a bug that no other test could see. The shell's
+ * outer element carried {@code min-h-100dvh} — a class that does not exist in Tailwind
+ * v4. An unknown utility is not an error; the build simply does not emit it. So the
+ * shell had no height, {@code main}'s {@code flex-1} had nothing to fill, and on a
+ * short page the footer sat halfway up the screen, right under the sign-in card.
+ *
+ * <p>A unit test cannot catch this — jsdom has no layout engine, so a missing height
+ * and a correct height are indistinguishable to it. Only a browser can measure it.
+ */
+test('the footer sits at the bottom of the viewport on the login page', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/auth/login');
+  await page.waitForSelector('text=লগ ইন করুন');
+
+  const footer = page.locator('footer');
+  await expect(footer).toBeVisible();
+
+  const box = await footer.boundingBox();
+  const viewport = page.viewportSize();
+
+  // The footer's bottom edge is at the viewport's bottom edge.
+  const bottom = (box?.y ?? 0) + (box?.height ?? 0);
+  expect(bottom).toBeGreaterThan((viewport?.height ?? 0) - 40);
+});
+
 /** The security headers nginx is configured to send are actually sent. */
 test('the security headers are present', async ({ page }) => {
   const response = await page.goto('/');
