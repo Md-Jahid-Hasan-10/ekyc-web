@@ -2,6 +2,8 @@ import { useTranslation } from '@/i18n';
 import {
   RISK_GRADES,
   REVIEW_STATUSES,
+  REVIEW_QUEUE_STATUSES,
+  queuesForRoles,
   type ReviewFilters,
   type ReviewRecord,
 } from './reviewApi';
@@ -42,6 +44,14 @@ export interface ReviewCaseListProps {
   error: unknown;
   /** Called when the reviewer asks to try again. */
   onRetry: () => void;
+  /**
+   * The reviewer's staff roles.
+   *
+   * <p><strong>THEY DECIDE WHICH QUEUES APPEAR IN THE FILTER.</strong> A maker is offered
+   * the maker queue and a checker the checker queue; offering both would let a reviewer
+   * pick a filter the server will refuse to fill.
+   */
+  roles?: string[];
 }
 
 /**
@@ -52,8 +62,28 @@ export interface ReviewCaseListProps {
  */
 export function ReviewCaseList(props: ReviewCaseListProps) {
   const { t } = useTranslation();
-  const { records, filters, onFiltersChange, selectedRecordId, onSelect, isLoading, error, onRetry } =
-    props;
+  const {
+    records,
+    filters,
+    onFiltersChange,
+    selectedRecordId,
+    onSelect,
+    isLoading,
+    error,
+    onRetry,
+    roles = [],
+  } = props;
+
+  // THE STATUSES THE REVIEWER MAY FILTER TO.
+  //
+  // The two OPEN queues are shown only to the role that works them. The decided states
+  // are history and everybody may look at them.
+  const allowedQueues = queuesForRoles(roles);
+  const visibleStatuses = REVIEW_STATUSES.filter(
+    (status) =>
+      !(REVIEW_QUEUE_STATUSES as readonly string[]).includes(status) ||
+      allowedQueues.includes(status),
+  );
 
   /**
    * Changes one filter, keeping the rest.
@@ -93,7 +123,7 @@ export function ReviewCaseList(props: ReviewCaseListProps) {
             onChange={(event) => change({ status: event.target.value || null })}
           >
             <option value="">{t('review.queue.anyStatus')}</option>
-            {REVIEW_STATUSES.map((status) => (
+            {visibleStatuses.map((status) => (
               <option key={status} value={status}>
                 {t(`review.status.${status}`)}
               </option>

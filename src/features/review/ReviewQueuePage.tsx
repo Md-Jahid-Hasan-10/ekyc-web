@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from '@/i18n';
+import { useStaffStore } from '@/stores/staffStore';
 import { ReviewCaseList } from './ReviewCaseList';
 import { ReviewCaseDetail, type ReviewNotice } from './ReviewCaseDetail';
 import {
@@ -73,6 +74,15 @@ const FALLBACK_REASON_CODES = [
 export function ReviewQueuePage() {
   const { t } = useTranslation();
 
+  // THE REVIEWER'S ROLES, AND SO THE QUEUES THEY MAY SEE.
+  //
+  // The roles come from the store the login page filled in, and they decide which queue
+  // is fetched: a maker's list is the maker queue, a checker's list is the checker queue.
+  // The server refuses a decision in the wrong queue anyway — this is what keeps the
+  // other queue off the screen in the first place, so a reviewer is never shown work
+  // they may not do.
+  const roles = useStaffStore((state) => state.roles);
+
   const [credentials, setCredentials] = useState<Credentials>({
     apiKey: null,
     staffToken: null,
@@ -99,14 +109,14 @@ export function ReviewQueuePage() {
     setIsLoading(true);
     setListError(null);
     try {
-      const page = await listRecords(filters, credentials.apiKey);
+      const page = await listRecords(filters, credentials.apiKey, roles);
       setRecords(page.records);
     } catch (error) {
       setListError(error);
     } finally {
       setIsLoading(false);
     }
-  }, [credentials.apiKey, filters]);
+  }, [credentials.apiKey, filters, roles]);
 
   useEffect(() => {
     void loadRecords();
@@ -305,6 +315,7 @@ export function ReviewQueuePage() {
           isLoading={isLoading}
           error={listError}
           onRetry={() => void loadRecords()}
+          roles={roles}
         />
 
         {selected === null ? (

@@ -119,7 +119,7 @@ describe('the reviewer API layer', () => {
     );
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    await listRecords({ ...NO_FILTERS, status: 'PENDING_MAKER' }, 'key-123');
+    await listRecords({ ...NO_FILTERS, status: 'PENDING_MAKER' }, 'key-123', ['MAKER']);
 
     const call = callsOf(fetchMock)[0];
     const url = call?.url ?? '';
@@ -132,9 +132,13 @@ describe('the reviewer API layer', () => {
     expect(headers.Authorization).toBeUndefined();
   });
 
-  it('fetches the two review queues and merges them when no status is asked for', async () => {
+  it('fetches the two review queues and merges them for an ADMIN, who may work either', async () => {
     // THE API'S LIST ROUTE TAKES ONE STATUS. "Every case" is therefore two requests,
     // and a case that is in both must not appear twice.
+    //
+    // AND IT IS TWO REQUESTS FOR AN ADMIN — a tenant admin may act on a case on behalf
+    // of a deactivated reviewer, so an admin's list is the union of the two queues. A
+    // MAKER's list is the maker queue alone.
     const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
       const target = String(url);
       if (target.includes('status=PENDING_MAKER')) {
@@ -153,7 +157,7 @@ describe('the reviewer API layer', () => {
     });
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    const page = await listRecords(NO_FILTERS, 'key-123');
+    const page = await listRecords(NO_FILTERS, 'key-123', ['TENANT_ADMIN']);
 
     // TWO REQUESTS — one per queue.
     expect(fetchMock.mock.calls.length).toBe(2);
@@ -164,13 +168,67 @@ describe('the reviewer API layer', () => {
     ]);
   });
 
+  it('fetches ONLY the maker queue for a maker', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
+      envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } }),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    await listRecords(NO_FILTERS, 'key-123', ['MAKER']);
+
+    // THE BREAK: both queues being fetched — which is what the code did before the
+    // reviewer's role was consulted.
+    expect(fetchMock.mock.calls.length).toBe(1);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('status=PENDING_MAKER');
+  });
+
+  it('fetches ONLY the checker queue for a checker', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
+      envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } }),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    await listRecords(NO_FILTERS, 'key-123', ['CHECKER']);
+
+    // THE BREAK: both queues being fetched.
+    expect(fetchMock.mock.calls.length).toBe(1);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('status=PENDING_CHECKER');
+  });
+
+  it('does NOT fetch a queue the reviewer may not work, even when it is FILTERED for', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
+      envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } }),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    await listRecords({ ...NO_FILTERS, status: 'PENDING_MAKER' }, 'key-123', ['CHECKER']);
+
+    // THE BREAK: the filter widening the authority. A request cannot widen an
+    // authority — and asking the server for a queue the reviewer may not see and then
+    // hiding the rows would still have fetched them.
+    expect(fetchMock.mock.calls.length).toBe(0);
+  });
+
+  it('fetches a DECIDED state for anybody, because a decided case is history', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
+      envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } }),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    await listRecords({ ...NO_FILTERS, status: 'ACCEPTED' }, 'key-123', ['CHECKER']);
+
+    // THE BREAK: the decided states being filtered out along with the maker queue.
+    expect(fetchMock.mock.calls.length).toBe(1);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('status=ACCEPTED');
+  });
+
   it('de-duplicates a case that appears in both queues', async () => {
     const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
       envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } }),
     );
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    const page = await listRecords(NO_FILTERS, 'key-123');
+    const page = await listRecords(NO_FILTERS, 'key-123', ['TENANT_ADMIN']);
 
     expect(page.records.length).toBe(1);
     expect(page.page.total).toBe(1);
@@ -192,7 +250,10 @@ describe('the reviewer API layer', () => {
       size: 25,
     };
 
-    await listRecords(filters, 'key-123');
+    // AND THE REVIEWER IS A CHECKER — the filter names the checker queue, and only a
+    // checker (or an admin) may ask for it. A reviewer with no role would fetch nothing,
+    // and the filter assertions would pass vacuously.
+    await listRecords(filters, 'key-123', ['CHECKER']);
 
     const url = callsOf(fetchMock)[0]?.url ?? '';
     expect(url).toContain('status=PENDING_CHECKER');

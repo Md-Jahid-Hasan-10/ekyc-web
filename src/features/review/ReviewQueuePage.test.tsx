@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { I18nProvider } from '@/i18n';
+import { useStaffStore } from '@/stores/staffStore';
 import { ReviewQueuePage } from './ReviewQueuePage';
 
 /**
@@ -103,6 +104,20 @@ function renderQueue() {
 }
 
 /**
+ * SIGNS IN A REVIEWER WITH A ROLE.
+ *
+ * <p><strong>THE ROLE IS WHAT DECIDES THE QUEUE, SO THE TEST MUST SET ONE.</strong> The
+ * page reads the reviewer's roles from the staff store — the same store the login page
+ * fills in — and they decide which queue is fetched. A test that rendered the page with
+ * no roles would be testing a user who is not a reviewer, whose queue is empty.
+ *
+ * @param roles the roles the reviewer holds
+ */
+function signIn(roles: string[] = ['MAKER']): void {
+  useStaffStore.getState().signIn({ email: 'reviewer@bank.test', roles });
+}
+
+/**
  * Enters the credentials and lets the queue load.
  */
 async function connect(): Promise<void> {
@@ -122,11 +137,16 @@ describe('the reviewer queue', () => {
     globalThis.fetch = vi.fn(async (_url: string, _init?: RequestInit) =>
       envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } }),
     ) as unknown as typeof fetch;
+
+    // A SIGNED-IN REVIEWER. The page reads the roles from the staff store and they
+    // decide which queue is fetched — see the signIn helper's javadoc.
+    signIn(['MAKER']);
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     globalThis.fetch = vi.fn() as unknown as typeof fetch;
+    useStaffStore.getState().signOut();
   });
 
   it('says plainly when there are no cases, rather than showing an empty panel', async () => {
@@ -361,6 +381,126 @@ describe('the reviewer queue', () => {
     await waitFor(() => {
       const urls = callsOf(fetchMock).map((call) => call.url);
       expect(urls.some((url) => url.includes('branchCode=BRANCH-9'))).toBe(true);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // THE QUEUE A REVIEWER SEES IS THE QUEUE THEIR ROLE WORKS.
+  //
+  // A maker works the maker queue and a checker works the checker queue. They are two
+  // different JOBS — the first pair of eyes and the second — and a reviewer's own staff
+  // role says which job they hold.
+  //
+  // Each test below names a BREAK: the change that would make it go red. A test that
+  // cannot fail is not testing the thing it names.
+  // ---------------------------------------------------------------------------
+
+  it('asks for the MAKER queue only, when the reviewer is a maker', async () => {
+    const fetchMock = vi.fn(async () =>
+      envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } }),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    signIn(['MAKER']);
+    renderQueue();
+    await connect();
+
+    await waitFor(() => {
+      const urls = callsOf(fetchMock).map((call) => call.url);
+      expect(urls.some((url) => url.includes('status=PENDING_MAKER'))).toBe(true);
+    });
+
+    // THE BREAK: fetching both queues again — which is what the code did before the
+    // role was consulted.
+    const urls = callsOf(fetchMock).map((call) => call.url);
+    expect(urls.some((url) => url.includes('status=PENDING_CHECKER'))).toBe(false);
+  });
+
+  it('asks for the CHECKER queue only, when the reviewer is a checker', async () => {
+    const fetchMock = vi.fn(async () =>
+      envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } }),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    signIn(['CHECKER']);
+    renderQueue();
+    await connect();
+
+    await waitFor(() => {
+      const urls = callsOf(fetchMock).map((call) => call.url);
+      expect(urls.some((url) => url.includes('status=PENDING_CHECKER'))).toBe(true);
+    });
+
+    // THE BREAK: the maker queue being fetched as well.
+    const urls = callsOf(fetchMock).map((call) => call.url);
+    expect(urls.some((url) => url.includes('status=PENDING_MAKER'))).toBe(false);
+  });
+
+  it('does not fetch the maker queue for a checker who FILTERS to it', async () => {
+    const fetchMock = vi.fn(async () =>
+      envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } }),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    signIn(['CHECKER']);
+    renderQueue();
+    await connect();
+
+    const statusSelect = screen.getAllByLabelText(/Status/i)[0] as HTMLSelectElement;
+    fireEvent.change(statusSelect, { target: { value: 'PENDING_MAKER' } });
+
+    // THE BREAK: the filter widening the authority — the maker queue being fetched for
+    // a checker. A request cannot widen an authority, so the fetch must not happen at
+    // all: asking the server for a queue the reviewer may not see and then hiding the
+    // rows would still have fetched them.
+    await waitFor(() => {
+      const urls = callsOf(fetchMock).map((call) => call.url);
+      expect(urls.some((url) => url.includes('status=PENDING_MAKER'))).toBe(false);
+    });
+  });
+
+  it('offers a checker only the checker queue in the status filter', async () => {
+    signIn(['CHECKER']);
+    renderQueue();
+    await connect();
+
+    const statusSelect = screen.getAllByLabelText(/Status/i)[0] as HTMLSelectElement;
+    const options = Array.from(statusSelect.options).map((option) => option.value);
+
+    // THE BREAK: the maker queue appearing in the dropdown — which is what it did
+    // before the filter was role-aware.
+    expect(options).toContain('PENDING_CHECKER');
+    expect(options).not.toContain('PENDING_MAKER');
+  });
+
+  it('still offers a checker the DECIDED states, which are history and not queues', async () => {
+    signIn(['CHECKER']);
+    renderQueue();
+    await connect();
+
+    const statusSelect = screen.getAllByLabelText(/Status/i)[0] as HTMLSelectElement;
+    const options = Array.from(statusSelect.options).map((option) => option.value);
+
+    // THE BREAK: the decided states being filtered out along with the maker queue. They
+    // are not queues — a decided case is history, and history belongs to everybody.
+    expect(options).toContain('ACCEPTED');
+    expect(options).toContain('REJECTED');
+  });
+
+  it('fetches BOTH queues for an admin, who may work either', async () => {
+    const fetchMock = vi.fn(async () =>
+      envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } }),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    signIn(['TENANT_ADMIN']);
+    renderQueue();
+    await connect();
+
+    await waitFor(() => {
+      const urls = callsOf(fetchMock).map((call) => call.url);
+      expect(urls.some((url) => url.includes('status=PENDING_MAKER'))).toBe(true);
+      expect(urls.some((url) => url.includes('status=PENDING_CHECKER'))).toBe(true);
     });
   });
 });

@@ -190,27 +190,118 @@ export const REVIEW_STATUSES = [
 /** The statuses that are waiting for a reviewer. */
 export const REVIEW_QUEUE_STATUSES = ['PENDING_MAKER', 'PENDING_CHECKER'] as const;
 
+/**
+ * THE STAFF ROLES, AND THE QUEUE EACH ONE WORKS.
+ *
+ * <p><strong>A MAKER WORKS THE MAKER QUEUE AND A CHECKER WORKS THE CHECKER QUEUE.</strong>
+ * The two queues are two different JOBS — the first pair of eyes and the second pair — and
+ * a reviewer's own staff role says which job they hold. So a maker's list is the maker
+ * queue and a checker's list is the checker queue, and neither sees the other's work.
+ *
+ * <p><strong>AND THE ADMINS SEE BOTH QUEUES, DELIBERATELY.</strong> A tenant admin may
+ * act on a case on behalf of a deactivated reviewer, so an admin's list is the union of
+ * the two queues — the same carve-out the server's transition table makes.
+ */
+export const QUEUE_FOR_ROLE: Record<string, string> = {
+  MAKER: 'PENDING_MAKER',
+  CHECKER: 'PENDING_CHECKER',
+};
+
+/**
+ * The statuses the given roles may work.
+ *
+ * <p><strong>THE ROLE LIST IS THE INPUT, AND A USER WITH NO ROLE GETS NOTHING.</strong> A
+ * user who holds no queue role is not a reviewer and has no queue, so the list is empty
+ * rather than "everything" — showing a checker the maker's cases because their role was
+ * missing from the map would be the exact defect this is here to fix.
+ *
+ * @param roles the roles the server returned at login
+ * @returns the statuses to ask for
+ */
+export function queuesForRoles(roles: string[]): string[] {
+  const statuses: string[] = [];
+
+  for (const role of roles) {
+    const queue = QUEUE_FOR_ROLE[role];
+    if (queue !== undefined && !statuses.includes(queue)) {
+      statuses.push(queue);
+    }
+  }
+
+  // THE ADMINS SEE BOTH QUEUES.
+  if (roles.includes('TENANT_ADMIN') || roles.includes('PLATFORM_ADMIN')) {
+    for (const queue of REVIEW_QUEUE_STATUSES) {
+      if (!statuses.includes(queue)) {
+        statuses.push(queue);
+      }
+    }
+  }
+
+  return statuses;
+}
+
 /** The risk grades a case can carry. */
 export const RISK_GRADES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
 
 /**
+ * THE STATUSES TO ASK FOR, GIVEN THE FILTERS AND THE REVIEWER'S ROLES.
+ *
+ * <p><strong>A NAMED QUEUE THE REVIEWER MAY NOT WORK IS NOT FETCHED AT ALL.</strong> The
+ * filter is a request, and a request cannot widen an authority: a checker who asks for
+ * the maker queue gets an empty list, not the maker's cases. Asking the server for a
+ * queue the reviewer may not see and then hiding the rows would still have fetched them.
+ *
+ * <p><strong>AND THE DECIDED STATES ARE NOT QUEUES, SO EVERY REVIEWER MAY SEE THEM.</strong>
+ * ACCEPTED and REJECTED are history — a case that is already decided — and every role may
+ * look at the history of the tenant's cases. Only the two OPEN queues are worked.
+ *
+ * @param filters the filters
+ * @param roles the reviewer's staff roles
+ * @returns the statuses to ask the server for
+ */
+export function statusesToFetch(filters: ReviewFilters, roles: string[]): string[] {
+  const allowed = queuesForRoles(roles);
+
+  if (filters.status === null) {
+    return allowed;
+  }
+
+  // A DECIDED STATE IS NOT A QUEUE — everybody may see it.
+  const isQueue = (REVIEW_QUEUE_STATUSES as readonly string[]).includes(filters.status);
+  if (!isQueue) {
+    return [filters.status];
+  }
+
+  return allowed.includes(filters.status) ? [filters.status] : [];
+}
+
+/**
  * Lists the bank's cases.
  *
- * <p><strong>AND WHEN NO STATUS IS ASKED FOR, THE TWO QUEUES ARE FETCHED AND MERGED.</strong>
- * The API's list route takes exactly one status, so "every case" is not a request the
- * server can answer — it is two requests. The merge de-duplicates on the record id,
+ * <p><strong>THE REVIEWER'S ROLE DECIDES WHICH QUEUE IS FETCHED.</strong> A maker asks
+ * for the maker queue and a checker asks for the checker queue, so neither sees the
+ * other's work. The API's list route takes exactly one status, so a queue that is not
+ * one status is still two requests — and the merge de-duplicates on the record id,
  * because a case that sits in both queues would otherwise appear twice.
+ *
+ * <p><strong>AND THE ROLE CANNOT WIDEN THE LIST.</strong> When the reviewer has asked for
+ * a named status, that status is used — but a reviewer may only see a queue their role
+ * covers. A checker who put "PENDING_MAKER" into the filter gets an empty list rather
+ * than the maker's queue, because the filter is a request and a request cannot widen an
+ * authority. The decided states (ACCEPTED, REJECTED) are not queues and every reviewer
+ * may see them, because a decided case is history and history belongs to everybody.
  *
  * @param filters the filters
  * @param apiKey the bank's API key
+ * @param roles the reviewer's staff roles
  * @returns the page of records
  */
 export async function listRecords(
   filters: ReviewFilters,
   apiKey: string,
+  roles: string[] = [],
 ): Promise<ReviewRecordPage> {
-  const statuses: string[] =
-    filters.status === null ? [...REVIEW_QUEUE_STATUSES] : [filters.status];
+  const statuses = statusesToFetch(filters, roles);
 
   const pages = await Promise.all(
     statuses.map((status) =>
