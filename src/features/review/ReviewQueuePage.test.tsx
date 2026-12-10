@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { I18nProvider } from '@/i18n';
+import { setStaffAccessToken } from '@/api/client';
 import { ReviewQueuePage } from './ReviewQueuePage';
 
 /**
@@ -18,6 +19,9 @@ import { ReviewQueuePage } from './ReviewQueuePage';
  *   <li><strong>THE EMPTY AND LOADING STATES SAY WHAT THEY MEAN.</strong> A blank
  *       panel is indistinguishable from a broken app.</li>
  *   <li><strong>THE SERVER'S REFUSAL IS SHOWN, NOT WORKED AROUND.</strong></li>
+ *   <li><strong>THE QUEUE LOADS ON THE STAFF TOKEN ALONE.</strong> The page used to ask
+ *       for the bank's API key as well, and without it the queue's load returned early —
+ *       so the reviewer saw an empty table and no explanation.</li>
  * </ol>
  */
 
@@ -103,15 +107,13 @@ function renderQueue() {
 }
 
 /**
- * Enters the credentials and lets the queue load.
+ * Lets the queue load.
+ *
+ * <p><strong>THERE IS NOTHING TO TYPE ANY MORE.</strong> The reviewer signed in, and the
+ * API client holds the staff token from that sign-in — so the queue loads by itself. The
+ * old helper pasted the bank's API key AND the staff token; both are gone.
  */
 async function connect(): Promise<void> {
-  const keyInput = screen.getAllByLabelText(/API key/i)[0] as HTMLInputElement;
-  const tokenInput = screen.getAllByLabelText(/staff token/i)[0] as HTMLInputElement;
-
-  fireEvent.change(keyInput, { target: { value: 'key-123' } });
-  fireEvent.change(tokenInput, { target: { value: 'staff-jwt' } });
-
   await waitFor(() => {
     expect(globalThis.fetch).toHaveBeenCalled();
   });
@@ -119,6 +121,9 @@ async function connect(): Promise<void> {
 
 describe('the reviewer queue', () => {
   beforeEach(() => {
+    // THE REVIEWER IS SIGNED IN. The token is where the app puts it after a sign-in.
+    setStaffAccessToken('staff-jwt');
+
     globalThis.fetch = vi.fn(async (_url: string, _init?: RequestInit) =>
       envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } }),
     ) as unknown as typeof fetch;
@@ -127,6 +132,7 @@ describe('the reviewer queue', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     globalThis.fetch = vi.fn() as unknown as typeof fetch;
+    setStaffAccessToken(null);
   });
 
   it('says plainly when there are no cases, rather than showing an empty panel', async () => {
@@ -185,9 +191,6 @@ describe('the reviewer queue', () => {
 
     renderQueue();
 
-    const keyInput = screen.getAllByLabelText(/API key/i)[0] as HTMLInputElement;
-    fireEvent.change(keyInput, { target: { value: 'key-123' } });
-
     await waitFor(() =>
       expect(document.body.textContent ?? '').toContain('Loading cases'),
     );
@@ -208,7 +211,7 @@ describe('the reviewer queue', () => {
           decidedAt: '2026-12-07T10:00:00Z',
         });
       }
-      if (target.includes('/api/v1/kyc-records/rec-1')) {
+      if (target.includes('/dashboard/v1/reviews/records/rec-1')) {
         return envelope(A_RECORD);
       }
       return envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } });
@@ -249,7 +252,7 @@ describe('the reviewer queue', () => {
     // shortcut is for the mouse-free case, and a comment box is not that.
     const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
       const target = String(url);
-      if (target.includes('/api/v1/kyc-records/rec-1')) {
+      if (target.includes('/dashboard/v1/reviews/records/rec-1')) {
         return envelope(A_RECORD);
       }
       return envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } });
@@ -281,7 +284,7 @@ describe('the reviewer queue', () => {
           'This case has already been decided by the same person.',
         );
       }
-      if (target.includes('/api/v1/kyc-records/rec-1')) {
+      if (target.includes('/dashboard/v1/reviews/records/rec-1')) {
         return envelope(A_RECORD);
       }
       return envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } });
@@ -316,7 +319,7 @@ describe('the reviewer queue', () => {
       if (target.includes('/decision')) {
         return envelope({ status: 'ACCEPTED', version: 3 });
       }
-      if (target.includes('/api/v1/kyc-records/rec-1')) {
+      if (target.includes('/dashboard/v1/reviews/records/rec-1')) {
         return envelope(A_RECORD);
       }
       return envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } });
@@ -362,5 +365,62 @@ describe('the reviewer queue', () => {
       const urls = callsOf(fetchMock).map((call) => call.url);
       expect(urls.some((url) => url.includes('branchCode=BRANCH-9'))).toBe(true);
     });
+  });
+
+  it('asks for NO bank credential at all — the reviewer\'s own token is enough', async () => {
+    const fetchMock = vi.fn(async () =>
+      envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } }),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderQueue();
+    await connect();
+
+    // THE API KEY FIELD IS GONE. An API key names a BANK and is a machine credential
+    // for the bank's own server — it has no business in a person's browser, and its
+    // absence used to leave the queue permanently empty with no explanation.
+    expect(screen.queryByLabelText(/API key/i)).toBeNull();
+    expect(screen.queryByLabelText(/bank/i)).toBeNull();
+
+    // AND NO REQUEST CARRIES ONE.
+    const headers = callsOf(fetchMock).map((call) =>
+      (call.init?.headers ?? {}) as Record<string, string>,
+    );
+    expect(headers.every((sent) => sent['X-API-Key'] === undefined)).toBe(true);
+    expect(headers.every((sent) => sent.Authorization === 'Bearer staff-jwt')).toBe(true);
+  });
+
+  it('loads the queue over the REVIEWER\'S route, not the bank\'s', async () => {
+    const fetchMock = vi.fn(async () =>
+      envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } }),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderQueue();
+    await connect();
+
+    const urls = callsOf(fetchMock).map((call) => call.url);
+
+    // THE LIST ROUTE IS THE REVIEWER'S.
+    const listUrls = urls.filter((url) => url.includes('/records'));
+    expect(listUrls.length).toBeGreaterThan(0);
+    expect(listUrls.every((url) => url.includes('/dashboard/v1/reviews/records'))).toBe(true);
+
+    // AND NO CALL GOES TO THE BANK'S ROUTE AT ALL.
+    expect(urls.some((url) => url.includes('/api/v1/kyc-records'))).toBe(false);
+  });
+
+  it('asks for a token only when the browser has lost the one from the sign-in', async () => {
+    // A REFRESH LOSES THE TOKEN, because a token on disk is a token on a shared
+    // machine's disk. The page says so and offers a field — rather than showing an
+    // empty queue with no explanation, which is what the missing API key used to do.
+    setStaffAccessToken(null);
+
+    renderQueue();
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/staff token/i)).toBeTruthy();
+    });
+    expect(document.body.textContent ?? '').toContain('Sign in again');
   });
 });

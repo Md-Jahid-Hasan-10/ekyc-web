@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from '@/i18n';
+import { getStaffAccessToken, setStaffAccessToken } from '@/api/client';
 import { ReviewCaseList } from './ReviewCaseList';
 import { ReviewCaseDetail, type ReviewNotice } from './ReviewCaseDetail';
 import {
@@ -15,27 +16,28 @@ import {
 /**
  * The reviewer's queue.
  *
- * <p><strong>THE CREDENTIALS ARE ENTERED BY THE REVIEWER, HELD IN MEMORY, AND SENT ONLY
- * WHERE THEY BELONG.</strong> The bank's API key reads the case list; the reviewer's
- * staff token acts on a case. The two are never interchangeable, and neither is written
- * to storage — a reviewer who signs out of a shared machine must not leave a credential
- * behind for the next person.
+ * <p><strong>ONE CREDENTIAL, AND IT IS THE ONE THE REVIEWER ALREADY HAS.</strong> The
+ * reviewer signed in with their own email and password, and the API client holds the staff
+ * token from that sign-in. The page reads it from there — so there is nothing to paste,
+ * nothing to get wrong, and no bank credential anywhere near the reviewer.
+ *
+ * <p><strong>THE PAGE USED TO ASK FOR TWO CREDENTIALS, AND BOTH WERE WRONG.</strong> It
+ * asked for the bank's API key — a MACHINE credential that names a bank and belongs in the
+ * bank's own backend, never in a person's browser — and it asked for the staff token
+ * again, by hand, when the app already had it. The consequence was not cosmetic: without
+ * the API key the queue's load returned early, so the reviewer saw an empty table with no
+ * explanation at all.
+ *
+ * <p><strong>THE TOKEN IS STILL IN MEMORY, AND THE FALLBACK IS DELIBERATE.</strong> A
+ * refresh loses the token, because a token on disk is a token on a shared machine's disk.
+ * So the page can accept a pasted token for that case — and a pasted token is HELD IN
+ * MEMORY ONLY, never written to storage.
  *
  * <p><strong>AND NOTHING HERE DECIDES WHO MAY ACT.</strong> The page renders what the API
  * allows. A client-side four-eyes check would be a second implementation of a
  * segregation control, and two implementations drift. When the server refuses, the
  * refusal is shown.
  */
-
-/**
- * The credentials the reviewer has entered.
- */
-interface Credentials {
-  /** The bank's API key, or null. */
-  apiKey: string | null;
-  /** The reviewer's staff token, or null. */
-  staffToken: string | null;
-}
 
 /**
  * The reason codes to fall back on when the server cannot be reached.
@@ -73,10 +75,10 @@ const FALLBACK_REASON_CODES = [
 export function ReviewQueuePage() {
   const { t } = useTranslation();
 
-  const [credentials, setCredentials] = useState<Credentials>({
-    apiKey: null,
-    staffToken: null,
-  });
+  // THE TOKEN FROM THE SIGN-IN. The API client holds it in memory; the page reads it
+  // from there rather than asking the reviewer to type it in.
+  const [token, setToken] = useState<string | null>(() => getStaffAccessToken());
+
   const [filters, setFilters] = useState<ReviewFilters>(NO_FILTERS);
   const [records, setRecords] = useState<ReviewRecord[]>([]);
   const [selected, setSelected] = useState<ReviewRecord | null>(null);
@@ -92,21 +94,21 @@ export function ReviewQueuePage() {
    * Loads the case list.
    */
   const loadRecords = useCallback(async () => {
-    if (credentials.apiKey === null) {
+    if (token === null) {
       return;
     }
 
     setIsLoading(true);
     setListError(null);
     try {
-      const page = await listRecords(filters, credentials.apiKey);
+      const page = await listRecords(filters);
       setRecords(page.records);
     } catch (error) {
       setListError(error);
     } finally {
       setIsLoading(false);
     }
-  }, [credentials.apiKey, filters]);
+  }, [token, filters]);
 
   useEffect(() => {
     void loadRecords();
@@ -116,12 +118,12 @@ export function ReviewQueuePage() {
    * Loads the reason codes, once a staff token exists.
    */
   useEffect(() => {
-    if (credentials.staffToken === null) {
+    if (token === null) {
       return;
     }
 
     let cancelled = false;
-    void fetchReasonCodes(credentials.staffToken)
+    void fetchReasonCodes()
       .then((codes) => {
         if (!cancelled && codes.length > 0) {
           setReasonCodes(codes);
@@ -140,7 +142,7 @@ export function ReviewQueuePage() {
     return () => {
       cancelled = true;
     };
-  }, [credentials.staffToken]);
+  }, [token]);
 
   /**
    * Opens a case and fetches its detail.
@@ -150,12 +152,12 @@ export function ReviewQueuePage() {
     setDecisionError(null);
     setNotice(null);
 
-    if (credentials.apiKey === null) {
+    if (token === null) {
       return;
     }
 
     try {
-      const detail = await fetchRecord(record.recordId, credentials.apiKey);
+      const detail = await fetchRecord(record.recordId);
       setSelected(detail);
     } catch (error) {
       // THE LIST ROW IS STILL SHOWN. The detail could not be fetched, but the reviewer
@@ -175,7 +177,7 @@ export function ReviewQueuePage() {
     if (selected === null || selected.applicationId === null) {
       return;
     }
-    if (credentials.staffToken === null) {
+    if (token === null) {
       setDecisionError(new Error(t('review.detail.needsToken')));
       return;
     }
@@ -187,7 +189,6 @@ export function ReviewQueuePage() {
     try {
       const outcome = await submitDecision(
         selected.applicationId,
-        credentials.staffToken,
         action,
         reasonCode,
         comment.trim() === '' ? null : comment.trim(),
@@ -253,41 +254,41 @@ export function ReviewQueuePage() {
   return (
     <div className="flex flex-col gap-5">
       {/*
-        The credentials strip. The API key reads the case list; the staff token
-        records a decision. They are two different credentials for two different
-        jobs, which is why there are two fields and not one.
+        THE TOKEN. It is the ONE credential this page needs, and the reviewer normally
+        already has it — the app holds the staff token from the sign-in, so there is
+        nothing to paste.
+
+        The field appears ONLY when the app has no token, which happens after a refresh:
+        the token lives in memory, and a token on disk is a token on a shared machine's
+        disk. So the reviewer pastes it once, it is held in memory, and it is never
+        written to storage.
       */}
-      <section
-        className="flex flex-col gap-3 rounded-xl border border-ink-200 bg-white p-4"
-        aria-label={t('review.connection.title')}
-      >
-        <h2 className="card__title">{t('review.connection.title')}</h2>
-        <label className="field">
-          <span className="field__label">{t('review.connection.apiKey')}</span>
-          <input
-            className="field__control"
-            type="password"
-            value={credentials.apiKey ?? ''}
-            onChange={(event) =>
-              setCredentials({ ...credentials, apiKey: event.target.value || null })
-            }
-            autoComplete="off"
-          />
-        </label>
-        <label className="field">
-          <span className="field__label">{t('review.connection.staffToken')}</span>
-          <input
-            className="field__control"
-            type="password"
-            value={credentials.staffToken ?? ''}
-            onChange={(event) =>
-              setCredentials({ ...credentials, staffToken: event.target.value || null })
-            }
-            autoComplete="off"
-          />
-        </label>
-        <p className="field__note">{t('review.connection.hint')}</p>
-      </section>
+      {token === null ? (
+        <section
+          className="flex flex-col gap-3 rounded-xl border border-ink-200 bg-white p-4"
+          aria-label={t('review.connection.title')}
+        >
+          <h2 className="card__title">{t('review.connection.title')}</h2>
+          <label className="field">
+            <span className="field__label">{t('review.connection.staffToken')}</span>
+            <input
+              className="field__control"
+              type="password"
+              value={token ?? ''}
+              onChange={(event) => {
+                const pasted = event.target.value;
+                setToken(pasted === '' ? null : pasted);
+                // THE PASTED TOKEN IS THE TOKEN THE API CLIENT SENDS, so it is put
+                // THERE — not in a page-local field that a second call site might
+                // forget to read.
+                setStaffAccessToken(pasted === '' ? null : pasted);
+              }}
+              autoComplete="off"
+            />
+          </label>
+          <p className="field__note">{t('review.connection.hint')}</p>
+        </section>
+      ) : null}
 
       {/*
         The two panes. On a wide screen they sit side by side — the list on the left,

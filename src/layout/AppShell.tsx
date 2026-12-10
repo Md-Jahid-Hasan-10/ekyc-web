@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { Outlet } from 'react-router-dom';
 import { useTranslation } from '@/i18n';
 import { LanguageSwitcher } from '@/i18n/LanguageSwitcher';
+import { SignOutButton } from '@/features/auth/SignOutButton';
+import { useStaffStore } from '@/stores/staffStore';
 
 /**
  * The layout shell.
@@ -24,6 +26,10 @@ import { LanguageSwitcher } from '@/i18n/LanguageSwitcher';
  */
 export function AppShell() {
   const { t } = useTranslation();
+  // THE SIGN-OUT BUTTON IS FOR STAFF ONLY. A customer never holds a staff credential, so
+  // a customer never sees it — and the shell's chrome stays as spare as it can be for
+  // the phone-based journey.
+  const signedIn = useStaffStore((state) => state.signedIn);
 
   return (
     <div className="flex min-h-100dvh flex-col bg-ink-50 text-ink-900">
@@ -42,7 +48,10 @@ export function AppShell() {
             <span className="truncate text-base font-bold text-ink-900">{t('app.title')}</span>
             <span className="truncate text-xs text-ink-500">{t('app.tagline')}</span>
           </div>
-          <LanguageSwitcher />
+          <div className="flex shrink-0 items-center gap-2">
+            {signedIn ? <SignOutButton /> : null}
+            <LanguageSwitcher />
+          </div>
         </div>
       </header>
 

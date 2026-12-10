@@ -1,14 +1,34 @@
-import { Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from '@/i18n';
+import { useStaffStore } from '@/stores/staffStore';
 
 /**
  * The staff reviewer app's layout.
  *
  * <p>Lazy-loaded and separate from the customer flow, so a staff user never downloads the
  * camera code and a customer never downloads the reviewer's diff viewer.
+ *
+ * <p><strong>WHY THERE IS A SIGNED-IN GUARD HERE AND NOT ONLY IN THE ADMIN LAYOUT.</strong>
+ * The reviewer queue holds the bank's case list, so a signed-out visitor must not be
+ * admitted to it. Without the guard, a person who typed {@code /review} — or who opened a
+ * bookmark on a machine left unlocked at the branch — was shown the reviewer's page with
+ * an empty table and a "sign in again" panel, which is indistinguishable from a broken
+ * app. The admin console already had this guard; the reviewer console did not, and the
+ * two are the same kind of surface.
+ *
+ * <p><strong>WHY IT REDIRECTS RATHER THAN SHOWING AN ERROR.</strong> A refusal page would
+ * tell an anonymous visitor that the console exists and that they are forbidden from it.
+ * A redirect to the login page tells them nothing, and lets them in the moment they sign
+ * in — which is what they were trying to do.
  */
 export function ReviewLayout() {
   const { t } = useTranslation();
+  const location = useLocation();
+  const signedIn = useStaffStore((state) => state.signedIn);
+
+  if (!signedIn) {
+    return <Navigate to="/auth/login" replace state={{ from: location.pathname }} />;
+  }
 
   return (
     <div className="flex flex-col gap-5">

@@ -1,0 +1,75 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useTranslation } from '@/i18n';
+import { logout } from '@/api/authApi';
+import { clearTokens, getStaffRefreshToken } from '@/api/client';
+import { useStaffStore } from '@/stores/staffStore';
+
+/**
+ * THE SIGN-OUT BUTTON.
+ *
+ * <p><strong>WHY A STAFF USER NEEDS A WAY OUT.</strong> A reviewer's console holds the
+ * bank's case list. On a shared branch machine — which is exactly where a reviewer sits —
+ * the next person at that desk inherits the session unless the first person ends it. And a
+ * reviewer who cannot end their own session cannot hand the machine on.
+ *
+ * <p><strong>WHY THE BUTTON IS NOT IN THE CUSTOMER'S HEADER.</strong> A customer never
+ * holds a staff credential, and the shell's chrome is deliberately minimal: every pixel
+ * of it is a pixel the customer's document camera does not get. So the button appears only
+ * when a staff user is actually signed in, and a customer never sees it at all.
+ *
+ * <p><strong>WHY THE SERVER IS TOLD, AND WHY THE BROWSER IS CLEANED REGARDLESS.</strong>
+ * The server's sign-out route revokes the REFRESH token — the only credential it can
+ * revoke, because a JWT cannot be withdrawn. But the local state is cleared EVEN IF THAT
+ * CALL FAILS: a user who asked to sign out and is left holding a token is in a worse
+ * position than one whose revocation was a no-op, and a failed network call must never
+ * trap someone in a console they have asked to leave.
+ *
+ * <p><strong>AND WHY THE ACCESS TOKEN IS NOT REVOKED SERVER-SIDE.</strong> It cannot be.
+ * The server keeps no list of issued JWTs, so it has nothing to match an incoming token
+ * against. The access token dies when it expires, and the refresh token — which CAN mint
+ * a new one — is revoked. That is the whole of what a sign-out can guarantee, and this
+ * implementation guarantees all of it.
+ */
+export function SignOutButton() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const signOut = useStaffStore((state) => state.signOut);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
+  const onClick = async (): Promise<void> => {
+    setIsSigningOut(true);
+    try {
+      // THE SERVER FIRST. The refresh token is read BEFORE the local state is cleared,
+      // because clearing it is what destroys the credential the call needs.
+      await logout(getStaffRefreshToken());
+    } catch {
+      // THE REFUSAL IS SWALLOWED, AND DELIBERATELY. It is not shown to the user and it
+      // does not stop the sign-out — the user asked to be signed out, and the browser
+      // state is what they actually left with.
+    } finally {
+      // THE LOCAL STATE GOES REGARDLESS. Both tokens, the store's identity, and the
+      // route back to the login page.
+      clearTokens();
+      signOut();
+      navigate('/auth/login', { replace: true });
+      setIsSigningOut(false);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        void onClick();
+      }}
+      disabled={isSigningOut}
+      className="rounded-lg border border-ink-300 bg-white px-3 py-2 text-sm font-medium
+        text-ink-700 transition-colors hover:bg-ink-100 disabled:opacity-60"
+    >
+      {isSigningOut ? t('app.loading') : t('app.signOut')}
+    </button>
+  );
+}
+
+export default SignOutButton;

@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { login } from '@/api/authApi';
 import { ApiError } from '@/api/client';
-import { storeToken } from '@/api/client';
+import { setStaffRefreshToken, storeToken } from '@/api/client';
 import { useTranslation } from '@/i18n';
 import { AuthCard } from '@/layout/AppShell';
 import { landingFor, LANDINGS } from '@/auth/landingFor';
@@ -56,6 +56,11 @@ export function LoginPage() {
       });
 
       storeToken('staff', response.accessToken);
+
+      // THE REFRESH TOKEN IS HELD TOO, because it is the only credential the server can
+      // actually REVOKE. A sign-out that clears the browser but leaves the refresh token
+      // alive is a sign-out that does not sign out.
+      setStaffRefreshToken(response.refreshToken ?? null);
 
       // The identity is held in the store so the shell can draw the right navigation
       // without decoding the token. The ROLES are not a secret — the token is, and it
