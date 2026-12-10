@@ -67,7 +67,8 @@ export const en: MessageTree = {
     },
     passwordSet: {
       title: 'Set your password',
-      description: 'Set a new password using the one in your invitation email.',
+      description:
+        'Enter the invitation code from your email and choose a password of your own.',
       invitationCode: 'Invitation code',
       newPassword: 'New password',
       confirmPassword: 'Confirm the new password',

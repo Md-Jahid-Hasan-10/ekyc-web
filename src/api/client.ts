@@ -481,7 +481,24 @@ export async function apiRequest<T>(options: RequestOptions): Promise<T> {
         // credential the user has been told is over.
         staffRefreshToken = null;
       }
-      onUnauthorized?.(auth);
+      // AND ONLY FOR A REQUEST THAT CARRIED A TOKEN.
+      //
+      // An UNAUTHENTICATED request can be refused with a 401 for a reason that has
+      // nothing to do with an expired session: a wrong password, a stale invitation
+      // code. There is no token to clear and nobody to sign in again.
+      //
+      // This mattered on the sign-up page. `POST /api/v1/auth/accept-invite` is on
+      // the API-key exempt list, so it carries no credential — but a refused
+      // invitation answers 401, and the handler's fallback branch treated every
+      // non-customer 401 as a staff 401. So a bank administrator who typed a stale
+      // invitation code was silently NAVIGATED AWAY from the sign-up page to the
+      // login page, and never saw the message telling them their code was wrong.
+      //
+      // The error still propagates — the page catches it and shows it. Only the
+      // navigation is suppressed, because there is no session to end.
+      if (auth !== 'none') {
+        onUnauthorized?.(auth);
+      }
     }
 
     let envelope: ApiEnvelope<T>;

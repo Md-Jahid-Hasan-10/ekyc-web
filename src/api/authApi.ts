@@ -37,6 +37,13 @@ export interface LoginResponse {
    * page or on their console.
    */
   mustChangePassword: boolean;
+  /**
+   * The address the session belongs to.
+   *
+   * <p>The server resolved the tenant from this address, so it is the server that says
+   * which one it was — not the client.
+   */
+  email?: string;
   /** The token's expiry, as an ISO timestamp. */
   expiresAt?: string;
   /** The token's lifetime, in seconds. */
@@ -45,12 +52,39 @@ export interface LoginResponse {
 
 /**
  * The response to setting a first password.
+ *
+ * <p><strong>THIS IS THE SAME SHAPE AS A LOGIN, AND IT HAS TO BE.</strong> The acceptance
+ * of an invitation now issues the session, so the invitee lands in the console their role
+ * opens rather than being bounced to the sign-in page to type the password they have just
+ * chosen a second time.
  */
 export interface PasswordSetResponse {
   /** The staff access token, so the user does not have to sign in again. */
   accessToken: string;
+  /**
+   * The refresh token.
+   *
+   * <p><strong>IT IS HERE BECAUSE IT IS THE ONLY CREDENTIAL THAT CAN BE REVOKED.</strong> A
+   * JWT cannot be withdrawn, so the sign-out route needs the refresh token — and an invitee
+   * who never got one would have a session they could not end.
+   */
+  refreshToken?: string;
   /** The staff user's id. */
-  userId: string;
+  userId?: string;
+  /**
+   * The roles the user holds.
+   *
+   * <p><strong>THIS IS WHAT DECIDES WHERE THE USER LANDS.</strong> The same map the login
+   * page uses, so an invitee and a sign-in user end up in the same place.
+   */
+  roles: string[];
+  /**
+   * The address the session belongs to.
+   *
+   * <p>The invitee knows their own address, but the server is the one that decided which
+   * address the invitation named — so the server is the one that says.
+   */
+  email?: string;
   /** Whether the password must still be changed. */
   mustChangePassword: boolean;
 }
@@ -94,15 +128,30 @@ export async function login(
 }
 
 /**
- * Sets the first password, using an invitation code.
+ * Sets the first password, using an invitation token.
+ *
+ * <p><strong>THIS USED TO POST TO {@code /api/v1/auth/password-set}, WHICH THE API HAS NEVER
+ * SERVED.</strong> The API's route is {@code /api/v1/auth/accept-invite}, and it expects
+ * {@code invitationToken} and {@code password}. So the page was calling a URL that returned
+ * 401 for every invitee, and no tenant administrator could ever complete their sign-up —
+ * the one screen that makes the platform usable by a new bank.
+ *
+ * <p><strong>THE FIELD NAMES ARE THE API'S, NOT THE PAGE'S.</strong> The page called it an
+ * "invitation code"; the API calls it a token. The name in the request body is what matters
+ * and the API's spelling is the one that works.
+ *
+ * <p><strong>NO STAFF TOKEN IS SENT, AND NONE IS NEEDED.</strong> The invitation token IS
+ * the credential on this path — the invitee has no session yet. This is why the route is on
+ * the API-key exempt list: it is one of the few places where the caller holds no credential
+ * and is being given one.
  */
 export async function setPassword(
-  payload: { invitationCode: string; newPassword: string },
+  payload: { invitationToken: string; password: string },
   options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body' | 'auth'>> = {},
 ): Promise<PasswordSetResponse> {
   return apiRequest<PasswordSetResponse>({
     ...options,
-    path: '/api/v1/auth/password-set',
+    path: '/api/v1/auth/accept-invite',
     method: 'POST',
     body: payload,
     auth: 'none',

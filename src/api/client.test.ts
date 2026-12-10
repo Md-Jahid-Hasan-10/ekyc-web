@@ -276,6 +276,29 @@ describe('apiRequest — the 401 handler', () => {
 
     expect(seen).toEqual([]);
   });
+
+  it('does not call the handler for an UNAUTHENTICATED request', async () => {
+    stubFetch([jsonResponse(401, errorEnvelope('auth.invalid_credentials', 'nope'))]);
+
+    const seen: string[] = [];
+    setUnauthorizedHandler((context) => seen.push(context));
+
+    // THE REFUSED INVITATION. This request carries no credential, so there is no token
+    // to clear and nobody to sign in again — but a refused invitation answers 401, and
+    // the handler's fallback branch used to treat every non-customer 401 as a staff
+    // 401. The result was that a bank administrator who typed a stale invitation code
+    // was navigated AWAY from the sign-up page and never saw the message saying their
+    // code was wrong.
+    await apiRequest({
+      path: '/api/v1/auth/accept-invite',
+      method: 'POST',
+      body: { invitationToken: 'a-stale-code', password: 'a-long-enough-password' },
+      auth: 'none',
+    }).catch(() => undefined);
+
+    // The handler does not fire. The error still propagates, so the page can show it.
+    expect(seen).toEqual([]);
+  });
 });
 
 describe('apiRequest — the 429 retry', () => {
