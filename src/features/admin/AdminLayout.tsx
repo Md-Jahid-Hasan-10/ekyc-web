@@ -1,23 +1,68 @@
-import { Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from '@/i18n';
+import { useStaffStore } from '@/stores/staffStore';
+import { canOpenPlatform, canOpenTenant, STAFF_ROLES } from '@/auth/landingFor';
+import { AdminNav } from '@/features/admin/AdminNav';
 
 /**
- * The tenant admin console's layout.
+ * The admin console's layout.
  *
- * <p><strong>A placeholder for Phase 4.</strong> The route exists so the admin console has
- * an address before it has a body — an admin who navigates to {@code /admin} gets a page
- * that says the console is coming, not a 404 that says the URL is wrong.
+ * <p><strong>TWO TIERS, AND THE TIER IS THE SCOPE.</strong>
+ *
+ * <ul>
+ *   <li>A <strong>PLATFORM_ADMIN</strong> manages every bank: they onboard a new tenant,
+ *       they see every tenant's staff, and they are the ones who hand a bank its first
+ *       administrator.</li>
+ *   <li>A <strong>TENANT_ADMIN</strong> manages their own bank: they invite staff, they
+ *       remove leavers from the staff list, and they see nobody else's bank.</li>
+ * </ul>
+ *
+ * <p><strong>WHY THE GUARD IS HERE AND NOT ONLY IN THE ROUTER.</strong> The router's guards
+ * decide what a URL may open. This layout decides what the NAVIGATION shows — and a
+ * navigation link to a page the user may not open is a broken promise, so the two read the
+ * same functions from {@link landingFor}.
+ *
+ * <p><strong>WHY AN UNAUTHENTICATED VISITOR IS SENT TO THE LOGIN PAGE AND NOT SHOWN
+ * AN ERROR.</strong> The admin console holds a tenant directory. A 403 for a signed-out
+ * visitor would tell them the console exists and is forbidden; a redirect to the login
+ * page tells them nothing and lets them in the moment they sign in.
  */
 export function AdminLayout() {
   const { t } = useTranslation();
+  const location = useLocation();
+  const roles = useStaffStore((state) => state.roles);
+  const signedIn = useStaffStore((state) => state.signedIn);
+
+  if (!signedIn) {
+    return <Navigate to="/auth/login" replace state={{ from: location.pathname }} />;
+  }
+
+  const platformAllowed = canOpenPlatform(roles);
+  const tenantAllowed = canOpenTenant(roles);
+
+  // NEITHER TIER. A MAKER or a CHECKER has no admin console at all, and the honest answer
+  // is the reviewer queue — which is where a sign-in would have put them anyway.
+  if (!platformAllowed && !tenantAllowed) {
+    return <Navigate to="/review" replace />;
+  }
 
   return (
-    <div className="admin-layout">
-      <h1 className="admin-layout__title">{t('admin.title')}</h1>
-      <p>{t('admin.placeholder')}</p>
-      <Outlet />
+    <div className="flex min-h-[calc(100dvh-4rem)] flex-col lg:flex-row">
+      <AdminNav platformAllowed={platformAllowed} tenantAllowed={tenantAllowed} />
+
+      <div className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-6xl">
+          <h1 className="text-2xl font-bold text-ink-900">{t('admin.title')}</h1>
+          <Outlet />
+        </div>
+      </div>
     </div>
   );
 }
 
 export default AdminLayout;
+
+/**
+ * Re-exported for the router's convenience.
+ */
+export { STAFF_ROLES };

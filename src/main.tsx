@@ -2,6 +2,9 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App } from '@/App';
+// THE STYLESHEET. Tailwind v4's entry point — the `@import "tailwindcss"` and the
+// `@theme` block live in it, and every utility the components use comes from there.
+import '@/index.css';
 
 /**
  * The application entry point.

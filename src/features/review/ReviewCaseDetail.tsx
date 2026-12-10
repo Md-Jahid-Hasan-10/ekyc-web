@@ -85,11 +85,16 @@ export function ReviewCaseDetail(props: ReviewCaseDetailProps) {
   }
 
   return (
-    <section className="review-detail" aria-label={t('review.detail.title')}>
-      <h2 className="review-detail__title">{t('review.detail.title')}</h2>
+    <section
+      className="flex flex-col gap-4 rounded-xl border border-ink-200 bg-white p-4"
+      aria-label={t('review.detail.title')}
+    >
+      <h2 className="card__title">{t('review.detail.title')}</h2>
 
-      <h3>{t('review.detail.customer')}</h3>
-      <dl className="review-facts">
+      <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+        {t('review.detail.customer')}
+      </h3>
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
         <Fact label={t('review.detail.customerReference')} value={record.customerReference} />
         <Fact label={t('review.detail.status')} value={t(`review.status.${record.status}`)} />
         <Fact
@@ -115,11 +120,13 @@ export function ReviewCaseDetail(props: ReviewCaseDetailProps) {
         />
       </dl>
 
-      <h3>{t('review.detail.completedSteps')}</h3>
+      <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+        {t('review.detail.completedSteps')}
+      </h3>
       {record.completedSteps.length === 0 ? (
-        <p className="review-detail__state">{t('review.detail.noSteps')}</p>
+        <p className="text-ink-600">{t('review.detail.noSteps')}</p>
       ) : (
-        <ul className="review-steps">
+        <ul className="flex flex-col gap-1">
           {record.completedSteps.map((step) => (
             <li key={step}>{stepName(step, t)}</li>
           ))}
@@ -127,16 +134,19 @@ export function ReviewCaseDetail(props: ReviewCaseDetailProps) {
       )}
 
       {record.failedAtStep !== null ? (
-        <p className="review-detail__state review-detail__state--warn">
+        <p className="text-sm text-warning-800">
           {t('review.detail.failedAt', { step: t(`flow.steps.${record.failedAtStep}`) })}
         </p>
       ) : null}
 
-      <h3>{t('review.detail.reviewers')}</h3>
+      <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+        {t('review.detail.reviewers')}
+      </h3>
       {record.decision === null || record.decision.reviewers.length === 0 ? (
-        <p className="review-detail__state">{t('review.detail.noReviewers')}</p>
+        <p className="text-ink-600">{t('review.detail.noReviewers')}</p>
       ) : (
-        <table className="review-table">
+        <div className="table-wrap">
+        <table className="table">
           <thead>
             <tr>
               <th scope="col">{t('review.detail.role')}</th>
@@ -158,16 +168,21 @@ export function ReviewCaseDetail(props: ReviewCaseDetailProps) {
             ))}
           </tbody>
         </table>
+        </div>
       )}
 
-      <h3>{t('review.detail.trail')}</h3>
+      <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+        {t('review.detail.trail')}
+      </h3>
       {record.trail.length === 0 ? (
-        <p className="review-detail__state">{t('review.detail.emptyTrail')}</p>
+        <p className="text-ink-600">{t('review.detail.emptyTrail')}</p>
       ) : (
-        <ol className="review-trail">
+        <ol className="flex flex-col gap-1 text-sm text-ink-700">
           {record.trail.map((event) => (
             <li key={event.eventId}>
-              <span className="review-trail__seq">#{event.sequenceNumber}</span>{' '}
+              <span className="font-mono text-xs text-ink-500">
+                #{event.sequenceNumber}
+              </span>{' '}
               {event.eventType}
               {event.action === null ? '' : ` — ${event.action}`}
               {event.actorId === null ? '' : ` · ${event.actorId}`}
@@ -177,22 +192,26 @@ export function ReviewCaseDetail(props: ReviewCaseDetailProps) {
         </ol>
       )}
 
-      <h3>{t('review.detail.decision')}</h3>
+      <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+        {t('review.detail.decision')}
+      </h3>
 
       {notice !== null ? (
         <div
-          className={notice.ok ? 'notice notice--good' : 'notice notice--error'}
+          className={notice.ok ? 'notice notice--success' : 'notice notice--danger'}
           role="status"
           aria-live="polite"
         >
-          <p>{notice.headline}</p>
-          <p>{notice.detail}</p>
+          <div>
+            <p className="notice__title">{notice.headline}</p>
+            <p className="notice__body">{notice.detail}</p>
+          </div>
         </div>
       ) : null}
 
       {error !== null && error !== undefined ? (
-        <div className="notice notice--error" role="alert" aria-live="assertive">
-          <p>{describeRefusal(error, t)}</p>
+        <div className="notice notice--danger" role="alert" aria-live="assertive">
+          <p className="notice__body mt-0">{describeRefusal(error, t)}</p>
         </div>
       ) : null}
 
@@ -202,9 +221,10 @@ export function ReviewCaseDetail(props: ReviewCaseDetailProps) {
         The comment below it is the reviewer's own words for the case file, and the
         server keeps it there.
       */}
-      <label className="review-field">
-        <span>{t('review.detail.reasonCode')}</span>
+      <label className="field">
+        <span className="field__label">{t('review.detail.reasonCode')}</span>
         <select
+          className="field__control"
           value={reasonCode}
           onChange={(event) => setReasonCode(event.target.value)}
           disabled={isSubmitting}
@@ -218,20 +238,28 @@ export function ReviewCaseDetail(props: ReviewCaseDetailProps) {
         </select>
       </label>
 
-      <label className="review-field">
-        <span>{t('review.detail.comment')}</span>
+      <label className="field">
+        <span className="field__label">{t('review.detail.comment')}</span>
         <textarea
+          className="field__control"
           value={comment}
           onChange={(event) => setComment(event.target.value)}
           rows={3}
           disabled={isSubmitting}
         />
-        <small>{t('review.detail.commentHint')}</small>
+        <small className="field__note">{t('review.detail.commentHint')}</small>
       </label>
 
-      <div className="review-actions">
+      {/*
+        The two decisions. Approve is the brand button because the four-eyes rule
+        makes it recoverable — a second person still reviews it. Reject is the danger
+        button because it closes the customer's case and cannot be undone, and it is
+        confirmed before it fires.
+      */}
+      <div className="flex gap-3">
         <button
           type="button"
+          className="btn btn--primary flex-1"
           onClick={() => onApprove(comment)}
           disabled={isSubmitting}
           data-shortcut="A"
@@ -240,6 +268,7 @@ export function ReviewCaseDetail(props: ReviewCaseDetailProps) {
         </button>
         <button
           type="button"
+          className="btn btn--danger flex-1"
           onClick={reject}
           disabled={isSubmitting || reasonCode === ''}
           data-shortcut="R"
@@ -248,7 +277,7 @@ export function ReviewCaseDetail(props: ReviewCaseDetailProps) {
         </button>
       </div>
 
-      <p className="review-shortcuts">
+      <p className="text-xs text-ink-500">
         {t('review.detail.shortcutHint', { approve: 'A', reject: 'R' })}
       </p>
     </section>
@@ -261,8 +290,8 @@ export function ReviewCaseDetail(props: ReviewCaseDetailProps) {
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <>
-      <dt>{label}</dt>
-      <dd>{value}</dd>
+      <dt className="text-xs text-ink-500">{label}</dt>
+      <dd className="text-sm font-medium text-ink-900">{value}</dd>
     </>
   );
 }

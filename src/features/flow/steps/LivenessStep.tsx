@@ -237,11 +237,17 @@ export function LivenessStep({
         </div>
       </div>
 
-      <p>{t('flow.face.description')}</p>
+      <p className="text-ink-700">{t('flow.face.description')}</p>
 
-      <div className="flow-challenges">
+      {/*
+        The two challenges. They are buttons and not instructions, because the
+        customer presses one when they are ready — a customer who is told "blink"
+        while the camera is starting blinks at the wrong moment.
+      */}
+      <div className="flex flex-col gap-2 sm:flex-row">
         <button
           type="button"
+          className="btn btn--secondary flex-1"
           onClick={() => void runChallenge('BLINK')}
           disabled={stream === null || challenge !== null}
         >
@@ -249,6 +255,7 @@ export function LivenessStep({
         </button>
         <button
           type="button"
+          className="btn btn--secondary flex-1"
           onClick={() => void runChallenge('TURN_HEAD')}
           disabled={stream === null || challenge !== null}
         >
@@ -257,13 +264,13 @@ export function LivenessStep({
       </div>
 
       {challenge !== null ? (
-        <p className="flow-challenges__done" role="status">
+        <p className="text-sm font-medium text-brand-800" role="status">
           {t('flow.face.measuring')}
         </p>
       ) : null}
 
       {detected !== null ? (
-        <p className="flow-challenges__done" role="status">
+        <p className="text-sm font-medium text-brand-800" role="status">
           {t('flow.face.motionDetected')}
         </p>
       ) : null}

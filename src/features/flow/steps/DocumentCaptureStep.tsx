@@ -177,7 +177,7 @@ export function DocumentCaptureStep({
           </button>
         }
       >
-        <p>{t('flow.document.photoTaken')}</p>
+        <p className="text-ink-700">{t('flow.document.photoTaken')}</p>
 
         {/*
           THE QUALITY VERDICT COMES WITH THE PHOTO.
@@ -213,8 +213,8 @@ export function DocumentCaptureStep({
       disabled={stream === null}
       onSubmit={() => void takeShot()}
     >
-      <p>{t('flow.document.uploadTitle')}</p>
-      <p>{t('flow.document.uploadDescription')}</p>
+      <p className="text-lg font-semibold text-ink-900">{t('flow.document.uploadTitle')}</p>
+      <p className="text-ink-700">{t('flow.document.uploadDescription')}</p>
 
       <div className="camera">
         <video

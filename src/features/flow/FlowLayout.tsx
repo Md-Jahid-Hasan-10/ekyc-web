@@ -24,9 +24,17 @@ export function FlowLayout() {
   const { t } = useTranslation();
   const { isEmbedded } = useEmbeddingMode();
 
+  if (isEmbedded) {
+    return (
+      <div className="flex min-h-full w-full flex-col">
+        <Outlet />
+      </div>
+    );
+  }
+
   return (
-    <div className={isEmbedded ? 'flow-layout flow-layout--embedded' : 'flow-layout'}>
-      {isEmbedded ? null : <h1 className="flow-layout__title">{t('flow.title')}</h1>}
+    <div className="flex min-h-full w-full flex-col gap-6">
+      <h1 className="text-lg font-bold text-ink-900">{t('flow.title')}</h1>
       <Outlet />
     </div>
   );

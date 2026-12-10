@@ -119,8 +119,8 @@ export function SubmitStep({ onSubmitted, onCancel }: SubmitStepProps) {
   }, [locale, onSubmitted]);
 
   return (
-    <section className="step" aria-labelledby="step-submit-title">
-      <h2 className="step__title" id="step-submit-title">
+    <section className="mx-auto flex w-full max-w-lg flex-col gap-5" aria-labelledby="step-submit-title">
+      <h2 className="text-xl font-bold text-ink-900" id="step-submit-title">
         {t('flow.submit.title')}
       </h2>
 
@@ -129,12 +129,12 @@ export function SubmitStep({ onSubmitted, onCancel }: SubmitStepProps) {
         that is inserted into the DOM at the moment the error appears is often NOT
         announced by a screen reader.
       */}
-      <p className="step__error" role="alert" aria-live="assertive">
+      <p className="min-h-5 text-sm text-danger-700" role="alert" aria-live="assertive">
         {errorMessage ?? ''}
       </p>
 
-      <div className="step__body">
-        <p>{t('flow.submit.description')}</p>
+      <div className="flex flex-col gap-4">
+        <p className="text-ink-700">{t('flow.submit.description')}</p>
 
         {/*
           The customer's reference. It is the one thing about them that the app is
@@ -142,15 +142,22 @@ export function SubmitStep({ onSubmitted, onCancel }: SubmitStepProps) {
           quote it to the bank.
         */}
         {customerReference !== null ? (
-          <p className="flow-reference">
-            {t('common.reference')}: {customerReference}
+          <p className="rounded-xl bg-ink-100 px-4 py-3 text-sm text-ink-700">
+            <span className="font-semibold text-ink-900">{t('common.reference')}:</span>{' '}
+            <span className="font-mono">{customerReference}</span>
           </p>
         ) : null}
 
         {completedSteps.length > 0 ? (
-          <ul className="flow-review">
+          <ul className="flex flex-col gap-2">
             {completedSteps.map((step) => (
-              <li key={step.type}>
+              <li
+                key={step.type}
+                className="flex items-center gap-3 rounded-xl border border-ink-200 bg-white px-4 py-3 text-sm text-ink-800"
+              >
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success-100 text-xs font-bold text-success-700">
+                  ✓
+                </span>
                 {t(`flow.steps.${step.type}`)}
               </li>
             ))}
@@ -158,10 +165,10 @@ export function SubmitStep({ onSubmitted, onCancel }: SubmitStepProps) {
         ) : null}
       </div>
 
-      <div className="step__actions">
+      <div className="flex flex-col gap-3">
         <button
           type="button"
-          className="step__submit"
+          className="btn btn--primary btn--block"
           onClick={() => void submit()}
           disabled={isSubmitting}
         >
@@ -170,7 +177,7 @@ export function SubmitStep({ onSubmitted, onCancel }: SubmitStepProps) {
       </div>
 
       {onCancel !== undefined ? (
-        <button type="button" className="step__cancel" onClick={onCancel}>
+        <button type="button" className="btn btn--ghost btn--block" onClick={onCancel}>
           {t('app.cancel')}
         </button>
       ) : null}

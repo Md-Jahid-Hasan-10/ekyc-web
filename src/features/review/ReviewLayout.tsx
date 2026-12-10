@@ -11,8 +11,8 @@ export function ReviewLayout() {
   const { t } = useTranslation();
 
   return (
-    <div className="review-layout">
-      <h1 className="review-layout__title">{t('review.title')}</h1>
+    <div className="flex flex-col gap-5">
+      <h1 className="text-xl font-bold text-ink-900">{t('review.title')}</h1>
       <Outlet />
     </div>
   );

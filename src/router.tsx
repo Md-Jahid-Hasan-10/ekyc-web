@@ -1,6 +1,8 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, createBrowserRouter, type RouteObject } from 'react-router-dom';
 import { hasSessionToken } from '@/stores/sessionStore';
+import { useStaffStore } from '@/stores/staffStore';
+import { landingFor } from '@/auth/landingFor';
 import { UnauthorizedHandler } from '@/App';
 
 /**
@@ -53,10 +55,19 @@ const ReviewLayout = lazy(() => import('@/features/review/ReviewLayout'));
 const ReviewQueuePage = lazy(() => import('@/features/review/ReviewQueuePage'));
 
 /**
- * The tenant admin app. A placeholder for Phase 4 — but it is a ROUTE, not a 404, so that
- * the admin console has an address before it has a body.
+ * The admin console. Lazy, because a reviewer must never download the tenant directory.
  */
 const AdminLayout = lazy(() => import('@/features/admin/AdminLayout'));
+
+/**
+ * The platform admin's tenant directory.
+ */
+const PlatformTenantsPage = lazy(() => import('@/features/admin/PlatformTenantsPage'));
+
+/**
+ * The tenant admin's staff list — the hiring and offboarding surface.
+ */
+const TenantStaffPage = lazy(() => import('@/features/admin/TenantStaffPage'));
 
 /** The three auth pages. Small, so they are not lazy — a failed login is not a slow load. */
 import { LoginPage } from '@/auth/LoginPage';
@@ -74,7 +85,7 @@ import { AppShell } from '@/layout/AppShell';
  */
 function RouteFallback() {
   return (
-    <div role="status" aria-live="polite" style={{ padding: '2rem', textAlign: 'center' }}>
+    <div role="status" aria-live="polite" className="px-4 py-16 text-center text-ink-600">
       <span>লোড হচ্ছে…</span>
     </div>
   );
@@ -180,12 +191,66 @@ export const routes: RouteObject[] = [
         ],
       },
       {
+        // THE ADMIN CONSOLE. Two tiers under one layout, and each tier is a ROUTE with
+        // its own guard — so the URL says which console is open, and a user without the
+        // role is refused the URL rather than shown an empty page.
         path: 'admin/*',
         element: (
           <Suspense fallback={<RouteFallback />}>
             <AdminLayout />
           </Suspense>
         ),
+        children: [
+          {
+            // The platform tier. A platform admin manages EVERY bank, so this is the
+            // tenant directory.
+            path: 'platform',
+            element: (
+              <Suspense fallback={<RouteFallback />}>
+                <PlatformTenantsPage />
+              </Suspense>
+            ),
+          },
+          {
+            // The tenant tier. The tenant comes from the JWT's claim, so this page
+            // shows the CALLING bank's staff and nobody else's.
+            //
+            // <p><strong>THE PATH IS {@code tenant}, NOT {@code tenant/staff}, AND IT HAS
+            // TO MATCH {@link landingFor}.</strong> The landing map sends a TENANT_ADMIN
+            // to {@code /admin/tenant}. If the route were registered at {@code tenant/staff}
+            // then the sign-in would land on a URL with no child route: the
+            // {@code admin/*} splat would still match, so the layout would render, and the
+            // page would be a BLANK CONSOLE — the shell with an empty outlet and no
+            // explanation. That is what happened, and it is the worst shape this bug can
+            // take, because the chrome renders and the content silently does not.
+            //
+            // <p>So the route is registered at BOTH paths: {@code tenant} is canonical
+            // (it is where the landing map points) and {@code tenant/staff} is kept as an
+            // alias, because the admin nav links there and a link that 404s is a broken
+            // promise.
+            path: 'tenant',
+            element: (
+              <Suspense fallback={<RouteFallback />}>
+                <TenantStaffPage />
+              </Suspense>
+            ),
+          },
+          {
+            // The alias. Same page, same guard, same layout.
+            path: 'tenant/staff',
+            element: (
+              <Suspense fallback={<RouteFallback />}>
+                <TenantStaffPage />
+              </Suspense>
+            ),
+          },
+          {
+            // The admin console's own root. It redirects to the console the user's role
+            // opens — the same map the login page uses, so the two cannot disagree.
+            index: true,
+            element: <AdminIndexRedirect />,
+          },
+        ],
       },
       {
         path: '*',
@@ -219,11 +284,25 @@ function RootRedirect() {
  */
 function NotFound() {
   return (
-    <div style={{ padding: '2rem', textAlign: 'center' }}>
-      <h1>404</h1>
-      <p>এই পৃষ্ঠাটি পাওয়া যায়নি।</p>
+    <div className="px-4 py-16 text-center">
+      <h1 className="text-3xl font-bold text-ink-900">404</h1>
+      <p className="mt-2 text-ink-600">এই পৃষ্ঠাটি পাওয়া যায়নি।</p>
     </div>
   );
+}
+
+/**
+ * The admin console's root redirect.
+ *
+ * <p><strong>THE SAME MAP THE LOGIN PAGE USES.</strong> Both call {@link landingFor}, so a
+ * user who signs in and lands on the platform console, and a user who types {@code /admin}
+ * and lands on the platform console, end up in the same place. Two copies of the map would
+ * be two chances to disagree.
+ */
+function AdminIndexRedirect() {
+  const roles = useStaffStore((state) => state.roles);
+
+  return <Navigate to={landingFor(roles)} replace />;
 }
 
 /**

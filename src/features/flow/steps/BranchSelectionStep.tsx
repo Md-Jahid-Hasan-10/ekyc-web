@@ -100,8 +100,16 @@ export function BranchSelectionStep({
 
         {fixedBranch !== null && (
           <div className="field">
-            <label htmlFor="branchId">{t('flow.branch.select')}</label>
-            <input id="branchId" type="text" value={fixedBranch.name} readOnly />
+            <label className="field__label" htmlFor="branchId">
+              {t('flow.branch.select')}
+            </label>
+            <input
+              id="branchId"
+              className="field__control"
+              type="text"
+              value={fixedBranch.name}
+              readOnly
+            />
           </div>
         )}
       </StepShell>
@@ -126,9 +134,12 @@ export function BranchSelectionStep({
 
       {offered.length > 8 && (
         <div className="field">
-          <label htmlFor="branchSearch">{t('flow.branch.search')}</label>
+          <label className="field__label" htmlFor="branchSearch">
+            {t('flow.branch.search')}
+          </label>
           <input
             id="branchSearch"
+            className="field__control"
             type="search"
             value={searchTerm}
             onChange={(event) => setSearchTerm(event.target.value)}
@@ -154,7 +165,9 @@ export function BranchSelectionStep({
             {grouped.map((group) => (
               <fieldset className="field" key={group.district}>
                 {group.district !== '' && (
-                  <legend>{group.district}</legend>
+                  <legend className="text-sm font-semibold text-ink-800">
+                    {group.district}
+                  </legend>
                 )}
                 {group.branches.map((branch) => (
                   <label className="field__radio" key={branch.id}>

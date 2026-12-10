@@ -24,6 +24,21 @@ import { expect, test, type Page } from '@playwright/test';
  * the step the server named, that it posts to the generic endpoint with the field name
  * the server expects, and that it reaches the submit screen and submits.
  *
+ * <p><strong>AND THE SCRIPT SPEAKS THE SERVER'S VOCABULARY, NOT THE CLIENT'S.</strong>
+ * This is the load-bearing detail, and it was wrong before. The script used to answer
+ * with the CLIENT's field names — {@code enabledSteps}, {@code nextStep}, {@code passed},
+ * {@code type}, {@code index} — so the client read its own names back and never had to
+ * translate anything. The real server sends its own names, and when the two vocabularies
+ * drifted apart the customer saw an empty journey with no error anywhere.
+ *
+ * <p>The gap was invisible to every suite precisely BECAUSE the script was written in the
+ * client's shape: the client was never asked to read a real server's answer. So the
+ * script now sends the server's shape — {@code enabled}, {@code completed}, {@code next},
+ * {@code stepType}, {@code position}, {@code status} — and the client's own mapping at the
+ * API boundary does the rest. If the server's vocabulary and the client's drift apart
+ * again, THIS suite fails, because it now exercises the translation rather than
+ * assuming it.
+ *
  * <p>When the server's endpoints land, this suite keeps its value — it becomes a fast
  * client-side regression net that does not need the database — and the end-to-end proof
  * moves to task 9.14, which is where MASTER.md puts the scenario suite.
@@ -51,12 +66,19 @@ import { expect, test, type Page } from '@playwright/test';
  * the component's fault. The client cannot invent a branch list; the server names the
  * mode and the branches, and the client renders what it is given. A mock that omits
  * the config tests a branch step that cannot exist in production.
+ *
+ * <p><strong>AND THE STEPS ARE IN THE SERVER'S VOCABULARY.</strong> {@code stepType} and
+ * {@code position}, not {@code type} and {@code index}; the completion is the server's
+ * five-value {@code status}, not a boolean. The client's own mapping at the API boundary
+ * reads these and produces the shape the app works with — so this suite exercises the
+ * translation instead of assuming it.
  */
 const SERVER_STEPS = [
-  { type: 'PHONE_OTP', index: 0, completed: false },
+  { stepType: 'PHONE_OTP', position: 0, status: 'PENDING', completed: false },
   {
-    type: 'BRANCH_DETAILS',
-    index: 1,
+    stepType: 'BRANCH_DETAILS',
+    position: 1,
+    status: 'PENDING',
     completed: false,
     config: {
       mode: 'CUSTOMER_SELECT',
@@ -70,6 +92,11 @@ const SERVER_STEPS = [
 
 /**
  * The session state, for a given point in the journey.
+ *
+ * <p><strong>IN THE SERVER'S VOCABULARY.</strong> The step lists are {@code enabled} and
+ * {@code completed}, the next step is {@code next}, and a step names itself with
+ * {@code stepType} and {@code position}. The client's mapping at the API boundary
+ * translates all of it.
  */
 interface ScriptedSession {
   /**
@@ -79,14 +106,14 @@ interface ScriptedSession {
    * what the client renders the step FROM. A step with no config is a step the
    * client has nothing to draw, which is why BRANCH_DETAILS carries one.
    */
-  nextStep: {
-    type: string;
-    index: number;
+  next: {
+    stepType: string;
+    position: number;
     completed: boolean;
     config?: Record<string, unknown>;
   } | null;
   /** The steps the customer has completed. */
-  completedSteps: string[];
+  completed: string[];
   /** The session's status. */
   status: string;
 }
@@ -131,24 +158,24 @@ async function scriptApi(page: Page): Promise<ScriptedApi> {
     const status = state.submitted ? 'PENDING_MAKER' : 'IN_PROGRESS';
 
     const nextIndex = SERVER_STEPS.findIndex(
-      (step) => !state.completed.includes(step.type),
+      (step) => !state.completed.includes(step.stepType),
     );
 
     if (nextIndex === -1) {
       // Every step is done. The server names no next step — which is the signal that
       // the customer may now submit.
-      return { nextStep: null, completedSteps: [...state.completed], status };
+      return { next: null, completed: [...state.completed], status };
     }
 
     const next = SERVER_STEPS[nextIndex];
     return {
-      nextStep: next !== undefined ? { ...next } : null,
-      completedSteps: [...state.completed],
+      next: next !== undefined ? { ...next } : null,
+      completed: [...state.completed],
       status,
     };
   };
 
-  await page.route('**/verify/v1/**', async (route) => {
+  await page.route('**/api/v1/sessions/exchange', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname;
@@ -167,21 +194,75 @@ async function scriptApi(page: Page): Promise<ScriptedApi> {
     state.calls.push({ method, path, body });
 
     // The handoff — the code for a session token.
-    if (path === '/verify/v1/handoff') {
+    //
+    // THE ROUTE IS THE SERVER'S REAL ROUTE, AND THE BODY IS THE SERVER'S REAL SHAPE.
+    //
+    // This spec used to mock `**/verify/v1/**` and answer `/verify/v1/handoff` — a
+    // route the server NEVER IMPLEMENTED. The client's real route is
+    // `POST /api/v1/sessions/exchange`. Because the mock intercepted the request
+    // before it left the browser, the client's call to a non-existent route was
+    // invisible here — the mock answered it happily. That is how a broken handoff
+    // shipped: the e2e suite mocked the defect.
+    //
+    // The body is nested under `session` because the server nests it: the token is a
+    // SIBLING of the session, not a field of it.
+    if (path === '/api/v1/sessions/exchange') {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify(
           envelope({
-            sessionId: 'session-e2e-1',
             sessionToken: 'session-token-e2e',
-            customerReference: 'REF-E2E-001',
+            session: {
+              sessionId: 'session-e2e-1',
+              customerReference: 'REF-E2E-001',
+              status: 'IN_PROGRESS',
+              currentStep: null,
+              currentStepIndex: 0,
+            },
             phoneLastDigits: '5678',
           }),
         ),
       });
       return;
     }
+
+    // Anything else on this route is a call the client made that this script does not
+    // model. The exchange is one route, and this is the only one on it.
+    await route.fulfill({
+      status: 404,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        data: null,
+        error: { code: 'NOT_FOUND', message: 'no such endpoint' },
+        requestId: 'e2e-request-id',
+      }),
+    });
+  });
+
+  // The rest of the hosted flow's routes.
+  //
+  // REGISTERED SEPARATELY FROM THE EXCHANGE, because the exchange is NOT a
+  // `/verify/v1/` route — it is `POST /api/v1/sessions/exchange`, and it is the one
+  // route the customer reaches with no credential at all. Mocking it under the
+  // `/verify/v1/**` pattern is what hid the broken route in the first place.
+  await page.route('**/verify/v1/**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname;
+    const method = request.method();
+
+    let body: unknown = null;
+    const raw = request.postData();
+    if (raw !== null && raw !== '') {
+      try {
+        body = JSON.parse(raw);
+      } catch {
+        body = raw;
+      }
+    }
+
+    state.calls.push({ method, path, body });
 
     // The session state.
     if (path === '/verify/v1/session') {
@@ -194,11 +275,15 @@ async function scriptApi(page: Page): Promise<ScriptedApi> {
             sessionId: 'session-e2e-1',
             customerReference: 'REF-E2E-001',
             status: current.status,
-            enabledSteps: SERVER_STEPS,
-            completedSteps: current.completedSteps,
-            nextStep: current.nextStep,
+            // THE SERVER'S NAMES. The client reads `enabledSteps` and `completedSteps`;
+            // the server sends `enabled` and `completed`. The client's own mapping at
+            // the API boundary translates them — and THIS suite is what proves the
+            // translation works, because it no longer hands the client its own names.
+            enabled: SERVER_STEPS,
+            completed: current.completed,
+            next: current.next,
             progress: {
-              completed: current.completedSteps.length,
+              completed: current.completed.length,
               total: SERVER_STEPS.length,
             },
             expiresAt: '2030-01-01T00:00:00Z',
@@ -238,9 +323,12 @@ async function scriptApi(page: Page): Promise<ScriptedApi> {
         body: JSON.stringify(
           envelope({
             stepType,
-            passed,
-            nextStep: current.nextStep,
-            completedSteps: current.completedSteps,
+            // THE SERVER'S NAMES, AGAIN. The server reports the outcome as a five-value
+            // `status`, and the client asks the one question it cares about: did it
+            // pass? The client's mapping answers that from `status === 'SUCCESS'`.
+            status: passed ? 'SUCCESS' : 'FAILED',
+            next: current.next,
+            completed: current.completed,
           }),
         ),
       });

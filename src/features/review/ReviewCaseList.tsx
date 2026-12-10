@@ -67,13 +67,28 @@ export function ReviewCaseList(props: ReviewCaseListProps) {
   }
 
   return (
-    <section className="review-list" aria-label={t('review.queue.title')}>
-      <h2 className="review-list__title">{t('review.queue.title')}</h2>
+    <section
+      className="flex flex-col gap-4 rounded-xl border border-ink-200 bg-white p-4"
+      aria-label={t('review.queue.title')}
+    >
+      <h2 className="card__title">{t('review.queue.title')}</h2>
 
-      <div className="review-filters" role="group" aria-label={t('review.queue.filters')}>
-        <label className="review-filter">
-          <span>{t('review.queue.filterStatus')}</span>
+      {/*
+        The filters. They are the SERVER'S filters — every control maps onto a query
+        parameter the list route already takes. A client-side filter can only filter
+        what was fetched, so a reviewer who filtered to "HIGH risk" and saw eleven
+        cases when the bank has two hundred would be looking at an incomplete answer
+        with no way to know it.
+      */}
+      <div
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"
+        role="group"
+        aria-label={t('review.queue.filters')}
+      >
+        <label className="field">
+          <span className="field__label">{t('review.queue.filterStatus')}</span>
           <select
+            className="field__control"
             value={filters.status ?? ''}
             onChange={(event) => change({ status: event.target.value || null })}
           >
@@ -86,9 +101,10 @@ export function ReviewCaseList(props: ReviewCaseListProps) {
           </select>
         </label>
 
-        <label className="review-filter">
-          <span>{t('review.queue.filterRisk')}</span>
+        <label className="field">
+          <span className="field__label">{t('review.queue.filterRisk')}</span>
           <select
+            className="field__control"
             value={filters.riskGrade ?? ''}
             onChange={(event) => change({ riskGrade: event.target.value || null })}
           >
@@ -101,9 +117,10 @@ export function ReviewCaseList(props: ReviewCaseListProps) {
           </select>
         </label>
 
-        <label className="review-filter">
-          <span>{t('review.queue.filterBranch')}</span>
+        <label className="field">
+          <span className="field__label">{t('review.queue.filterBranch')}</span>
           <input
+            className="field__control"
             type="text"
             value={filters.branchCode ?? ''}
             onChange={(event) => change({ branchCode: event.target.value.trim() || null })}
@@ -111,9 +128,10 @@ export function ReviewCaseList(props: ReviewCaseListProps) {
           />
         </label>
 
-        <label className="review-filter">
-          <span>{t('review.queue.filterAgeDays')}</span>
+        <label className="field">
+          <span className="field__label">{t('review.queue.filterAgeDays')}</span>
           <input
+            className="field__control"
             type="number"
             min={0}
             value={ageDaysValue(filters)}
@@ -122,18 +140,20 @@ export function ReviewCaseList(props: ReviewCaseListProps) {
           />
         </label>
 
-        <label className="review-filter">
-          <span>{t('review.queue.filterFrom')}</span>
+        <label className="field">
+          <span className="field__label">{t('review.queue.filterFrom')}</span>
           <input
+            className="field__control"
             type="date"
             value={datePart(filters.from)}
             onChange={(event) => change({ from: startOfDay(event.target.value) })}
           />
         </label>
 
-        <label className="review-filter">
-          <span>{t('review.queue.filterTo')}</span>
+        <label className="field">
+          <span className="field__label">{t('review.queue.filterTo')}</span>
           <input
+            className="field__control"
             type="date"
             value={datePart(filters.to)}
             onChange={(event) => change({ to: endOfDay(event.target.value) })}
@@ -142,7 +162,7 @@ export function ReviewCaseList(props: ReviewCaseListProps) {
 
         <button
           type="button"
-          className="review-filters__clear"
+          className="btn btn--secondary btn--sm self-end"
           onClick={() =>
             onFiltersChange({
               status: null,
@@ -160,15 +180,21 @@ export function ReviewCaseList(props: ReviewCaseListProps) {
       </div>
 
       {isLoading ? (
-        <p className="review-list__state" role="status" aria-live="polite">
+        <p className="text-ink-600" role="status" aria-live="polite">
           {t('review.queue.loading')}
         </p>
       ) : null}
 
       {error !== null && error !== undefined ? (
-        <div className="review-list__state review-list__state--error" role="alert">
-          <p>{t('review.queue.loadFailed')}</p>
-          <button type="button" onClick={onRetry}>
+        <div className="notice notice--danger" role="alert">
+          <div className="flex-1">
+            <p className="notice__body mt-0">{t('review.queue.loadFailed')}</p>
+          </div>
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm shrink-0"
+            onClick={onRetry}
+          >
             {t('app.retry')}
           </button>
         </div>
@@ -179,7 +205,7 @@ export function ReviewCaseList(props: ReviewCaseListProps) {
         // what to do about it, because a reviewer who has filtered to "older than 90 days"
         // and sees nothing needs to know whether the queue is empty or the filter is
         // too narrow.
-        <p className="review-list__state" role="status">
+        <p className="text-ink-600" role="status">
           {hasAnyFilter(filters)
             ? t('review.queue.emptyFiltered')
             : t('review.queue.empty')}
@@ -187,8 +213,9 @@ export function ReviewCaseList(props: ReviewCaseListProps) {
       ) : null}
 
       {records.length > 0 ? (
-        <table className="review-table">
-          <caption className="visually-hidden">{t('review.queue.title')}</caption>
+        <div className="table-wrap">
+        <table className="table">
+          <caption className="sr-only">{t('review.queue.title')}</caption>
           <thead>
             <tr>
               <th scope="col">{t('review.queue.columnCustomer')}</th>
@@ -203,13 +230,16 @@ export function ReviewCaseList(props: ReviewCaseListProps) {
             {records.map((record) => (
               <tr
                 key={record.recordId}
-                className={record.recordId === selectedRecordId ? 'is-selected' : undefined}
+                className={
+                  record.recordId === selectedRecordId ? 'bg-brand-50' : undefined
+                }
                 aria-selected={record.recordId === selectedRecordId}
               >
                 <th scope="row">
                   <button
                     type="button"
-                    className="review-table__open"
+                    className="font-semibold text-brand-800 underline underline-offset-4
+                      hover:text-brand-900"
                     onClick={() => onSelect(record)}
                     aria-current={record.recordId === selectedRecordId ? 'true' : undefined}
                   >
@@ -231,22 +261,28 @@ export function ReviewCaseList(props: ReviewCaseListProps) {
             ))}
           </tbody>
         </table>
+        </div>
       ) : null}
 
       {records.length > 0 ? (
-        <nav className="review-pager" aria-label={t('review.queue.pagination')}>
+        <nav
+          className="flex items-center justify-end gap-3"
+          aria-label={t('review.queue.pagination')}
+        >
           <button
             type="button"
+            className="btn btn--secondary btn--sm"
             disabled={filters.page === 0}
             onClick={() => onFiltersChange({ ...filters, page: filters.page - 1 })}
           >
             {t('review.queue.previousPage')}
           </button>
-          <span>
+          <span className="text-sm text-ink-600">
             {t('review.queue.pageNumber', { page: filters.page + 1 })}
           </span>
           <button
             type="button"
+            className="btn btn--secondary btn--sm"
             disabled={records.length < filters.size}
             onClick={() => onFiltersChange({ ...filters, page: filters.page + 1 })}
           >

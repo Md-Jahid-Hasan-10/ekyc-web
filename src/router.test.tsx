@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { matchRoutes } from 'react-router-dom';
+import { routes } from './router';
+import { LANDINGS, landingFor, STAFF_ROLES } from '@/auth/landingFor';
+
+/**
+ * THE ROUTER AND THE LANDING MAP MUST AGREE.
+ *
+ * <p><strong>WHY THIS TEST EXISTS, AND WHAT IT WAS COSTING.</strong> The sign-in page
+ * navigates to the path {@link landingFor} names. The router decides whether that path
+ * opens a page. Those are two different files, and nothing connected them.
+ *
+ * <p>So the tenant admin's landing path was {@code /admin/tenant} while the route was
+ * registered at {@code /admin/tenant/staff}. The {@code admin/*} splat STILL matched
+ * {@code /admin/tenant}, so the layout rendered — the sidebar, the user's email, the
+ * page heading — and the CHILD outlet was empty. The console looked alive and showed
+ * nothing at all. A test that asserted "the login page navigates to /admin/tenant" would
+ * have PASSED, because the login test declares its OWN routes: it proved the navigation
+ * against a route table that was not the real one.
+ *
+ * <p><strong>SO THIS TEST USES THE REAL ROUTE TABLE.</strong> {@code matchRoutes} is
+ * given {@link routes} — the exported table the app actually runs.
+ */
+
+/**
+ * Whether a path opens a PAGE, or lands on a LAYOUT with an empty outlet.
+ *
+ * <p><strong>WHY THE LEAF'S OWN CHILDREN ARE THE DISCRIMINATOR.</strong> When a splat
+ * route such as {@code admin/*} matches and NO child matches the remaining path,
+ * {@code matchRoutes} returns the SPLAT ITSELF as the leaf. The chain therefore looks
+ * superficially fine — the leaf has an element — but that element is the LAYOUT, and a
+ * layout renders an empty outlet. That is the blank console.
+ *
+ * <p>The two cases are distinguishable by exactly one thing: a route that HAS children
+ * is a layout, and a route that has none is a page. So the check is that the leaf has
+ * no children of its own.
+ *
+ * <p>Measured, with the bug present:
+ *
+ * <pre>
+ *   /admin/tenant  →  chain length 2, leaf path "admin/*", leaf HAS children   ← BLANK
+ *   /admin/tenant  →  chain length 3, leaf path "tenant",   leaf has none       ← A PAGE
+ * </pre>
+ *
+ * @param path the path to resolve
+ * @returns the matched route chain
+ */
+function match(path: string) {
+  return matchRoutes(routes, path) ?? [];
+}
+
+/**
+ * Asserts that a path opens a page rather than a layout with an empty outlet.
+ *
+ * @param path the path that must open a page
+ */
+function expectOpensAPage(path: string) {
+  const chain = match(path);
+  const leaf = chain[chain.length - 1];
+
+  expect(chain.length, `${path} matched no route at all`).toBeGreaterThan(0);
+
+  // A leaf WITH children is a LAYOUT. The outlet inside it has no child to render, so
+  // the user sees the console's chrome and none of its content.
+  expect(
+    leaf?.route.children,
+    `${path} resolved to the LAYOUT "${leaf?.route.path}" and not to a page — the page's content would be blank`,
+  ).toBeUndefined();
+}
+
+describe('the landing map and the router', () => {
+  it('opens a page for every landing path', () => {
+    for (const path of Object.values(LANDINGS)) {
+      expectOpensAPage(path);
+    }
+  });
+
+  it('sends a platform admin to the platform console', () => {
+    expect(landingFor([STAFF_ROLES.platformAdmin])).toBe(LANDINGS.platform);
+    expectOpensAPage(LANDINGS.platform);
+  });
+
+  it('sends a tenant admin to the tenant console', () => {
+    expect(landingFor([STAFF_ROLES.tenantAdmin])).toBe(LANDINGS.tenant);
+    expectOpensAPage(LANDINGS.tenant);
+  });
+
+  it('sends a maker or a checker to the reviewer queue', () => {
+    expect(landingFor([STAFF_ROLES.maker])).toBe(LANDINGS.review);
+    expect(landingFor([STAFF_ROLES.checker])).toBe(LANDINGS.review);
+    expectOpensAPage(LANDINGS.review);
+  });
+
+  it('sends a user who must change their password to the password page first', () => {
+    expect(LANDINGS.passwordChange).toBe('/auth/password-change');
+    expectOpensAPage(LANDINGS.passwordChange);
+  });
+
+  it('opens the admin console root at the redirect, not at a layout', () => {
+    // The admin console's own index redirects by role, so the chain is the layout plus
+    // the redirect. The redirect is the LEAF, and it is an INDEX route.
+    const chain = match('/admin');
+    const leaf = chain[chain.length - 1];
+
+    expect(leaf?.route.index).toBe(true);
+    expect(leaf?.route.children).toBeUndefined();
+  });
+});

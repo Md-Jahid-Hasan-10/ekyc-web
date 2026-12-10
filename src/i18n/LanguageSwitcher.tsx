@@ -19,12 +19,13 @@ export function LanguageSwitcher() {
   const { locale, setLocale, locales, localeNames } = useTranslation();
 
   return (
-    <label className="language-switcher">
-      <span className="visually-hidden">ভাষা / Language</span>
+    <label className="inline-flex shrink-0 items-center">
+      <span className="sr-only">ভাষা / Language</span>
       <select
         value={locale}
         onChange={(event) => setLocale(event.target.value as typeof locale)}
         aria-label="ভাষা / Language"
+        className="rounded-lg border border-ink-300 bg-white px-3 py-2 text-sm text-ink-800"
       >
         {locales.map((option) => (
           <option key={option} value={option} lang={option}>

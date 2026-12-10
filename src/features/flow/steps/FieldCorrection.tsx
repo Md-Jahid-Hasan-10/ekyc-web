@@ -80,7 +80,9 @@ export function FieldCorrection({
       data-critical={critical ? 'true' : 'false'}
       data-dirty={isDirty ? 'true' : 'false'}
     >
-      <label htmlFor={inputId}>{label}</label>
+      <label className="field__label" htmlFor={inputId}>
+        {label}
+      </label>
 
       {critical ? (
         <p className="field__legend-hint" data-critical-marker="true">
@@ -103,6 +105,7 @@ export function FieldCorrection({
             id={inputId}
             name={controlled.name}
             type="text"
+            className="field__control"
             value={controlled.value ?? ''}
             onChange={controlled.onChange}
             onBlur={controlled.onBlur}

@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath, URL } from 'node:url';
 
 /**
@@ -52,7 +53,15 @@ const proxyTarget = process.env.EKYC_DEV_PROXY_TARGET ?? 'http://localhost:8080'
  * admin/tenant surfaces.
  */
 export default defineConfig({
-  plugins: [react()],
+  // THE TAILWIND VITE PLUGIN, NOT THE POSTCSS ONE.
+  //
+  // Tailwind v4 ships a first-party Vite plugin. The PostCSS route would need a separate
+  // `postcss.config.js`, and — the reason this matters — the whole config must stay
+  // OBJECT-FORM. `vitest.config.ts` imports this file's default export and passes it to
+  // `mergeConfig`, and `mergeConfig` throws `Cannot merge config in form of callback` on a
+  // callback-form config. A callback form is the natural way to write a PostCSS setup,
+  // so the plugin is the route that keeps the file mergeable.
+  plugins: [react(), tailwindcss()],
 
   resolve: {
     alias: {

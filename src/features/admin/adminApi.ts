@@ -1,0 +1,200 @@
+import { apiRequest, type RequestOptions } from '@/api/client';
+
+/**
+ * The admin console's API.
+ *
+ * <p><strong>THE ROUTE FAMILY IS {@code /dashboard/v1/}.</strong> Every call here carries
+ * the staff JWT — the admin console is the staff app, not the bank's server-to-server
+ * integration. The API's {@code JwtAuthenticationFilter} protects the whole prefix, so
+ * there is no per-route credential list on this side.
+ *
+ * <p><strong>THE TENANT IS NEVER A PARAMETER ON THE TENANT-SCOPED CALLS.</strong> The
+ * tenant comes from the JWT's claim. A caller that could name its own tenant could address
+ * another bank's staff — so the tenant-scoped endpoints take no tenant at all, and the
+ * platform-scoped ones take the tenant as a PATH SEGMENT because naming a tenant is the
+ * platform admin's entire job.
+ */
+
+/**
+ * A tenant, as the platform console shows it.
+ */
+export interface Tenant {
+  /** The tenant's identifier. */
+  id: string;
+  /** The bank's name. */
+  name: string;
+  /** SANDBOX or PRODUCTION. */
+  environment: string;
+  /** ACTIVE or SUSPENDED. */
+  status: string;
+  /** The bank's contact address, or null. */
+  contactEmail: string | null;
+  /** When the tenant was created. */
+  createdAt: string;
+  /** When the tenant was last changed. */
+  updatedAt: string;
+}
+
+/**
+ * A member of a tenant's staff.
+ */
+export interface StaffMember {
+  /** The user's identifier. */
+  id: string;
+  /** The login address. */
+  email: string;
+  /** ACTIVE or DEACTIVATED. */
+  status: string;
+  /** Whether they must still choose a password. */
+  mustChangePassword: boolean;
+  /** When they joined. */
+  createdAt: string;
+  /** Their last successful login, or null. */
+  lastLoginAt: string | null;
+  /** The roles they hold. */
+  roles: string[];
+}
+
+/**
+ * The result of creating a tenant.
+ */
+export interface CreatedTenant {
+  /** The tenant that was created. */
+  tenant: Tenant;
+  /** The first administrator's address. */
+  adminEmail: string;
+  /** The invitation token — shown ONCE. */
+  inviteToken: string;
+}
+
+/**
+ * The result of an invitation.
+ */
+export interface StaffInvitation {
+  /** The address that was invited. */
+  email: string;
+  /** The role the invitee will hold. */
+  role: string;
+  /** The token — shown ONCE. */
+  token: string;
+  /** When the invitation expires. */
+  expiresAt: string;
+}
+
+/**
+ * The tenant-creation request.
+ */
+export interface CreateTenantRequest {
+  /** The bank's name. */
+  name: string;
+  /** SANDBOX or PRODUCTION. */
+  environment: string;
+  /** The bank's contact address, or null. */
+  contactEmail?: string | null;
+  /** The first TENANT_ADMIN's address. */
+  adminEmail: string;
+}
+
+/**
+ * The staff-invitation request.
+ */
+export interface InviteStaffRequest {
+  /** The address to invite. */
+  email: string;
+  /** The role the invitee will hold — MAKER or CHECKER. */
+  role: string;
+}
+
+/**
+ * Lists every tenant.
+ */
+export async function listTenants(
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body'>> = {},
+): Promise<Tenant[]> {
+  return apiRequest<Tenant[]>({
+    ...options,
+    path: '/dashboard/v1/platform/tenants',
+    method: 'GET',
+    auth: 'staff',
+  });
+}
+
+/**
+ * Creates a tenant and invites its first administrator.
+ */
+export async function createTenant(
+  payload: CreateTenantRequest,
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body'>> = {},
+): Promise<CreatedTenant> {
+  return apiRequest<CreatedTenant>({
+    ...options,
+    path: '/dashboard/v1/platform/tenants',
+    method: 'POST',
+    body: payload,
+    auth: 'staff',
+  });
+}
+
+/**
+ * Lists a tenant's staff — the platform admin's view of another bank.
+ */
+export async function listTenantStaff(
+  clientId: string,
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body'>> = {},
+): Promise<StaffMember[]> {
+  return apiRequest<StaffMember[]>({
+    ...options,
+    path: `/dashboard/v1/platform/tenants/${clientId}/staff`,
+    method: 'GET',
+    auth: 'staff',
+  });
+}
+
+/**
+ * Lists the calling tenant's staff.
+ */
+export async function listOwnStaff(
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body'>> = {},
+): Promise<StaffMember[]> {
+  return apiRequest<StaffMember[]>({
+    ...options,
+    path: '/dashboard/v1/client/staff',
+    method: 'GET',
+    auth: 'staff',
+  });
+}
+
+/**
+ * Invites a staff member to the calling tenant.
+ */
+export async function inviteStaff(
+  payload: InviteStaffRequest,
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body'>> = {},
+): Promise<StaffInvitation> {
+  return apiRequest<StaffInvitation>({
+    ...options,
+    path: '/dashboard/v1/client/staff/invitations',
+    method: 'POST',
+    body: payload,
+    auth: 'staff',
+  });
+}
+
+/**
+ * Removes a leaver from the calling tenant's staff list.
+ *
+ * <p><strong>THE OFFBOARDING IS IMMEDIATE.</strong> The API bumps the user's token
+ * version, so their outstanding access token stops working at once rather than at its
+ * expiry.
+ */
+export async function deactivateStaff(
+  userId: string,
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body'>> = {},
+): Promise<void> {
+  await apiRequest<Record<string, never>>({
+    ...options,
+    path: `/dashboard/v1/client/staff/${userId}/deactivate`,
+    method: 'POST',
+    auth: 'staff',
+  });
+}

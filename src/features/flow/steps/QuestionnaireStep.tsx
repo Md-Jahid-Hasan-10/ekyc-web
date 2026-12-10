@@ -191,7 +191,7 @@ function QuestionField({ question, control, errors, t, numeral }: QuestionFieldP
 
   return (
     <fieldset className="field" data-question-type={question.type}>
-      <legend>{question.text}</legend>
+      <legend className="text-sm font-semibold text-ink-800">{question.text}</legend>
       {question.helpText !== undefined && (
         <p className="field__legend-hint">{question.helpText}</p>
       )}
@@ -262,6 +262,7 @@ function QuestionInput({
           id={question.id}
           name={name}
           type="text"
+          className="field__control"
           aria-label={question.text}
           value={typeof value === 'string' ? value : ''}
           onChange={(event) => onChange(event.target.value)}
@@ -276,6 +277,7 @@ function QuestionInput({
           id={question.id}
           name={name}
           type="date"
+          className="field__control"
           aria-label={question.text}
           value={typeof value === 'string' ? value : ''}
           onChange={(event) => onChange(event.target.value)}

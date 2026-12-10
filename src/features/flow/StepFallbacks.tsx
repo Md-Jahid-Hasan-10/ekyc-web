@@ -33,15 +33,15 @@ export function UnknownStep({ stepType, index, total }: StepComponentProps) {
   // translations for the steps this client knows; a step it does not know cannot have
   // one, and showing the raw type is more useful than showing a key.
   return (
-    <section className="step">
-      <p className="step__progress">
+    <section className="mx-auto flex w-full max-w-lg flex-col gap-4">
+      <p className="text-xs font-semibold tracking-wide text-ink-500">
         {t('common.stepOf', {
           current: numeral(index + 1),
           total: numeral(total),
         })}
       </p>
-      <h2 className="step__title">{stepType}</h2>
-      <p>{t('flow.stepUnknown')}</p>
+      <h2 className="text-xl font-bold text-ink-900">{stepType}</h2>
+      <p className="text-ink-700">{t('flow.stepUnknown')}</p>
     </section>
   );
 }

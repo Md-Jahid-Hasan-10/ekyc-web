@@ -1,0 +1,565 @@
+@import 'tailwindcss';
+
+/**
+ * THE BANGLADESH E-KYC DESIGN SYSTEM.
+ *
+ * <p><strong>Two surfaces, one system.</strong> The customer flow is a MOBILE-FIRST,
+ * one-thing-per-screen journey on a cheap handset over a mobile data connection. The
+ * reviewer and admin consoles are DESKTOP-FIRST data tables. They share a palette, a
+ * type scale and a set of controls, and they differ in density — not in personality.
+ *
+ * <p><strong>Why Tailwind v4 and the Vite plugin.</strong> Tailwind v4 ships a first-party
+ * Vite plugin, and the Vite config MUST stay object-form: `vitest.config.ts` merges it and
+ * `mergeConfig` throws on a callback-form config. The plugin is the route that keeps the
+ * file mergeable.
+ *
+ * <p><strong>Why the font stack is NOT self-hosted.</strong> This app is used on mobile
+ * data in Bangladesh, where an extra font download is a real cost and a real delay before
+ * the customer can read the first screen. Every device the pilot targets already carries a
+ * Bengali face.
+ */
+@theme {
+  /* THE BANGLADESH FONT STACK.
+   *
+   * Noto Sans Bengali first — it is the face Google ships for Bangla and the one that
+   * renders the conjuncts (ক্ষ, জ্ঞ, ট্র) correctly. A face without proper conjunct
+   * support turns valid Bangla into broken shapes, and the customer-facing text here is
+   * almost entirely Bangla.
+   *
+   * The fallbacks are ordered deliberately: 'Solaiman' is a legacy Bengali screen font
+   * many older Android devices still carry, so it comes before the generic sans.
+   */
+  --font-bangla: 'Noto Sans Bengali', 'Solaiman', 'Noto Sans', sans-serif;
+
+  /* THE BRAND COLOUR. The teal the app's theme-color has always been. */
+  --color-brand-50: #f0fdfa;
+  --color-brand-100: #ccfbf1;
+  --color-brand-200: #99f6e4;
+  --color-brand-300: #5eead4;
+  --color-brand-400: #2dd4bf;
+  --color-brand-500: #14b8a6;
+  --color-brand-600: #0d9488;
+  --color-brand-700: #0f766e;
+  --color-brand-800: #115e59;
+  --color-brand-900: #134e4a;
+  --color-brand-950: #042f2e;
+
+  /* THE INK SCALE. A warm-tinted neutral, because pure grey on a Bangla screen at
+   * small sizes reads cold and the copy is all prose. */
+  --color-ink-50: #f8fafc;
+  --color-ink-100: #f1f5f9;
+  --color-ink-200: #e2e8f0;
+  --color-ink-300: #cbd5e1;
+  --color-ink-400: #94a3b8;
+  --color-ink-500: #64748b;
+  --color-ink-600: #475569;
+  --color-ink-700: #334155;
+  --color-ink-800: #1e293b;
+  --color-ink-900: #0f172a;
+  --color-ink-950: #020617;
+
+  /* THE SEMANTIC COLOURS. One hue per meaning, and the meaning is what the name
+   * says — a reader of the class list can tell what a border-red-200 is for without
+   * opening the file. */
+  --color-danger-50: #fef2f2;
+  --color-danger-100: #fee2e2;
+  --color-danger-200: #fecaca;
+  --color-danger-500: #ef4444;
+  --color-danger-600: #dc2626;
+  --color-danger-700: #b91c1c;
+  --color-danger-800: #991b1b;
+
+  --color-success-50: #f0fdf4;
+  --color-success-100: #dcfce7;
+  --color-success-200: #bbf7d0;
+  --color-success-600: #16a34a;
+  --color-success-700: #15803d;
+  --color-success-800: #166534;
+
+  --color-warning-50: #fffbeb;
+  --color-warning-100: #fef3c7;
+  --color-warning-200: #fde68a;
+  --color-warning-600: #d97706;
+  --color-warning-700: #b45309;
+  --color-warning-800: #92400e;
+
+  --color-info-50: #eff6ff;
+  --color-info-100: #dbeafe;
+  --color-info-200: #bfdbfe;
+  --color-info-600: #2563eb;
+  --color-info-700: #1d4ed8;
+  --color-info-800: #1e40af;
+}
+
+/**
+ * THE BASE LAYER.
+ *
+ * <p><strong>Why the font-family is set on `html` and not on every component.</strong> One
+ * declaration is one source of truth. A component that re-declared it could disagree with
+ * the shell, and the disagreement would show up as a slightly different Bangla baseline on
+ * one screen — the kind of defect nobody reports and everybody sees.
+ *
+ * <p><strong>Why the line-height is 1.6.</strong> Bangla conjuncts sit lower than Latin
+ * caps. The browser's default line-height clips them, and a clipped Bangla character is
+ * not a character.
+ */
+@layer base {
+  html {
+    font-family: var(--font-bangla);
+    line-height: 1.6;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--color-ink-50);
+    color: var(--color-ink-900);
+  }
+
+  #root {
+    min-height: 100dvh;
+  }
+
+  /*
+   * THE FOCUS RING. Never removed, only made visible.
+   *
+   * A keyboard user on a Bangla form is navigating with the TAB key, and the focus ring is
+   * the only thing that tells them where they are. `outline: none` without a replacement
+   * makes the form unusable for them, and the failure is invisible to a mouse user.
+   */
+  :focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+    border-radius: 0.25rem;
+  }
+
+  /*
+   * THE INPUT RESET.
+   *
+   * The browser's default input styling fights the design system — a 2px inset border in
+   * the browser's grey, a fixed height that clips Bangla descenders. These are reset so
+   * the utility classes on each input are the only thing deciding how it looks.
+   */
+  input,
+  select,
+  textarea,
+  button {
+    font: inherit;
+    color: inherit;
+  }
+
+  input[type='text'],
+  input[type='email'],
+  input[type='password'],
+  input[type='tel'],
+  input[type='number'],
+  input[type='search'],
+  select,
+  textarea {
+    /* The 16px minimum. iOS zooms the viewport on focus for anything smaller, and a
+       zoomed form on a phone is a form the customer cannot read. */
+    font-size: 16px;
+  }
+}
+
+/**
+ * THE COMPONENT LAYER.
+ *
+ * <p><strong>Why there are components at all, when Tailwind is utility-first.</strong>
+ * Because the same six shapes appear on every screen — a field, a button, a card, a
+ * notice, a table, a badge — and a utility-only codebase writes their class lists out
+ * twenty times and then changes them twenty times when the design moves.
+ *
+ * <p><strong>These are NOT the old BEM class names.</strong> The BEM names are gone. What
+ * replaces them is a small set of components built on Tailwind's own primitives, so the
+ * utilities stay visible in the markup and the repeated shapes stay in one place.
+ */
+@layer components {
+  /*
+   * THE BUTTON.
+   *
+   * <p><strong>The tap target is 44px minimum.</strong> That is the WCAG 2.2 target-size
+   * floor, and it is also roughly the size of a fingertip on the cheapest handset the
+   * pilot targets. A 36px button is a button a customer misses.
+   */
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2.5
+      text-base font-semibold transition-colors
+      focus-visible:outline-2 focus-visible:outline-offset-2
+      disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  /*
+   * THE BUTTON VARIANTS.
+
+   * <p><strong>WHY THE BASE DECLARATIONS ARE REPEATED HERE.</strong> Tailwind v4's
+   * {@code @apply} only resolves real utilities — it cannot apply another custom
+   * class, so a variant cannot say {@code @apply btn …}. That is a deliberate
+   * constraint: it keeps the compiled output honest about what each rule actually
+   * contains. The repetition is the cost, and it is four lines.
+   */
+  .btn--primary {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2.5
+      text-base font-semibold transition-colors
+      focus-visible:outline-2 focus-visible:outline-offset-2
+      disabled:cursor-not-allowed disabled:opacity-60
+      bg-brand-700 text-white hover:bg-brand-800 active:bg-brand-900;
+  }
+
+  .btn--secondary {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2.5
+      text-base font-semibold transition-colors
+      focus-visible:outline-2 focus-visible:outline-offset-2
+      disabled:cursor-not-allowed disabled:opacity-60
+      border border-ink-300 bg-white text-ink-800 hover:bg-ink-100 active:bg-ink-200;
+  }
+
+  .btn--danger {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2.5
+      text-base font-semibold transition-colors
+      focus-visible:outline-2 focus-visible:outline-offset-2
+      disabled:cursor-not-allowed disabled:opacity-60
+      bg-danger-600 text-white hover:bg-danger-700 active:bg-danger-800;
+  }
+
+  .btn--ghost {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2.5
+      text-base font-semibold transition-colors
+      focus-visible:outline-2 focus-visible:outline-offset-2
+      disabled:cursor-not-allowed disabled:opacity-60
+      text-brand-800 hover:bg-brand-50;
+  }
+
+  .btn--block {
+    @apply w-full;
+  }
+
+  .btn--sm {
+    @apply min-h-9 px-3 py-1.5 text-sm;
+  }
+
+  /*
+   * THE FIELD.
+   *
+   * <p><strong>One component for the label, the control and the error.</strong> The
+   * `<label htmlFor>` / `<input id>` association and the `aria-describedby` link are what
+   * make the error message reach a screen reader, and keeping them together in one
+   * component is what stops them drifting apart.
+   */
+  .field {
+    @apply flex flex-col gap-1.5;
+  }
+
+  .field__label {
+    @apply text-sm font-semibold text-ink-800;
+  }
+
+  .field__control {
+    @apply block w-full rounded-lg border border-ink-300 bg-white px-3 py-2.5
+      text-base text-ink-900 shadow-sm
+      placeholder:text-ink-400
+      focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200
+      disabled:cursor-not-allowed disabled:bg-ink-100;
+  }
+
+  .field__control[aria-invalid='true'] {
+    @apply border-danger-500 focus:border-danger-600 focus:ring-danger-200;
+  }
+
+  .field__note {
+    @apply text-sm text-ink-600;
+  }
+
+  .field__error {
+    @apply flex items-start gap-1.5 text-sm font-medium text-danger-700;
+  }
+
+  /*
+   * THE RADIO AND CHECKBOX ROWS.
+   *
+   * <p><strong>Why the input is inside the label.</strong> The customer taps the WORD, not
+   * the 20px circle. A label that wraps its own input makes the whole row the target,
+   * which on a phone is the difference between a form that works and one that is fought.
+   */
+  .field__radio {
+    @apply flex cursor-pointer items-center gap-3 rounded-xl border border-ink-200 bg-white
+      px-4 py-3 text-base text-ink-900 transition-colors
+      hover:border-ink-300 hover:bg-ink-50
+      has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50;
+  }
+
+  .field__checkbox {
+    @apply flex cursor-pointer items-center gap-3 rounded-xl border border-ink-200 bg-white
+      px-4 py-3 text-base text-ink-900 transition-colors
+      hover:border-ink-300 hover:bg-ink-50
+      has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50;
+  }
+
+  /*
+   * THE LEGEND HINT. The help text under a fieldset's legend — a question's help text, or
+   * the note under a set of radio options.
+   */
+  .field__legend-hint {
+    @apply text-sm text-ink-600;
+  }
+
+  /*
+   * THE CARD.
+   *
+   * <p><strong>One card, used by the auth pages and the admin panels alike.</strong>
+   */
+  .card {
+    @apply rounded-xl border border-ink-200 bg-white shadow-sm;
+  }
+
+  .card__body {
+    @apply p-5 sm:p-6;
+  }
+
+  .card__title {
+    @apply text-lg font-bold text-ink-900;
+  }
+
+  /*
+   * THE NOTICE.
+   *
+   * <p><strong>Four kinds, one shape.</strong> The kind is the only thing that changes, so
+   * the icon, the border and the tint all come from the same modifier.
+   */
+  .notice {
+    @apply flex items-start gap-3 rounded-lg border p-4 text-sm;
+  }
+
+  .notice__title {
+    @apply font-semibold;
+  }
+
+  .notice__body {
+    @apply mt-0.5;
+  }
+
+  .notice--info {
+    @apply border-info-200 bg-info-50 text-info-800;
+  }
+
+  .notice--success {
+    @apply border-success-200 bg-success-50 text-success-800;
+  }
+
+  .notice--warning {
+    @apply border-warning-200 bg-warning-50 text-warning-800;
+  }
+
+  .notice--danger {
+    @apply border-danger-200 bg-danger-50 text-danger-800;
+  }
+
+  /*
+   * THE NOTICE'S CLOSE BUTTON. A small target on purpose — it is a dismissal, not a
+   * primary action — but it is still 32px, and it is still a real button with an
+   * accessible name, so a screen reader announces it as a button rather than a glyph.
+   */
+  .notice__close {
+    @apply ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full
+      text-lg leading-none text-ink-500 transition-colors
+      hover:bg-ink-100 hover:text-ink-900;
+  }
+
+  /*
+   * THE CAMERA.
+   *
+   * <p><strong>Why the video is 4:3 and not 16:9.</strong> An identity document and a
+   * face are both roughly square-to-portrait. A 16:9 letterbox on a phone crop of a
+   * passport-sized document puts the document's edges outside the frame — which is
+   * exactly the {@code documentCutOff} failure the capture-quality gate measures. The
+   * aspect ratio is a correctness decision, not a style one.
+   *
+   * <p><strong>Why the guide is drawn OVER the video and not beside it.</strong> "Put
+   * your face in the oval" has to be spatially true. A guide under the video is a picture
+   * of where the face goes; a guide on the video is where the face goes.
+   */
+  .camera {
+    @apply relative w-full overflow-hidden rounded-2xl bg-ink-900;
+  }
+
+  .camera__video {
+    @apply block aspect-4/3 w-full object-cover;
+  }
+
+  .camera__status {
+    @apply absolute inset-x-0 top-0 bg-ink-900/70 px-4 py-2 text-center text-sm
+      font-medium text-white;
+  }
+
+  .camera__overlay {
+    @apply pointer-events-none absolute inset-0 flex flex-col items-center justify-end
+      pb-4;
+  }
+
+  .camera__guide {
+    @apply rounded-full bg-ink-900/70 px-4 py-2 text-center text-sm font-medium text-white;
+  }
+
+  /*
+   * THE FACE GUIDE. An oval, because a face is oval. A rectangle would be a smaller lie
+   * than no guide at all, but the oval is the one the customer can act on.
+   */
+  .camera__faceGuide {
+    @apply absolute top-1/2 left-1/2 h-2/3 w-1/2 -translate-x-1/2 -translate-y-1/2
+      rounded-[45%] border-2 border-white/80;
+  }
+
+  /*
+   * THE INLINE LINK. The resend link, the retake link, the "take this again" action.
+   *
+   * <p><strong>Why it is a link and not a button.</strong> It is a secondary action inside
+   * a form, and a customer scanning the screen for THE button to press should not be
+   * offered two of them. It is still a real button underneath — a link that navigates
+   * nowhere is a trap for a keyboard user — but it LOOKS like the quiet alternative.
+   */
+  .step__link {
+    @apply inline-flex min-h-11 items-center text-base font-semibold text-brand-800
+      underline underline-offset-4 hover:text-brand-900;
+  }
+
+  /*
+   * THE COUNTDOWN. The wait before a resend is allowed. It is quiet on purpose — it is
+   * an explanation, not an instruction.
+   */
+  .flow-countdown {
+    @apply text-sm text-ink-600;
+  }
+
+  /*
+   * THE PASSWORD STRENGTH METER.
+   *
+   * <p><strong>Why the bar is a meter and not an image.</strong> The {@code role="meter"}
+   * tells a screen reader the current value and the range, so the strength is available
+   * to a user who cannot see the bar at all. The label below carries it in words for
+   * everyone else.
+   */
+  .password-strength {
+    @apply mt-1 flex flex-col gap-1;
+  }
+
+  .password-strength__bar {
+    @apply h-1.5 w-full overflow-hidden rounded-full bg-ink-200;
+  }
+
+  .password-strength__fill {
+    @apply h-full rounded-full transition-all duration-200;
+  }
+
+  .password-strength__fill--0 {
+    @apply bg-danger-600;
+  }
+
+  .password-strength__fill--1 {
+    @apply bg-danger-600;
+  }
+
+  .password-strength__fill--2 {
+    @apply bg-warning-600;
+  }
+
+  .password-strength__fill--3 {
+    @apply bg-success-600;
+  }
+
+  .password-strength__fill--4 {
+    @apply bg-success-600;
+  }
+
+  .password-strength__label {
+    @apply text-xs font-medium text-ink-700;
+  }
+
+  .password-strength__hint {
+    @apply text-xs text-ink-500;
+  }
+
+  /*
+   * THE TABLE. Desktop-first — the reviewer and admin consoles are where tables live.
+   */
+  .table {
+    @apply w-full border-collapse text-left text-sm;
+  }
+
+  .table thead th {
+    @apply border-b border-ink-200 bg-ink-50 px-4 py-3 text-xs font-semibold
+      tracking-wide text-ink-600 uppercase;
+  }
+
+  .table tbody td {
+    @apply border-b border-ink-100 px-4 py-3 align-middle text-ink-800;
+  }
+
+  .table tbody tr:hover {
+    @apply bg-ink-50;
+  }
+
+  /*
+   * THE BADGE. A role, a status, a role count — the small pill that says what something
+   * IS rather than what it does.
+   */
+  .badge {
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold
+      whitespace-nowrap;
+  }
+
+  .badge--neutral {
+    @apply bg-ink-100 text-ink-700;
+  }
+
+  .badge--brand {
+    @apply bg-brand-100 text-brand-800;
+  }
+
+  .badge--success {
+    @apply bg-success-100 text-success-800;
+  }
+
+  .badge--warning {
+    @apply bg-warning-100 text-warning-800;
+  }
+
+  .badge--danger {
+    @apply bg-danger-100 text-danger-800;
+  }
+
+  /*
+   * THE DATA TABLE WRAPPER. A horizontally scrollable region, so a wide table on a phone
+   * scrolls rather than overflowing the page and dragging the layout with it.
+   */
+  .table-wrap {
+    @apply overflow-x-auto rounded-xl border border-ink-200 bg-white;
+  }
+}
+
+/**
+ * THE UTILITY LAYER.
+ *
+ * <p><strong>Two utilities that the design needs and Tailwind does not ship.</strong>
+ */
+@layer utilities {
+  /*
+   * THE SKIP LINK. Visually hidden until focused, and then visible and obvious. A
+   * keyboard user on a form page would otherwise tab through the header on every step.
+   */
+  .skip-link {
+    @apply absolute left-4 z-50 -translate-y-24 rounded-md bg-brand-700 px-4 py-2
+      font-semibold text-white transition-transform
+      focus:translate-y-4 focus:outline-2 focus:outline-offset-2;
+  }
+
+  /*
+   * THE VISUALLY-HIDDEN CLASS. For a label that exists for a screen reader and for
+   * nothing else. Not `display: none` — that removes it from the accessibility tree too.
+   */
+  .sr-only {
+    @apply absolute h-px w-px overflow-hidden whitespace-nowrap
+      [-clip:rect(0,0,0,0)] [clip:rect(0,0,0,0)];
+  }
+}

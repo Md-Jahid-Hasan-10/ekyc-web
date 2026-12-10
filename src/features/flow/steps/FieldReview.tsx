@@ -155,9 +155,9 @@ export function FieldReview({ fields, onSubmit, busy = false }: FieldReviewProps
   const hasFieldsToCheck = fields.some((field) => needsReview(field));
 
   return (
-    <div className="field-review">
-      <h3>{t('flow.fieldReview.title')}</h3>
-      <p>{t('flow.fieldReview.description')}</p>
+    <div className="flex flex-col gap-4">
+      <h3 className="text-lg font-bold text-ink-900">{t('flow.fieldReview.title')}</h3>
+      <p className="text-ink-700">{t('flow.fieldReview.description')}</p>
 
       {/*
         The summary of the High-risk consequence. It appears as soon as the customer
@@ -194,7 +194,7 @@ export function FieldReview({ fields, onSubmit, busy = false }: FieldReviewProps
 
       <button
         type="button"
-        className="step__submit"
+        className="btn btn--primary btn--block"
         disabled={busy || !hasCorrections}
         onClick={handleSubmit(submitCorrections)}
       >
@@ -206,9 +206,11 @@ export function FieldReview({ fields, onSubmit, busy = false }: FieldReviewProps
         the operative ones — they sit beside the field they are about — but this states
         the rules so a customer can satisfy them rather than guess at them.
       */}
-      <details className="field__note">
-        <summary>{t('flow.fieldReview.rulesTitle')}</summary>
-        <ul>
+      <details className="rounded-xl border border-ink-200 bg-white p-4 text-sm text-ink-700">
+        <summary className="cursor-pointer font-semibold text-ink-800">
+          {t('flow.fieldReview.rulesTitle')}
+        </summary>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
           <li>{t('flow.fieldReview.ruleNotEmpty')}</li>
           <li>{t('flow.fieldReview.ruleDate')}</li>
           <li>{t('flow.fieldReview.ruleDocumentNumber')}</li>

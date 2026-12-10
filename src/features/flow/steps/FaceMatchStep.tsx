@@ -106,7 +106,7 @@ export function FaceMatchStep({
           </button>
         }
       >
-        <p>{t('flow.face.selfieTaken')}</p>
+        <p className="text-ink-700">{t('flow.face.selfieTaken')}</p>
 
         {/*
           The safe message, in the branch where it is actually needed.
@@ -180,7 +180,7 @@ export function FaceMatchStep({
         </div>
       </div>
 
-      <p>{t('flow.face.description')}</p>
+      <p className="text-ink-700">{t('flow.face.description')}</p>
 
       {failed ? (
         <p className="field__note" role="status">

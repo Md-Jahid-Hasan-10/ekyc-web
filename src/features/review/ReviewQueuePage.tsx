@@ -251,12 +251,21 @@ export function ReviewQueuePage() {
   });
 
   return (
-    <div className="review-queue">
-      <section className="review-credentials" aria-label={t('review.connection.title')}>
-        <h2>{t('review.connection.title')}</h2>
-        <label className="review-field">
-          <span>{t('review.connection.apiKey')}</span>
+    <div className="flex flex-col gap-5">
+      {/*
+        The credentials strip. The API key reads the case list; the staff token
+        records a decision. They are two different credentials for two different
+        jobs, which is why there are two fields and not one.
+      */}
+      <section
+        className="flex flex-col gap-3 rounded-xl border border-ink-200 bg-white p-4"
+        aria-label={t('review.connection.title')}
+      >
+        <h2 className="card__title">{t('review.connection.title')}</h2>
+        <label className="field">
+          <span className="field__label">{t('review.connection.apiKey')}</span>
           <input
+            className="field__control"
             type="password"
             value={credentials.apiKey ?? ''}
             onChange={(event) =>
@@ -265,9 +274,10 @@ export function ReviewQueuePage() {
             autoComplete="off"
           />
         </label>
-        <label className="review-field">
-          <span>{t('review.connection.staffToken')}</span>
+        <label className="field">
+          <span className="field__label">{t('review.connection.staffToken')}</span>
           <input
+            className="field__control"
             type="password"
             value={credentials.staffToken ?? ''}
             onChange={(event) =>
@@ -276,10 +286,16 @@ export function ReviewQueuePage() {
             autoComplete="off"
           />
         </label>
-        <p className="review-credentials__hint">{t('review.connection.hint')}</p>
+        <p className="field__note">{t('review.connection.hint')}</p>
       </section>
 
-      <div className="review-queue__panes">
+      {/*
+        The two panes. On a wide screen they sit side by side — the list on the left,
+        the open case on the right — because a reviewer works a queue by clicking
+        through it, and the list must stay visible while they read the case. On a
+        narrow screen they stack, and the case is what the reviewer scrolls to.
+      */}
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
         <ReviewCaseList
           records={records}
           filters={filters}
@@ -292,7 +308,11 @@ export function ReviewQueuePage() {
         />
 
         {selected === null ? (
-          <section className="review-detail review-detail--empty" aria-label={t('review.detail.title')}>
+          <section
+            className="flex items-center justify-center rounded-xl border border-dashed
+              border-ink-300 bg-white p-10 text-center text-ink-500"
+            aria-label={t('review.detail.title')}
+          >
             <p>{t('review.detail.nothingSelected')}</p>
           </section>
         ) : (
@@ -308,7 +328,7 @@ export function ReviewQueuePage() {
         )}
       </div>
 
-      <p className="review-queue__reason-codes">
+      <p className="text-xs text-ink-500">
         {reasonCodesFromServer
           ? t('review.detail.reasonCodesFromServer')
           : t('review.detail.reasonCodesFallback')}

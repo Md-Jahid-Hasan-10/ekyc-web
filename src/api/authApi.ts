@@ -19,19 +19,28 @@ import { apiRequest, type RequestOptions } from './client';
 export interface LoginResponse {
   /** The staff access token. */
   accessToken: string;
-  /** The staff user's id. */
-  userId: string;
-  /** Their display name. */
-  displayName?: string;
+  /** The refresh token, for renewing the access token without another sign-in. */
+  refreshToken?: string;
+  /**
+   * The roles the user holds.
+   *
+   * <p><strong>THIS IS WHAT DECIDES WHERE THE USER LANDS.</strong> The API resolves the
+   * tenant from the email address, so the client never names one — and the roles that come
+   * back are what say whether the user belongs in the platform console, the tenant console
+   * or the reviewer queue.
+   */
+  roles: string[];
   /**
    * Whether the password must be changed before anything else.
    *
    * <p>This is the flag that decides whether a staff user lands on the change-password
-   * page or on the reviewer app.
+   * page or on their console.
    */
   mustChangePassword: boolean;
   /** The token's expiry, as an ISO timestamp. */
   expiresAt?: string;
+  /** The token's lifetime, in seconds. */
+  expiresInSeconds?: number;
 }
 
 /**
@@ -56,9 +65,23 @@ export interface PasswordChangeResponse {
 
 /**
  * Signs a staff user in.
+ *
+ * <p><strong>EMAIL AND PASSWORD ONLY — THE TENANT IS NOT A FIELD.</strong>
+ *
+ * <p>The API resolves the tenant from the address. The operational rule is that one email
+ * belongs to one bank: a branch transfer is handled by that bank's admin, and a leaver is
+ * removed from the staff list by the admin, which deactivates the account. The API refuses
+ * an address that exists at more than one live tenant, rather than guessing — and it
+ * refuses it with the same generic error as a wrong password, so the response never says
+ * the address is ambiguous.
+ *
+ * <p><strong>THIS USED TO SEND {@code {username, password}}, WHICH THE API HAS NEVER
+ * ACCEPTED.</strong> The API's login request has required {@code email} — and, until the
+ * email-resolution path landed, a {@code clientId}. So every sign-in from the browser
+ * failed validation, and the app looked completely broken.
  */
 export async function login(
-  payload: { username: string; password: string },
+  payload: { email: string; password: string },
   options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body' | 'auth'>> = {},
 ): Promise<LoginResponse> {
   return apiRequest<LoginResponse>({

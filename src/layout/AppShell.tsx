@@ -16,12 +16,17 @@ import { LanguageSwitcher } from '@/i18n/LanguageSwitcher';
  * customer's document camera does not get, and every element in the frame is an element the
  * customer might read by mistake. The shell does the three things that matter — the
  * language switcher, the landmark structure, and the skip link — and nothing else.
+ *
+ * <p><strong>WHY THE HEADER IS STICKY.</strong> On the customer's phone the journey is a
+ * long scroll. A header that scrolls away takes the language switcher with it, and a
+ * customer who wants to switch to English mid-journey has to scroll back up to find it.
+ * The header is short, so the cost of pinning it is one line of screen.
  */
 export function AppShell() {
   const { t } = useTranslation();
 
   return (
-    <div className="app-shell">
+    <div className="flex min-h-100dvh flex-col bg-ink-50 text-ink-900">
       {/*
         The skip link. A keyboard user on a form page would otherwise have to tab through
         the header on every step. It is hidden until focused, which is the standard pattern
@@ -31,20 +36,26 @@ export function AppShell() {
         {t('app.skipToContent')}
       </a>
 
-      <header className="app-header">
-        <div className="app-header__brand">
-          <span className="app-header__title">{t('app.title')}</span>
-          <span className="app-header__tagline">{t('app.tagline')}</span>
+      <header className="sticky top-0 z-20 border-b border-ink-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3">
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-base font-bold text-ink-900">{t('app.title')}</span>
+            <span className="truncate text-xs text-ink-500">{t('app.tagline')}</span>
+          </div>
+          <LanguageSwitcher />
         </div>
-        <LanguageSwitcher />
       </header>
 
-      <main id="main-content" className="app-main" tabIndex={-1}>
-        <Outlet />
+      <main id="main-content" className="flex-1 px-4 py-6" tabIndex={-1}>
+        <div className="mx-auto w-full max-w-6xl">
+          <Outlet />
+        </div>
       </main>
 
-      <footer className="app-footer">
-        <p>{t('app.footerNote')}</p>
+      <footer className="border-t border-ink-200 bg-white px-4 py-4">
+        <div className="mx-auto w-full max-w-6xl">
+          <p className="text-xs text-ink-500">{t('app.footerNote')}</p>
+        </div>
       </footer>
     </div>
   );
@@ -52,7 +63,16 @@ export function AppShell() {
 
 /**
  * A centred card, for the pages that need one.
+ *
+ * <p><strong>WHY THE CARD IS CENTRED AND NARROW.</strong> The sign-in pages are read on a
+ * phone, in a hand, sometimes in a branch queue. A single narrow column with generous
+ * padding gives the form one obvious axis, and the tap targets are large enough for a
+ * thumb rather than a stylus.
  */
 export function AuthCard({ children }: { children: ReactNode }) {
-  return <div className="auth-card">{children}</div>;
+  return (
+    <div className="mx-auto w-full max-w-md rounded-2xl border border-ink-200 bg-white p-5 shadow-sm sm:p-7">
+      {children}
+    </div>
+  );
 }

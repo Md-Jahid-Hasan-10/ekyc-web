@@ -92,9 +92,12 @@ export function OtpStep({ spec, index, total, onPassed, onBack, onCancel }: OtpS
         onSubmit={() => void sendCode()}
       >
         <div className="field">
-          <label htmlFor={spec.inputId}>{t(spec.labelKey)}</label>
+          <label className="field__label" htmlFor={spec.inputId}>
+            {t(spec.labelKey)}
+          </label>
           <input
             id={spec.inputId}
+            className="field__control"
             type={spec.inputType}
             inputMode={spec.inputMode}
             autoComplete={spec.autoComplete}
@@ -143,7 +146,7 @@ export function OtpStep({ spec, index, total, onPassed, onBack, onCancel }: OtpS
           */}
           <p>{t(spec.descriptionKey, { length: numeral(6), phone: phoneLastDigits ?? '' })}</p>
           {phoneLastDigits !== null ? (
-            <p className="flow-phone">
+            <p className="text-sm text-ink-600">
               {t('common.phoneLastDigits')}: {phoneLastDigits}
             </p>
           ) : null}
@@ -153,9 +156,12 @@ export function OtpStep({ spec, index, total, onPassed, onBack, onCancel }: OtpS
       )}
 
       <div className="field">
-        <label htmlFor={spec.codeInputId}>{t('flow.otp.code')}</label>
+        <label className="field__label" htmlFor={spec.codeInputId}>
+          {t('flow.otp.code')}
+        </label>
         <input
           id={spec.codeInputId}
+          className="field__control"
           type="text"
           inputMode="numeric"
           autoComplete="one-time-code"

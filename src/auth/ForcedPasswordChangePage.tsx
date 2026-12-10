@@ -68,14 +68,17 @@ export function ForcedPasswordChangePage() {
 
   return (
     <AuthCard>
-      <h1>{t('auth.passwordChange.title')}</h1>
-      <p className="auth-card__note">{t('auth.passwordChange.description')}</p>
+      <h1 className="text-2xl font-bold text-ink-900">{t('auth.passwordChange.title')}</h1>
+      <p className="mt-1 text-sm text-ink-600">{t('auth.passwordChange.description')}</p>
 
-      <form onSubmit={onSubmit} noValidate>
+      <form onSubmit={onSubmit} noValidate className="mt-6 flex flex-col gap-5">
         <div className="field">
-          <label htmlFor="currentPassword">{t('auth.passwordChange.currentPassword')}</label>
+          <label className="field__label" htmlFor="currentPassword">
+            {t('auth.passwordChange.currentPassword')}
+          </label>
           <input
             id="currentPassword"
+            className="field__control"
             type="password"
             autoComplete="current-password"
             aria-invalid={errors.currentPassword ? 'true' : 'false'}
@@ -94,9 +97,12 @@ export function ForcedPasswordChangePage() {
         </div>
 
         <div className="field">
-          <label htmlFor="newPassword">{t('auth.passwordChange.newPassword')}</label>
+          <label className="field__label" htmlFor="newPassword">
+            {t('auth.passwordChange.newPassword')}
+          </label>
           <input
             id="newPassword"
+            className="field__control"
             type="password"
             autoComplete="new-password"
             aria-invalid={errors.newPassword ? 'true' : 'false'}
@@ -118,11 +124,12 @@ export function ForcedPasswordChangePage() {
         </div>
 
         <div className="field">
-          <label htmlFor="confirmPassword">
+          <label className="field__label" htmlFor="confirmPassword">
             {t('auth.passwordChange.confirmPassword')}
           </label>
           <input
             id="confirmPassword"
+            className="field__control"
             type="password"
             autoComplete="new-password"
             aria-invalid={errors.confirmPassword ? 'true' : 'false'}
@@ -143,12 +150,12 @@ export function ForcedPasswordChangePage() {
         </div>
 
         {serverError ? (
-          <p className="form-error" role="alert">
-            {serverError}
-          </p>
+          <div className="notice notice--danger" role="alert">
+            <p className="notice__body mt-0">{serverError}</p>
+          </div>
         ) : null}
 
-        <button type="submit" disabled={isSubmitting}>
+        <button type="submit" className="btn btn--primary btn--block" disabled={isSubmitting}>
           {isSubmitting ? t('app.loading') : t('auth.passwordChange.submit')}
         </button>
       </form>

@@ -60,7 +60,11 @@ describe('SubmitStep', () => {
     arrangeCompletedJourney();
     renderStep();
 
-    expect(screen.getByText('কাস্টমার রেফারেন্স: REF-12345')).toBeInTheDocument();
+    // The label and the value are separate elements — the value is in a monospace span
+    // so a customer reading it aloud can tell a reference from a word. The assertion is
+    // on both parts, because "the reference is on screen" means the label AND the value.
+    expect(screen.getByText('কাস্টমার রেফারেন্স:')).toBeInTheDocument();
+    expect(screen.getByText('REF-12345')).toBeInTheDocument();
   });
 
   it('lists the steps the customer completed', () => {

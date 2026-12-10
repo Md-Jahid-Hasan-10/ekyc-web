@@ -4,6 +4,7 @@ import { useSession } from '@/hooks/useSession';
 import { useFlowStore } from '@/stores/flowStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useTranslation } from '@/i18n';
+import { isConnectionError } from '@/api/connectionError';
 import { ResumePanel } from './ResumePanel';
 import { stepComponentFor } from './stepRegistry';
 import { SubmitStep } from './SubmitStep';
@@ -180,7 +181,7 @@ export function FlowContainer() {
 
   if (isLoading && session === null) {
     return (
-      <p role="status" aria-live="polite">
+      <p className="text-ink-600" role="status" aria-live="polite">
         {t('app.loading')}
       </p>
     );
@@ -192,13 +193,39 @@ export function FlowContainer() {
     return <ResumePanel onResumed={() => void refresh()} />;
   }
 
+  /*
+    THE FAILED LOAD.
+
+    <p><strong>WHY THE CONNECTION CASE IS ITS OWN STATE.</strong> A network failure and a
+    server refusal need different things from the customer. A network failure needs them
+    to check their connection; a server refusal needs them to try again. Showing "something
+    went wrong" for both leaves the customer guessing, and a customer who does not know
+    whether to check their network or to wait will simply reload — which, on a mobile
+    connection, is usually what they do anyway. So the two are told apart here, and the
+    connection case says what to do.
+  */
   if (error !== null && session === null) {
+    const connectionLost = isConnectionError(error);
+
     return (
-      <div role="alert">
-        <p>{t('common.error')}</p>
-        <button type="button" onClick={() => void refresh()}>
-          {t('app.retry')}
-        </button>
+      <div className="mx-auto w-full max-w-lg">
+        <div className="notice notice--danger" role="alert" aria-live="assertive">
+          <div className="flex-1">
+            <p className="notice__title">
+              {connectionLost ? t('common.networkError') : t('common.error')}
+            </p>
+            <p className="notice__body">
+              {connectionLost ? t('common.networkError') : t('common.unknownError')}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm shrink-0"
+            onClick={() => void refresh()}
+          >
+            {t('app.retry')}
+          </button>
+        </div>
       </div>
     );
   }
@@ -220,8 +247,12 @@ export function FlowContainer() {
     // could submit a second time.
     if (isSubmitted) {
       return (
-        <div role="status">
-          <p>{t('flow.submit.success')}</p>
+        <div className="mx-auto w-full max-w-lg">
+          <div className="notice notice--success" role="status" aria-live="polite">
+            <div>
+              <p className="notice__title">{t('flow.submit.success')}</p>
+            </div>
+          </div>
         </div>
       );
     }

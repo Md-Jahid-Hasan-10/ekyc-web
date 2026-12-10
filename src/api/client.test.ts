@@ -214,7 +214,7 @@ describe('apiRequest — the token', () => {
   it('sends no Authorization header when the context is none', async () => {
     const calls = stubFetch([jsonResponse(200, envelope({ ok: true }))]);
 
-    await apiRequest({ path: '/verify/v1/handoff', auth: 'none' });
+    await apiRequest({ path: '/api/v1/sessions/exchange', auth: 'none' });
 
     const headers = calls[0]?.init.headers as Record<string, string>;
     expect(headers['Authorization']).toBeUndefined();

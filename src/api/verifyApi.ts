@@ -77,6 +77,149 @@ export interface SessionStateResponse {
 }
 
 /**
+ * What the server may send where the client reads a {@link SessionStateResponse}.
+ *
+ * <p><strong>WHY THE CLIENT ACCEPTS TWO SHAPES.</strong> The server used to name the
+ * step lists {@code enabled} and {@code completed}, and the step's own fields
+ * {@code stepType} and {@code position}. The client reads {@code enabledSteps},
+ * {@code completedSteps}, {@code type} and {@code index}. When the two disagree, every
+ * field the client reads is {@code undefined} — and the customer sees an empty journey
+ * with no error anywhere, which is the worst possible failure: a silent one.
+ *
+ * <p>So the client maps the server's answer onto its own shape AT THE BOUNDARY, and
+ * accepts both vocabularies while doing it. The rest of the app — the hook, the store,
+ * every step component — reads one shape and only one shape, so there is exactly one
+ * place where the wire is interpreted.
+ *
+ * <p><strong>THE MAPPING IS NOT A LAYER OF DEFENSIVENESS FOR ITS OWN SAKE.</strong> It
+ * is what makes a rename on either side a non-event for the customer's journey. The
+ * server now sends the client's names, so the mapping is a straight copy; but a server
+ * that has not been redeployed yet, a proxy that rewrites a field, or a future
+ * vocabulary change all land here rather than in a blank screen.
+ */
+interface RawSessionState {
+  sessionId?: unknown;
+  customerReference?: unknown;
+  status?: unknown;
+  enabledSteps?: unknown;
+  enabled?: unknown;
+  completedSteps?: unknown;
+  completed?: unknown;
+  nextStep?: unknown;
+  next?: unknown;
+  progress?: unknown;
+  expiresAt?: unknown;
+  phoneLastDigits?: unknown;
+  recordId?: unknown;
+  failedAtStep?: unknown;
+  frameAncestors?: unknown;
+}
+
+/**
+ * Reads a value as a string, or undefined.
+ */
+function asString(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
+/**
+ * Reads a value as a list, or an empty list.
+ */
+function asArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+/**
+ * Maps one step from the server's shape onto the client's.
+ *
+ * <p>The step's type is read from {@code type} or {@code stepType}, its position from
+ * {@code index} or {@code position}, and whether it is done from {@code completed} or
+ * from the status being one of the three that mean "finished".
+ */
+function normaliseStep(raw: unknown): ServerStep {
+  const step = (raw ?? {}) as Record<string, unknown>;
+
+  const type = asString(step.type) ?? asString(step.stepType) ?? '';
+
+  const index =
+    typeof step.index === 'number'
+      ? step.index
+      : typeof step.position === 'number'
+        ? step.position
+        : 0;
+
+  // THE COMPLETION FLAG IS READ FROM THE FLAG OR FROM THE STATUS.
+  //
+  // The server sends a boolean when it sends the client's shape, and the five-value
+  // status when it sends its own. Three of those statuses mean "done" — SUCCESS,
+  // SKIPPED and NOT_APPLICABLE — and the customer must not be asked to do a step that
+  // was skipped. So the status is read with the same rule the server's own
+  // `isComplete()` uses.
+  const status = asString(step.status);
+  const completedFromStatus =
+    status === 'SUCCESS' || status === 'SKIPPED' || status === 'NOT_APPLICABLE';
+
+  const completed = typeof step.completed === 'boolean' ? step.completed : completedFromStatus;
+
+  const config =
+    step.config !== null && typeof step.config === 'object' && !Array.isArray(step.config)
+      ? (step.config as Record<string, unknown>)
+      : undefined;
+
+  const prerequisites = asArray(step.prerequisites)
+    .concat(asArray(step.dependsOn))
+    .filter((value): value is string => typeof value === 'string');
+
+  return { type, index, completed, config, prerequisites };
+}
+
+/**
+ * Maps the server's session state onto the client's shape.
+ *
+ * @param raw the server's answer
+ * @return the client's shape
+ */
+export function normaliseSessionState(raw: RawSessionState): SessionStateResponse {
+  const enabledSteps = asArray(raw.enabledSteps ?? raw.enabled).map(normaliseStep);
+  const completedSteps = asArray(raw.completedSteps ?? raw.completed).map((value) => {
+    // The completed list is normally a list of step TYPES. A server that sends the
+    // full step objects instead is also understood — the type is read out of each.
+    const asType = asString(value);
+    if (asType !== undefined) {
+      return asType;
+    }
+    return normaliseStep(value).type;
+  });
+
+  const nextStepRaw = raw.nextStep ?? raw.next;
+  const nextStep =
+    nextStepRaw === null || nextStepRaw === undefined ? null : normaliseStep(nextStepRaw);
+
+  const progressRaw = (raw.progress ?? {}) as Record<string, unknown>;
+  const completedCount =
+    typeof progressRaw.completed === 'number' ? progressRaw.completed : completedSteps.length;
+  const totalCount =
+    typeof progressRaw.total === 'number' ? progressRaw.total : enabledSteps.length;
+
+  return {
+    sessionId: asString(raw.sessionId) ?? '',
+    customerReference: asString(raw.customerReference) ?? '',
+    status: asString(raw.status) ?? 'IN_PROGRESS',
+    enabledSteps,
+    completedSteps,
+    nextStep,
+    progress: { completed: completedCount, total: totalCount },
+    expiresAt: asString(raw.expiresAt),
+    phoneLastDigits: asString(raw.phoneLastDigits),
+    recordId: asString(raw.recordId),
+    failedAtStep: asString(raw.failedAtStep) ?? null,
+    frameAncestors: asArray(raw.frameAncestors).filter(
+      (value): value is string => typeof value === 'string',
+    ),
+  };
+}
+
+/**
  * The response to a step submission.
  */
 export interface StepSubmissionResponse {
@@ -110,6 +253,78 @@ export interface OcrFieldResponse {
   confidence: number;
   /** Whether the field is critical — a correction to it raises the risk. */
   critical: boolean;
+}
+
+/**
+ * What the server may send where the client reads a {@link StepSubmissionResponse}.
+ */
+interface RawStepSubmission {
+  stepType?: unknown;
+  type?: unknown;
+  status?: unknown;
+  passed?: unknown;
+  nextStep?: unknown;
+  next?: unknown;
+  completedSteps?: unknown;
+  completed?: unknown;
+  failureReason?: unknown;
+  reasonCode?: unknown;
+  nextStepHint?: unknown;
+  alreadyCompleted?: unknown;
+  ocrFields?: unknown;
+}
+
+/**
+ * Maps the server's step-submission answer onto the client's shape.
+ *
+ * <p><strong>WHY `passed` IS READ FROM THE STATUS AS WELL.</strong> The server names the
+ * outcome {@code status} with five values, and the client asks one question: did it
+ * pass? Only {@code SUCCESS} means yes — a {@code SKIPPED} step was not attempted, and a
+ * {@code FAILED} one was refused. So the status is read with the platform's own
+ * predicate rather than with the client's broader "is it over" one.
+ *
+ * @param raw the server's answer
+ * @return the client's shape
+ */
+export function normaliseStepSubmission(raw: RawStepSubmission): StepSubmissionResponse {
+  const status = asString(raw.status);
+
+  const passed =
+    typeof raw.passed === 'boolean' ? raw.passed : status === 'SUCCESS';
+
+  const nextStepRaw = raw.nextStep ?? raw.next;
+  const nextStep =
+    nextStepRaw === null || nextStepRaw === undefined ? null : normaliseStep(nextStepRaw);
+
+  const completedSteps = asArray(raw.completedSteps ?? raw.completed).map((value) => {
+    const asType = asString(value);
+    if (asType !== undefined) {
+      return asType;
+    }
+    return normaliseStep(value).type;
+  });
+
+  const ocrFields = asArray(raw.ocrFields)
+    .filter((value): value is Record<string, unknown> => {
+      return value !== null && typeof value === 'object' && !Array.isArray(value);
+    })
+    .map((field) => ({
+      field: asString(field.field) ?? '',
+      value: asString(field.value) ?? '',
+      confidence: typeof field.confidence === 'number' ? field.confidence : 0,
+      critical: field.critical === true,
+    }));
+
+  return {
+    stepType: asString(raw.stepType) ?? asString(raw.type) ?? '',
+    passed,
+    nextStep,
+    completedSteps,
+    failureReason: asString(raw.failureReason) ?? asString(raw.reasonCode),
+    nextStepHint: asString(raw.nextStepHint),
+    alreadyCompleted: raw.alreadyCompleted === true,
+    ocrFields,
+  };
 }
 
 /**
@@ -167,14 +382,34 @@ export interface SubmitResponse {
  *
  * <p>The bank gives the customer a URL carrying a handoff code; the customer exchanges it
  * for a session token here.
+ *
+ * <p><strong>THE SERVER NESTS THE SESSION UNDER {@code session}.</strong> The response is
+ * `{sessionToken, session: {sessionId, customerReference, status, currentStep, ...}}` — the
+ * token is a SIBLING of the session, not a field of it. The token is what authorises the
+ * customer; the session is what it authorises.
  */
 export interface HandoffExchangeResponse {
-  /** The session's id. */
-  sessionId: string;
   /** The session token. The client stores it in memory and nowhere else. */
   sessionToken: string;
-  /** The customer's own reference. */
-  customerReference: string;
+  /** The session the token authorises. */
+  session: {
+    /** The session's id. */
+    sessionId: string;
+    /** The customer's own reference. */
+    customerReference: string;
+    /** The session's status. `IN_PROGRESS` for a fresh journey. */
+    status: string;
+    /** The step the session is on, if any. */
+    currentStep?: string | null;
+    /** The step's index. */
+    currentStepIndex?: number;
+    /** The configuration version this session is pinned to. */
+    configVersionId?: string;
+    /** When the session's window closes. */
+    expiresAt?: string;
+    /** When the session was created. */
+    createdAt?: string;
+  };
   /** The LAST FOUR DIGITS of the phone. */
   phoneLastDigits?: string;
 }
@@ -184,16 +419,21 @@ export interface HandoffExchangeResponse {
  *
  * <p>This is the call that tells the app which steps exist, which are done, and what is
  * next. The step list comes from here and nowhere else — the frontend never hardcodes it.
+ *
+ * <p><strong>THE ANSWER IS MAPPED AT THIS BOUNDARY.</strong> The server's vocabulary
+ * and the client's are not the same, and the mapping happens here so that nothing
+ * downstream has to know about it. See {@link normaliseSessionState}.
  */
 export async function getSessionState(
   options: Partial<Omit<RequestOptions, 'path' | 'method'>> = {},
 ): Promise<SessionStateResponse> {
-  return apiRequest<SessionStateResponse>({
+  const raw = await apiRequest<RawSessionState>({
     ...options,
     path: '/verify/v1/session',
     method: 'GET',
     auth: 'session',
   });
+  return normaliseSessionState(raw);
 }
 
 /**
@@ -212,13 +452,14 @@ export async function submitStep(
   payload: Record<string, unknown> = {},
   options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body'>> = {},
 ): Promise<StepSubmissionResponse> {
-  return apiRequest<StepSubmissionResponse>({
+  const raw = await apiRequest<RawStepSubmission>({
     ...options,
     path: `/verify/v1/steps/${encodeURIComponent(stepType)}`,
     method: 'POST',
     body: payload,
     auth: 'session',
   });
+  return normaliseStepSubmission(raw);
 }
 
 /**
@@ -269,7 +510,7 @@ export async function exchangeHandoff(
 ): Promise<HandoffExchangeResponse> {
   return apiRequest<HandoffExchangeResponse>({
     ...options,
-    path: '/verify/v1/handoff',
+    path: '/api/v1/sessions/exchange',
     method: 'POST',
     body: payload,
     auth: 'none',

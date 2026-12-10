@@ -49,11 +49,19 @@ export const en: MessageTree = {
     login: {
       title: 'Sign in',
       staffOnly: 'This page is for staff only.',
-      username: 'Username',
+      /*
+       * THE FIELD IS AN EMAIL, NOT A USERNAME.
+       *
+       * The API resolves the tenant from the address, so the sign-in form does not ask
+       * for a tenant and does not ask for a "username" that is really an address. The
+       * label says what the field is.
+       */
+      email: 'Email address',
       password: 'Password',
       submit: 'Sign in',
-      failed: 'The username or password is incorrect. Please check both and try again.',
-      usernameRequired: 'Enter your username.',
+      failed:
+        'The email address or password is incorrect. Please check both and try again.',
+      emailRequired: 'Enter your email address.',
       passwordRequired: 'Enter your password.',
     },
     passwordSet: {
@@ -201,8 +209,63 @@ export const en: MessageTree = {
   },
 
   admin: {
-    title: 'Tenant administration',
-    placeholder: 'This console arrives in a later phase.',
+    title: 'Administration',
+
+    /*
+     * THE ADMIN CONSOLE'S STRINGS.
+     *
+     * <p><strong>TWO TIERS, ONE CATALOGUE.</strong> The platform tier manages every bank;
+     * the tenant tier manages one. They share a namespace because they share a console
+     * frame, and because splitting them would mean the shell's labels lived somewhere
+     * different from the panels'.
+     */
+    nav: {
+      label: 'Administration sections',
+      tenants: 'All banks',
+      staff: 'Staff',
+      review: 'Review queue',
+    },
+
+    tenants: {
+      heading: 'All banks',
+      create: 'Onboard a bank',
+      cancel: 'Cancel',
+      name: 'Bank name',
+      environment: 'Environment',
+      status: 'Status',
+      contactEmail: 'Contact email',
+      adminEmail: "First administrator's email",
+      adminEmailNote:
+        'They receive an invitation and set their own password. The invitation token is shown once.',
+      identifier: 'Identifier',
+      empty: 'No banks have been onboarded yet.',
+      loadFailed: 'The list of banks could not be loaded.',
+      createFailed: 'The bank could not be onboarded.',
+      inviteShown: 'Invitation issued',
+      inviteShownBody:
+        'Give this invitation token to the first administrator in person. It is not shown again.',
+    },
+
+    staff: {
+      heading: 'Staff',
+      invite: 'Invite a staff member',
+      cancel: 'Cancel',
+      email: 'Email address',
+      role: 'Role',
+      roleNote:
+        'A maker prepares a case and a checker decides it. They must be two different people.',
+      status: 'Status',
+      lastLogin: 'Last sign-in',
+      actions: 'Actions',
+      empty: 'There is no staff on this list yet.',
+      loadFailed: 'The staff list could not be loaded.',
+      inviteFailed: 'The invitation could not be issued.',
+      deactivateFailed: 'The staff member could not be removed.',
+      deactivate: 'Remove',
+      inviteShown: 'Invitation issued',
+      inviteShownBody:
+        'Give this invitation token to the new staff member in person. It is not shown again.',
+    },
   },
 
   flow: {

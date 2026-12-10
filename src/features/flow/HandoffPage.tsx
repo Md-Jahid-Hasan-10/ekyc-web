@@ -52,8 +52,8 @@ export function HandoffPage() {
         storeToken('session', response.sessionToken);
 
         startSession({
-          sessionId: response.sessionId,
-          customerReference: response.customerReference,
+          sessionId: response.session.sessionId,
+          customerReference: response.session.customerReference,
           phoneLastDigits: response.phoneLastDigits ?? null,
           status: 'IN_PROGRESS',
         });
@@ -81,13 +81,15 @@ export function HandoffPage() {
   }, [handoffCode, navigate, setSearchParams, startSession, t]);
 
   return (
-    <section className="handoff">
+    <section className="mx-auto w-full max-w-lg">
       {error === null ? (
-        <p role="status" aria-live="polite">
+        <p className="text-ink-600" role="status" aria-live="polite">
           {t('app.loading')}
         </p>
       ) : (
-        <p role="alert">{error}</p>
+        <div className="notice notice--danger" role="alert">
+          <p className="notice__body mt-0">{error}</p>
+        </div>
       )}
     </section>
   );

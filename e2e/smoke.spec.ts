@@ -36,7 +36,9 @@ test('the login page is reachable directly', async ({ page }) => {
   await page.goto('/auth/login');
 
   await expect(page.getByRole('heading', { name: 'লগ ইন করুন' })).toBeVisible();
-  await expect(page.getByLabel('ব্যবহারকারীর নাম')).toBeVisible();
+  // The identifier is an EMAIL, not a username. The API resolves the tenant from the
+  // address, so the form asks for one credential pair and nothing else.
+  await expect(page.getByLabel('ইমেইল ঠিকানা')).toBeVisible();
   await expect(page.getByLabel('পাসওয়ার্ড')).toBeVisible();
 });
 

@@ -54,14 +54,29 @@ export function ResumePanel({ onResumed }: { onResumed: () => void }) {
   };
 
   return (
-    <section className="resume" aria-labelledby="resume-title">
-      <h2 id="resume-title">{t('flow.resume')}</h2>
+    <section className="mx-auto flex w-full max-w-lg flex-col gap-5" aria-labelledby="resume-title">
+      <h2 id="resume-title" className="text-xl font-bold text-ink-900">
+        {t('flow.resume')}
+      </h2>
 
-      <div className="resume__tabs" role="tablist">
+      {/*
+        The two modes are tabs. They are tabs because they are two ways to do the SAME
+        thing — resume the journey — and a customer who picked the wrong one needs to be
+        able to switch without losing what they typed. The role=tablist with
+        aria-selected is what tells a screen reader which one is showing.
+      */}
+      <div
+        className="flex gap-1 rounded-xl bg-ink-100 p-1"
+        role="tablist"
+        aria-label={t('flow.resume')}
+      >
         <button
           type="button"
           role="tab"
           aria-selected={mode === 'link'}
+          className={`btn btn--sm flex-1 ${
+            mode === 'link' ? 'btn--primary' : 'btn--ghost'
+          }`}
           onClick={() => setMode('link')}
         >
           {t('flow.resume')}
@@ -70,6 +85,9 @@ export function ResumePanel({ onResumed }: { onResumed: () => void }) {
           type="button"
           role="tab"
           aria-selected={mode === 'otp'}
+          className={`btn btn--sm flex-1 ${
+            mode === 'otp' ? 'btn--primary' : 'btn--ghost'
+          }`}
           onClick={() => setMode('otp')}
         >
           {t('flow.otp.code')}
@@ -78,24 +96,35 @@ export function ResumePanel({ onResumed }: { onResumed: () => void }) {
 
       {mode === 'link' ? (
         <div className="field">
-          <label htmlFor="resumePhone">{t('common.phone')}</label>
+          <label className="field__label" htmlFor="resumePhone">
+            {t('common.phone')}
+          </label>
           <input
             id="resumePhone"
+            className="field__control"
             type="tel"
             inputMode="tel"
             autoComplete="tel"
             value={phone}
             onChange={(event) => setPhone(event.target.value)}
           />
-          <button type="button" disabled={isResuming} onClick={() => void requestLink()}>
+          <button
+            type="button"
+            className="btn btn--secondary btn--block mt-3"
+            disabled={isResuming}
+            onClick={() => void requestLink()}
+          >
             {t('flow.otp.resend')}
           </button>
         </div>
       ) : (
         <div className="field">
-          <label htmlFor="resumeOtp">{t('flow.otp.code')}</label>
+          <label className="field__label" htmlFor="resumeOtp">
+            {t('flow.otp.code')}
+          </label>
           <input
             id="resumeOtp"
+            className="field__control"
             type="text"
             inputMode="numeric"
             autoComplete="one-time-code"
@@ -103,7 +132,12 @@ export function ResumePanel({ onResumed }: { onResumed: () => void }) {
             value={otp}
             onChange={(event) => setOtp(event.target.value)}
           />
-          <button type="button" disabled={isResuming} onClick={() => void resumeWithOtp()}>
+          <button
+            type="button"
+            className="btn btn--secondary btn--block mt-3"
+            disabled={isResuming}
+            onClick={() => void resumeWithOtp()}
+          >
             {t('flow.otp.verify')}
           </button>
         </div>
@@ -113,7 +147,7 @@ export function ResumePanel({ onResumed }: { onResumed: () => void }) {
         <DismissibleNotice tone="info">{message}</DismissibleNotice>
       ) : null}
       {message !== null && !sent ? (
-        <p className="resume__error" role="alert">
+        <p className="text-sm text-danger-700" role="alert">
           {message}
         </p>
       ) : null}
