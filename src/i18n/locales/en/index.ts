@@ -242,6 +242,52 @@ export const en: MessageTree = {
       undecided: 'Not decided yet',
       completedSteps: 'Completed steps',
       noSteps: 'No step completed successfully.',
+      /*
+        THE QUESTIONNAIRE AND THE NID RESULT.
+
+        <p><strong>WHY THESE ARE ON THE REVIEWER'S SCREEN AND WHY THEY ARE NOT HIDDEN.</strong>
+        A maker cannot decide a case about the purpose of the account without seeing the
+        answer, and cannot weigh an identity card without seeing what came back from the
+        card step. They are the customer's own facts and the platform's observation of the
+        card — not the platform's internal tuning and not a reviewer's opinion, so they do
+        not fall under the omission policy the rest of this namespace follows.
+      */
+      questionnaire: 'Questionnaire answers',
+      noQuestionnaire: 'No questionnaire answers were recorded.',
+      questionnaireAnswer: 'Answer',
+      nidResult: 'National identity card',
+      noNidResult: 'No identity card result was recorded.',
+      /*
+        THE IDENTITY CARD'S STATUS.
+
+        <p><strong>WHY THE STATUS IS ITS OWN FACT AND NOT INFERRED.</strong> A reviewer
+        looking at a case with a bypassed card check needs to know the identity check was
+        BYPASSED — that is a materially different case from one where the card was read
+        and came back clean. A payload with no fields looks the same either way, so the
+        status is carried explicitly.
+      */
+      nidStatus: 'Identity card check',
+      nidStatusVerified: 'Verified',
+      nidStatusBypassed: 'Bypassed',
+      nidStatusUnknown: 'Not checked',
+      /*
+        THE ACCOUNT-OPENING FACTS.
+
+        <p>Each one is its own block because each one is a different shape and each one
+        may be absent — a tenant that asks for nominations and one that does not produce
+        different records, and a reviewer has to be able to tell "not asked" from
+        "the data is missing".
+      */
+      customerInformation: "Customer's information",
+      noCustomerInformation: 'No customer information was recorded.',
+      accountType: 'Account type',
+      noAccountType: 'No account type was recorded.',
+      accountInformation: 'Account information',
+      noAccountInformation: 'No account information was recorded.',
+      nomineeInformation: 'Nominees',
+      noNomineeInformation: 'No nominees were recorded.',
+      serviceEnrollment: 'Services',
+      noServiceEnrollment: 'No service choices were recorded.',
       failedAt: 'The journey failed at {step}.',
       reviewers: 'Reviewers',
       noReviewers: 'Nobody has reviewed this case yet.',
@@ -392,6 +438,15 @@ export const en: MessageTree = {
       continue: 'Resume application',
       continueHint:
         'Enter the mobile number you used. We will send a code, and you can pick your application up where you left it.',
+      /*
+        THE MESSAGE FOR AN APPLICATION THE BANK ALREADY HOLDS.
+
+        <p>The customer came back to continue an application that has already been
+        submitted. It cannot be reopened — the bank has it — so the screen says so and
+        gives the status, rather than showing an error that would read as a failure.
+      */
+      alreadySubmitted:
+        'Your application is already with the bank, so it cannot be changed. Its status is {status}.',
     },
     stepUnknown: 'This step is not available yet. Please contact the branch.',
     /*
@@ -413,10 +468,16 @@ export const en: MessageTree = {
       LIVENESS: 'Liveness check',
       FACE_MATCH: 'Face match',
       QUESTIONNAIRE: 'Questionnaire',
+      NID_VERIFICATION: 'National identity card verification',
       PROOF_OF_ADDRESS: 'Proof of address',
       E_SIGNATURE: 'Signature',
       EMAIL_OTP: 'Email verification',
       BRANCH_DETAILS: 'Branch selection',
+      CUSTOMER_INFORMATION: 'Your personal information',
+      ACCOUNT_TYPE: 'Account type',
+      ACCOUNT_INFORMATION: 'Account information',
+      NOMINEE_INFORMATION: 'Nominee information',
+      SERVICE_ENROLLMENT: 'Services and terms',
     },
     otp: {
       title: 'We sent a verification code to your mobile number',
@@ -463,6 +524,96 @@ export const en: MessageTree = {
       documentCutOff: 'One edge of the document is outside the photo. Move the phone back a little.',
       documentNotDetected:
         'The document could not be found. Take the photo on a flat, plain surface.',
+    },
+    /*
+      THE NID STEP'S OWN COPY.
+
+      <p><strong>WHY THE NID STEP HAS ITS OWN NAMESPACE AND DOES NOT REUSE THE
+      DOCUMENT'S.</strong> The two steps photograph different things — an identity
+      document and a national identity card — and their copy names the thing being
+      photographed. "Your identity document" is not true of a NID card, so reusing the
+      document's words here would tell the customer to photograph the wrong thing.
+
+      <p><strong>AND WHY THE DEV BYPASS IS NAMED RATHER THAN HIDDEN.</strong> The button
+      submits a stand-in result so a journey can be walked through without a camera. It
+      says what it does, because a customer who sees a button that lies about what it
+      does will press it and expect a photo to have been taken.
+    */
+    /*
+      THE ACCOUNT-OPENING STEPS' OWN COPY.
+
+      <p><strong>WHY THESE FIVE STEPS HAVE A NAMESPACE OF THEIR OWN.</strong> They are the
+      steps a customer opens an account with, and their copy is about an account — a
+      deposit, a nomination, a share of the balance. The namespace says so, and the
+      five steps' own words stay together rather than being scattered through the flow
+      namespace beside the camera and the OTP.
+    */
+    account: {
+      next: 'Continue',
+      yes: 'Yes',
+      no: 'No',
+      required: 'This must be filled in.',
+      invalid: 'This is not in the right form. Please check it.',
+      termsRequired: 'You must accept the terms and conditions to continue.',
+      sameAsPresentApplied: 'Your permanent address is the same as your present address.',
+      customerInformation: {
+        description:
+          'Tell us about yourself. We have filled in what we read from your identity card — please check it and correct anything that is wrong.',
+      },
+      accountType: {
+        label: 'Which kind of account do you want?',
+        description: 'Choose the kind of account you want to open.',
+      },
+      accountInformation: {
+        description: 'Tell us how the account should work.',
+        currency: 'Currency',
+        initialDeposit: 'Opening deposit',
+        maximum: 'The most we can accept is {maximum}.',
+        modeOfOperation: 'Who will operate the account?',
+        statementPreference: 'How would you like your statements?',
+        smsAlert: 'Would you like SMS alerts on every transaction?',
+      },
+      nominee: {
+        description:
+          'Name the people who will inherit the balance if something happens to you. Their shares must add up to {required} per cent.',
+        title: 'Nominee {index}',
+        fullName: 'Full name',
+        relationship: 'Relationship to you',
+        dateOfBirth: 'Date of birth',
+        nidOrBirthCertificateNo: 'NID or birth certificate number',
+        address: 'Address',
+        sharePercentage: 'Share of the balance (per cent)',
+        guardianName: "Guardian's name",
+        guardianRelationship: "Guardian's relationship",
+        add: 'Add another nominee',
+        remove: 'Remove this nominee',
+        total: 'Total share: {total} of {required} per cent',
+        totalHint: 'The shares must add up to {required} per cent.',
+        totalMismatch:
+          'The shares add up to {total} per cent. They must add up to {required} per cent.',
+        minimum: 'You must name at least {count} nominee.',
+        maximum: 'You can name at most {count} nominees.',
+        guardianRequired:
+          'A nominee under 18 needs a guardian named. Please fill in the guardian details.',
+      },
+      serviceEnrollment: {
+        description:
+          'Choose the services you want on the account, and accept the terms and conditions.',
+      },
+    },
+    nid: {
+      uploadTitle: 'Take a photo of your national identity card',
+      uploadDescription: 'Take a photo of the front of your national identity card.',
+      takePhoto: 'Take the photo',
+      cameraLabel: 'Your national identity card',
+      frameGuide: 'Keep the whole card inside the frame',
+      retake: 'Take again',
+      usePhoto: 'Use this photo',
+      photoTaken:
+        'The photo has been taken. Send it and we will check the card for you.',
+      qualityFailed: 'The photo quality was not good enough. Please take it again.',
+      devBypass:
+        'No camera? Continue without a photo (for testing). We will still check the card.',
     },
     fieldReview: {
       title: 'Check the details on your document',

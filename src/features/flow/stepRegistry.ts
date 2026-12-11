@@ -1,13 +1,19 @@
 import type { ComponentType } from 'react';
 
 import { UnknownStep } from './StepFallbacks';
+import { AccountInformationStep } from './steps/AccountInformationStep';
+import { AccountTypeStep } from './steps/AccountTypeStep';
 import { BranchSelectionStep } from './steps/BranchSelectionStep';
+import { CustomerInformationStep } from './steps/CustomerInformationStep';
 import { DocumentStep } from './steps/DocumentStep';
 import { EmailOtpStep } from './steps/EmailOtpStep';
 import { FaceMatchStep } from './steps/FaceMatchStep';
 import { LivenessStep } from './steps/LivenessStep';
+import { NidVerificationStep } from './steps/NidVerificationStep';
+import { NomineeInformationStep } from './steps/NomineeInformationStep';
 import { PhoneOtpStep } from './steps/PhoneOtpStep';
 import { QuestionnaireStep } from './steps/QuestionnaireStep';
+import { ServiceEnrollmentStep } from './steps/ServiceEnrollmentStep';
 import { UnsupportedStep } from './steps/UnsupportedStep';
 
 /**
@@ -60,7 +66,7 @@ export type StepComponent = ComponentType<StepComponentProps>;
 /**
  * The step types the client renders.
  *
- * <p><strong>WHY THESE ARE THE SERVER'S NINE.</strong> They are the values of the
+ * <p><strong>WHY THESE ARE THE SERVER'S FIFTEEN.</strong> They are the values of the
  * contracts repo's {@code StepType} enum. The list is kept here as a UNION TYPE so that a
  * step type the server adds is a compile error in the registry rather than a runtime
  * surprise — the developer is told the new step has no component, in their editor, rather
@@ -76,8 +82,14 @@ export type KnownStepType =
   | 'LIVENESS'
   | 'FACE_MATCH'
   | 'QUESTIONNAIRE'
+  | 'NID_VERIFICATION'
   | 'EMAIL_OTP'
-  | 'BRANCH_DETAILS';
+  | 'BRANCH_DETAILS'
+  | 'CUSTOMER_INFORMATION'
+  | 'ACCOUNT_TYPE'
+  | 'ACCOUNT_INFORMATION'
+  | 'NOMINEE_INFORMATION'
+  | 'SERVICE_ENROLLMENT';
 
 /**
  * The registry — the step type to its component.
@@ -93,8 +105,14 @@ export const STEP_REGISTRY: Record<KnownStepType, StepComponent> = {
   LIVENESS: LivenessStep,
   FACE_MATCH: FaceMatchStep,
   QUESTIONNAIRE: QuestionnaireStep,
+  NID_VERIFICATION: NidVerificationStep,
   EMAIL_OTP: EmailOtpStep,
   BRANCH_DETAILS: BranchSelectionStep,
+  CUSTOMER_INFORMATION: CustomerInformationStep,
+  ACCOUNT_TYPE: AccountTypeStep,
+  ACCOUNT_INFORMATION: AccountInformationStep,
+  NOMINEE_INFORMATION: NomineeInformationStep,
+  SERVICE_ENROLLMENT: ServiceEnrollmentStep,
 };
 
 /**

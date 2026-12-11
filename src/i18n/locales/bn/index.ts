@@ -246,6 +246,51 @@ export const bn: MessageTree = {
       undecided: 'এখনো সিদ্ধান্ত হয়নি',
       completedSteps: 'সম্পন্ন ধাপ',
       noSteps: 'কোনো ধাপ সফল হয়নি।',
+      /*
+        THE QUESTIONNAIRE AND THE NID RESULT.
+
+        <p><strong>WHY THESE ARE ON THE REVIEWER'S SCREEN AND WHY THEY ARE NOT HIDDEN.</strong>
+        A maker cannot decide a case about the purpose of the account without seeing the
+        answer, and cannot weigh an identity card without seeing what came back from the
+        card step. They are the customer's own facts and the platform's observation of the
+        card — not the platform's internal tuning and not a reviewer's opinion.
+      */
+      questionnaire: 'প্রশ্নাবলির উত্তর',
+      noQuestionnaire: 'কোনো প্রশ্নাবলির উত্তর রেকর্ড করা হয়নি।',
+      questionnaireAnswer: 'উত্তর',
+      nidResult: 'জাতীয় পরিচয়পত্র',
+      noNidResult: 'পরিচয়পত্র যাচাইয়ের কোনো ফলাফল রেকর্ড করা হয়নি।',
+      /*
+        THE IDENTITY CARD'S STATUS.
+
+        <p><strong>WHY THE STATUS IS ITS OWN FACT AND NOT INFERRED.</strong> A reviewer
+        looking at a case with a bypassed card check needs to know the identity check was
+        BYPASSED — that is a materially different case from one where the card was read
+        and came back clean. A payload with no fields looks the same either way, so the
+        status is carried explicitly.
+      */
+      nidStatus: 'পরিচয়পত্র যাচাই',
+      nidStatusVerified: 'যাচাইকৃত',
+      nidStatusBypassed: 'বাদ দেওয়া হয়েছে',
+      nidStatusUnknown: 'যাচাই করা হয়নি',
+      /*
+        THE ACCOUNT-OPENING FACTS.
+
+        <p>Each one is its own block because each one is a different shape and each one
+        may be absent — a tenant that asks for nominations and one that does not produce
+        different records, and a reviewer has to be able to tell "not asked" from
+        "the data is missing".
+      */
+      customerInformation: 'গ্রাহকের তথ্য',
+      noCustomerInformation: 'কোনো গ্রাহক তথ্য রেকর্ড করা হয়নি।',
+      accountType: 'অ্যাকাউন্টের ধরন',
+      noAccountType: 'কোনো অ্যাকাউন্টের ধরন রেকর্ড করা হয়নি।',
+      accountInformation: 'অ্যাকাউন্টের তথ্য',
+      noAccountInformation: 'কোনো অ্যাকাউন্ট তথ্য রেকর্ড করা হয়নি।',
+      nomineeInformation: 'নমিনি',
+      noNomineeInformation: 'কোনো নমিনি রেকর্ড করা হয়নি।',
+      serviceEnrollment: 'সেবা',
+      noServiceEnrollment: 'কোনো সেবা নির্বাচন রেকর্ড করা হয়নি।',
       failedAt: '{step} ধাপে প্রক্রিয়া ব্যর্থ হয়েছিল।',
       reviewers: 'পর্যালোচক',
       noReviewers: 'এই কেসটি কেউ এখনো পর্যালোচনা করেননি।',
@@ -393,6 +438,15 @@ export const bn: MessageTree = {
       continue: 'আবেদন চালিয়ে যান',
       continueHint:
         'আগে ব্যবহৃত মোবাইল নম্বরটি দিন। আমরা একটি কোড পাঠাব, তারপর আপনি যেখানে ছিলেন সেখান থেকেই আবেদনটি চালিয়ে যেতে পারবেন।',
+      /*
+        THE MESSAGE FOR AN APPLICATION THE BANK ALREADY HOLDS.
+
+        <p>The customer came back to continue an application that has already been
+        submitted. It cannot be reopened — the bank has it — so the screen says so and
+        gives the status, rather than showing an error that would read as a failure.
+      */
+      alreadySubmitted:
+        'আপনার আবেদনটি ইতিমধ্যে ব্যাংকের কাছে আছে, তাই এটি পরিবর্তন করা যাবে না। এর অবস্থা: {status}।',
     },
     stepUnknown: 'এই ধাপটি এখনো উপলব্ধ নয়। শাখায় যোগাযোগ করুন।',
     /*
@@ -414,10 +468,16 @@ export const bn: MessageTree = {
       LIVENESS: 'জীবিত সত্যায়ন',
       FACE_MATCH: 'মুখের মিল',
       QUESTIONNAIRE: 'প্রশ্নাবলি',
+      NID_VERIFICATION: 'জাতীয় পরিচয়পত্র যাচাই',
       PROOF_OF_ADDRESS: 'ঠিকানার প্রমাণ',
       E_SIGNATURE: 'স্বাক্ষর',
       EMAIL_OTP: 'ইমেইল যাচাই',
       BRANCH_DETAILS: 'শাখা নির্বাচন',
+      CUSTOMER_INFORMATION: 'আপনার ব্যক্তিগত তথ্য',
+      ACCOUNT_TYPE: 'অ্যাকাউন্টের ধরন',
+      ACCOUNT_INFORMATION: 'অ্যাকাউন্টের তথ্য',
+      NOMINEE_INFORMATION: 'নমিনির তথ্য',
+      SERVICE_ENROLLMENT: 'সেবা ও শর্তাবলি',
     },
     otp: {
       title: 'মোবাইল নম্বরে যাচাইকরণ কোড পাঠানো হয়েছে',
@@ -461,6 +521,90 @@ export const bn: MessageTree = {
       lowContrast: 'ছবিতে পরিষ্কার লেখা দেখা যাচ্ছে না। পরিষ্কার আলোর মধ্যে তুলুন।',
       documentCutOff: 'পরিচয়পত্রের একটি প্রান্ত ছবির বাইরে। ফোনটি একটু দূরে রেখে তুলুন।',
       documentNotDetected: 'পরিচয়পত্রটি খুঁজে পাওয়া যায়নি। সমতল, পরিষ্কার জায়গায় ছবি তুলুন।',
+    },
+    /*
+      THE NID STEP'S OWN COPY.
+
+      <p><strong>WHY THE NID STEP HAS ITS OWN NAMESPACE AND DOES NOT REUSE THE
+      DOCUMENT'S.</strong> The two steps photograph different things — an identity
+      document and a national identity card — and their copy names the thing being
+      photographed. "Your identity document" is not true of a NID card, so reusing the
+      document's words here would tell the customer to photograph the wrong thing.
+    */
+    /*
+      THE ACCOUNT-OPENING STEPS' OWN COPY.
+
+      <p><strong>WHY THESE FIVE STEPS HAVE A NAMESPACE OF THEIR OWN.</strong> They are the
+      steps a customer opens an account with, and their copy is about an account — a
+      deposit, a nomination, a share of the balance. The namespace says so, and the
+      five steps' own words stay together rather than being scattered through the flow
+      namespace beside the camera and the OTP.
+    */
+    account: {
+      next: 'পরবর্তী ধাপে যান',
+      yes: 'হ্যাঁ',
+      no: 'না',
+      required: 'এই তথ্যটি পূরণ করা আবশ্যক।',
+      invalid: 'তথ্যটি সঠিক আকারে নেই। দয়া করে দেখুন।',
+      termsRequired: 'এগিয়ে যেতে হলে শর্তাবলিতে সম্মতি দিতে হবে।',
+      sameAsPresentApplied: 'আপনার স্থায়ী ঠিকানা বর্তমান ঠিকানার মতোই রাখা হয়েছে।',
+      customerInformation: {
+        description:
+          'আপনার সম্পর্কে বলুন। আপনার পরিচয়পত্র থেকে যা পড়েছি তা আমরা ইতিমধ্যে বসিয়ে দিয়েছি — দয়া করে দেখে নিন এবং ভুল থাকলে সংশোধন করুন।',
+      },
+      accountType: {
+        label: 'আপনি কোন ধরনের অ্যাকাউন্ট খুলতে চান?',
+        description: 'আপনি যে ধরনের অ্যাকাউন্ট খুলতে চান তা বেছে নিন।',
+      },
+      accountInformation: {
+        description: 'অ্যাকাউন্টটি কীভাবে পরিচালিত হবে তা জানান।',
+        currency: 'মুদ্রা',
+        initialDeposit: 'প্রাথমিক জমা',
+        maximum: 'আমরা সর্বোচ্চ {maximum} গ্রহণ করতে পারি।',
+        modeOfOperation: 'অ্যাকাউন্টটি কে পরিচালনা করবেন?',
+        statementPreference: 'আপনি কীভাবে স্টেটমেন্ট পেতে চান?',
+        smsAlert: 'প্রতিটি লেনদেনে এসএমএস বিজ্ঞপ্তি চান?',
+      },
+      nominee: {
+        description:
+          'আপনার অবস্থিতার অস্বাভাবিক দশায় ব্যালেন্স উত্তরাধিকার পেতে যাদের নাম দিতে চান তাদের নাম লিখুন। তাদের শতাংশের যোগ {required} শতাংশ হতে হবে।',
+        title: 'নমিনি {index}',
+        fullName: 'পূর্ণ নাম',
+        relationship: 'আপনার সাথে সম্পর্ক',
+        dateOfBirth: 'জন্ম তারিখ',
+        nidOrBirthCertificateNo: 'নিড বা জন্ম নিবন্ধন নম্বর',
+        address: 'ঠিকানা',
+        sharePercentage: 'ব্যালেন্সের শতাংশ',
+        guardianName: 'অভিভাবকের নাম',
+        guardianRelationship: 'অভিভাবকের সম্পর্ক',
+        add: 'আরেকজন নমিনি যোগ করুন',
+        remove: 'এই নমিনিকে সরান',
+        total: 'মোট শতাংশ: {required} এর মধ্যে {total}',
+        totalHint: 'শতাংশের যোগ {required} শতাংশ হতে হবে।',
+        totalMismatch:
+          'শতাংশের যোগ {total}। এটি {required} শতাংশ হতে হবে।',
+        minimum: 'আপনাকে অন্তত {count} জন নমিনির নাম দিতে হবে।',
+        maximum: 'আপনি সর্বোচ্চ {count} জন নমিনির নাম দিতে পারেন।',
+        guardianRequired:
+          '১৮ বছরের কম বয়সী নমিনির জন্য অভিভাবকের নাম দিতে হবে। দয়া করে অভিভাবকের তথ্য দিন।',
+      },
+      serviceEnrollment: {
+        description:
+          'অ্যাকাউন্টে যে সেবাগুলো চান তা বেছে নিন এবং শর্তাবলিতে সম্মতি দিন।',
+      },
+    },
+    nid: {
+      uploadTitle: 'জাতীয় পরিচয়পত্রের ছবি তুলুন',
+      uploadDescription: 'আপনার জাতীয় পরিচয়পত্রের সামনের দিকের ছবি তুলুন।',
+      takePhoto: 'ছবি তুলুন',
+      cameraLabel: 'আপনার জাতীয় পরিচয়পত্রের ছবি',
+      frameGuide: 'পরিচয়পত্রটি ফ্রেমের মধ্যে রাখুন',
+      retake: 'আবার তুলুন',
+      usePhoto: 'এই ছবি ব্যবহার করুন',
+      photoTaken: 'ছবি তোলা হয়েছে। এটি পাঠিয়ে দিন, আমরা আপনার পরিচয়পত্রটি যাচাই করে নেব।',
+      qualityFailed: 'ছবিটির মান ঠিক মতো হয়নি। আবার তুলুন।',
+      devBypass:
+        'ক্যামেরা নেই? ছবি ছাড়াই এগিয়ে যান (পরীক্ষার জন্য)। আমরা তবুও পরিচয়পত্রটি যাচাই করব।',
     },
     fieldReview: {
       title: 'পরিচয়পত্রের তথ্য দেখুন',

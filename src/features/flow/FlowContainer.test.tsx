@@ -40,6 +40,12 @@ import type { SessionStateResponse } from '@/api/verifyApi';
 
 /**
  * A session state, with the next step the server names.
+ *
+ * <p><strong>THE FOUR-STEP JOURNEY IS THE REAL ONE.</strong> The server's step list is
+ * the authority on what the customer goes through, and the tenant's journey is
+ * PHONE_OTP → BRANCH_DETAILS → NID_VERIFICATION → QUESTIONNAIRE. So the fixture carries
+ * all four — and the step counter in the shell draws one dot per step, which means a
+ * fixture with fewer steps would prove the counter wrong rather than the flow right.
  */
 function sessionState(nextStep: SessionStateResponse['nextStep']): SessionStateResponse {
   return {
@@ -59,10 +65,12 @@ function sessionState(nextStep: SessionStateResponse['nextStep']): SessionStateR
           branches: [{ id: 'b-001', name: 'ঢাকা বিভাগীয় কেন্দ্র', district: 'ঢাকা' }],
         },
       },
+      { type: 'NID_VERIFICATION', index: 2, completed: false },
+      { type: 'QUESTIONNAIRE', index: 3, completed: false },
     ],
     completedSteps: ['PHONE_OTP'],
     nextStep,
-    progress: { completed: 1, total: 2 },
+    progress: { completed: 1, total: 4 },
     expiresAt: '2030-01-01T00:00:00Z',
     phoneLastDigits: '5678',
   };
@@ -86,6 +94,8 @@ beforeEach(() => {
     steps: [
       { type: 'PHONE_OTP', index: 0, completed: true },
       { type: 'BRANCH_DETAILS', index: 1, completed: false },
+      { type: 'NID_VERIFICATION', index: 2, completed: false },
+      { type: 'QUESTIONNAIRE', index: 3, completed: false },
     ],
     viewingIndex: 1,
     serverNextIndex: null,
@@ -353,10 +363,11 @@ describe('FlowContainer — the Back button', () => {
   it('a completed step is revisited with its saved answers prefilled', async () => {
     const user = userEvent.setup();
 
-    // A three-step journey, so the customer can go BACK from step 2 into step 1 — the
-    // branch step they had already answered.
+    // The FOUR-step journey, so the customer can go BACK from the questionnaire into the
+    // branch step they had already answered — two steps back, because the identity-card
+    // step sits between them.
     vi.spyOn(verifyApi, 'getSessionState').mockResolvedValue({
-      ...sessionState({ type: 'QUESTIONNAIRE', index: 2, completed: false }),
+      ...sessionState({ type: 'QUESTIONNAIRE', index: 3, completed: false }),
       enabledSteps: [
         { type: 'PHONE_OTP', index: 0, completed: true },
         {
@@ -368,9 +379,10 @@ describe('FlowContainer — the Back button', () => {
             branches: [{ id: 'b-001', name: 'ঢাকা বিভাগীয় কেন্দ্র', district: 'ঢাকা' }],
           },
         },
-        { type: 'QUESTIONNAIRE', index: 2, completed: false },
+        { type: 'NID_VERIFICATION', index: 2, completed: true },
+        { type: 'QUESTIONNAIRE', index: 3, completed: false },
       ],
-      completedSteps: ['PHONE_OTP', 'BRANCH_DETAILS'],
+      completedSteps: ['PHONE_OTP', 'BRANCH_DETAILS', 'NID_VERIFICATION'],
     });
 
     // The customer chose this branch before they walked away, and the server kept it.
@@ -392,7 +404,16 @@ describe('FlowContainer — the Back button', () => {
       ).toBeInTheDocument();
     });
 
-    // Back, into the branch step the customer had already answered.
+    // Back, into the identity-card step.
+    await user.click(screen.getByRole('button', { name: 'পূর্ববর্তী' }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: 'জাতীয় পরিচয়পত্র যাচাই' }),
+      ).toBeInTheDocument();
+    });
+
+    // Back again, into the branch step the customer had already answered.
     await user.click(screen.getByRole('button', { name: 'পূর্ববর্তী' }));
 
     await waitFor(() => {

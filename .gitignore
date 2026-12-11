@@ -48,6 +48,8 @@ test-results/
 playwright-report/
 blob-report/
 .playwright/
+# Vitest's JSON reporter writes here when a run is inspected by hand.
+.vitest/
 
 # --- OS ---
 .DS_Store

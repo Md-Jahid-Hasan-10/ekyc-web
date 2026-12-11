@@ -37,10 +37,16 @@ const SERVER_STEP_TYPES: readonly string[] = [
   'LIVENESS',
   'FACE_MATCH',
   'QUESTIONNAIRE',
+  'NID_VERIFICATION',
   'PROOF_OF_ADDRESS',
   'E_SIGNATURE',
   'EMAIL_OTP',
   'BRANCH_DETAILS',
+  'CUSTOMER_INFORMATION',
+  'ACCOUNT_TYPE',
+  'ACCOUNT_INFORMATION',
+  'NOMINEE_INFORMATION',
+  'SERVICE_ENROLLMENT',
 ];
 
 /**
@@ -52,8 +58,14 @@ const IMPLEMENTED_STEP_TYPES: readonly string[] = [
   'LIVENESS',
   'FACE_MATCH',
   'QUESTIONNAIRE',
+  'NID_VERIFICATION',
   'EMAIL_OTP',
   'BRANCH_DETAILS',
+  'CUSTOMER_INFORMATION',
+  'ACCOUNT_TYPE',
+  'ACCOUNT_INFORMATION',
+  'NOMINEE_INFORMATION',
+  'SERVICE_ENROLLMENT',
 ];
 
 describe('step registry — coverage of the server\'s step types', () => {
@@ -63,7 +75,7 @@ describe('step registry — coverage of the server\'s step types', () => {
     }
   });
 
-  it('implements the seven step types V1 supports', () => {
+  it('implements the thirteen step types V1 supports', () => {
     for (const stepType of IMPLEMENTED_STEP_TYPES) {
       expect(isRegisteredStepType(stepType)).toBe(true);
       expect(isStubbedStepType(stepType)).toBe(false);
@@ -81,7 +93,7 @@ describe('step registry — coverage of the server\'s step types', () => {
     }
   });
 
-  it('registers exactly the seven implemented step types', () => {
+  it('registers exactly the thirteen implemented step types', () => {
     // If a new step is implemented, this test fails until the list above is updated —
     // which is the point. It is the check that the registry and the test agree, and
     // the test's list is the one restated from the server's contract.
