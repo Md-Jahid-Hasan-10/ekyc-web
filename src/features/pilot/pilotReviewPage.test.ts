@@ -286,6 +286,8 @@ const A_RECORD = {
   completedSteps: ['PHONE_OTP', 'NATIONAL_ID'],
   phoneMasked: '+8801******89',
   customerEmailMasked: 'c***@example.com',
+  questionnaireAnswers: null,
+  nidResult: null,
   submittedAt: '2026-12-01T10:00:00Z',
   decision: { reviewers: [], reasonCodes: [] },
   trail: [],

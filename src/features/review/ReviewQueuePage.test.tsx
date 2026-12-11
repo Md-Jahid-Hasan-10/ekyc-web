@@ -90,6 +90,36 @@ const A_RECORD = {
   failedAtStep: null,
   phoneMasked: '+8801******89',
   customerEmailMasked: 'c***@example.com',
+  questionnaireAnswers: null,
+  nidResult: null,
+  /*
+    THE FIVE ACCOUNT-OPENING FACTS.
+
+    <p><strong>WHY THEY ARE IN THE FIXTURE AND NOT LEFT ABSENT.</strong> A fixture that
+    predates a field delivers UNDEFINED, not null — and a component that guards only
+    against null falls through to a trim on undefined and takes the page down. So the
+    fixture carries them, and the page is exercised against the shape it really gets.
+  */
+  customerInformation: JSON.stringify({
+    fullName: 'Ayesha Rahman',
+    profession: 'Teacher',
+  }),
+  accountType: JSON.stringify({ accountType: 'SAVINGS' }),
+  accountInformation: JSON.stringify({
+    currency: 'BDT',
+    initialDeposit: 50000,
+  }),
+  nomineeInformation: JSON.stringify({
+    nominees: [{ fullName: 'Karim Rahman', sharePercentage: 100 }],
+  }),
+  serviceEnrollment: JSON.stringify({
+    internetBanking: true,
+    mobileBanking: true,
+    debitCard: false,
+    smsBanking: true,
+    eStatement: true,
+    termsAccepted: true,
+  }),
   decision: null,
   trail: [],
   submittedAt: '2026-12-01T10:00:00Z',
@@ -216,6 +246,37 @@ describe('the reviewer queue', () => {
     );
 
     release.fn?.();
+  });
+
+  it('shows the account-opening facts, so the maker can judge the case', async () => {
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
+      const target = String(url);
+      if (target.includes('/dashboard/v1/reviews/records/rec-1')) {
+        return envelope(A_RECORD);
+      }
+      return envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } });
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderQueue();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('CUST-1'));
+    fireEvent.click(screen.getByRole('button', { name: 'CUST-1' }));
+
+    await waitFor(() =>
+      expect(document.body.textContent ?? '').toContain('Customer reference'),
+    );
+
+    // A MAKER CANNOT JUDGE THE CASE WITHOUT THESE — the customer's particulars, the
+    // kind of account, the money side, who inherits the balance and what services the
+    // customer wants.
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('Ayesha Rahman');
+    expect(text).toContain('SAVINGS');
+    expect(text).toContain('50000');
+    expect(text).toContain('Karim Rahman');
+    expect(text).toContain('internetBanking');
   });
 
   it('approves with the keyboard, without the mouse', async () => {

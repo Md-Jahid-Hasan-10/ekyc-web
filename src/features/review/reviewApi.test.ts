@@ -100,6 +100,8 @@ const A_RECORD = {
   failedAtStep: null,
   phoneMasked: '+8801******89',
   customerEmailMasked: 'c***@example.com',
+  questionnaireAnswers: null,
+  nidResult: null,
   decision: null,
   trail: [],
   submittedAt: '2026-12-01T10:00:00Z',

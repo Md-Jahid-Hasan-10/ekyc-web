@@ -57,6 +57,26 @@ export interface ReviewRecord {
   phoneMasked: string | null;
   /** The email, masked by the platform. */
   customerEmailMasked: string | null;
+  /** The customer's questionnaire answers, as JSON, or null. */
+  questionnaireAnswers: string | null;
+  /** The NID verification's result, as JSON, or null. */
+  nidResult: string | null;
+  /**
+   * The customer's particulars, as JSON, or null.
+   *
+   * <p><strong>WHY THESE FIVE ARE ON THE RECORD AND NOT READ LIVE.</strong> The record
+   * module holds no privilege on the session's step results, so the facts were copied
+   * onto the application at submission — the same reason the review model is on it.
+   */
+  customerInformation: string | null;
+  /** The account type, as JSON, or null. */
+  accountType: string | null;
+  /** The account's money side, as JSON, or null. */
+  accountInformation: string | null;
+  /** The nominations, as JSON, or null. */
+  nomineeInformation: string | null;
+  /** The service choices, as JSON, or null. */
+  serviceEnrollment: string | null;
   /** The decision, or null. */
   decision: ReviewDecision | null;
   /** The decision trail. Empty in the list; populated by the single-record route. */

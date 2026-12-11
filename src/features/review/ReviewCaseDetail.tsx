@@ -139,6 +139,131 @@ export function ReviewCaseDetail(props: ReviewCaseDetailProps) {
         </p>
       ) : null}
 
+      {/*
+        THE QUESTIONNAIRE ANSWERS AND THE IDENTITY CARD RESULT.
+
+        <p><strong>WHY A REVIEWER SEES THE CUSTOMER'S OWN ANSWERS.</strong> A maker who
+        cannot see why the customer opened the account cannot judge the case, and a maker
+        who cannot see what the card check returned cannot weigh the identity risk. These
+        are the customer's own facts and the platform's observation of the card — not the
+        platform's internal tuning and not a reviewer's opinion, so they do not fall
+        under the omission policy the rest of this namespace follows.
+
+        <p><strong>WHY THEY ARE SHOWN AS PARSED ENTRIES AND NOT AS RAW JSON.</strong> The
+        API carries them as JSON strings, because a column's value is what a database
+        holds. A reviewer is not a JSON reader, and a page of escaped braces is not a fact
+        a person can act on. So the entries are unpacked and shown as a list.
+
+        <p><strong>AND WHY A MALFORMED VALUE IS SHOWN AS A LINE, NOT AS A CRASH.</strong> A
+        record whose JSON cannot be parsed is a data defect in one row, and a reviewer's
+        queue must not go blank because one row is odd. The raw text is shown instead, so
+        the reviewer can still read what is there.
+      */}
+      <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+        {t('review.detail.questionnaire')}
+      </h3>
+      {record.questionnaireAnswers === null || record.questionnaireAnswers.trim() === '' ? (
+        <p className="text-ink-600">{t('review.detail.noQuestionnaire')}</p>
+      ) : (
+        <ul className="flex flex-col gap-1">
+          {readEntries(record.questionnaireAnswers).map((entry, index) => (
+            <li key={`${entry.key}-${index}`}>
+              <span className="font-medium text-ink-800">
+                {entry.key === '' ? t('review.detail.questionnaireAnswer') : entry.key}
+              </span>
+              <span className="text-ink-600"> — {entry.value}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {/*
+        THE IDENTITY CARD RESULT, AND WHETHER THE CARD WAS READ AT ALL.
+
+        <p><strong>WHY THE STATUS IS SHOWN AND NOT LEFT TO BE INFERRED.</strong> A
+        reviewer looking at a case with a bypassed card check needs to know that the
+        identity check was BYPASSED — that is a materially different case from one where
+        the card was read and came back clean. A payload with no fields looks the same
+        either way, so the status is carried explicitly and shown as its own fact.
+      */}
+      <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+        {t('review.detail.nidResult')}
+      </h3>
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
+        <Fact
+          label={t('review.detail.nidStatus')}
+          value={nidStatus(record.nidResult, t)}
+        />
+      </dl>
+      {record.nidResult === null || record.nidResult.trim() === '' ? (
+        <p className="text-ink-600">{t('review.detail.noNidResult')}</p>
+      ) : (
+        <ul className="flex flex-col gap-1">
+          {readEntries(record.nidResult)
+            .filter((entry) => entry.key !== 'bypassed')
+            .map((entry, index) => (
+              <li key={`${entry.key}-${index}`}>
+                <span className="font-medium text-ink-800">{entry.key}</span>
+                <span className="text-ink-600"> — {entry.value}</span>
+              </li>
+            ))}
+        </ul>
+      )}
+
+      {/*
+        THE ACCOUNT-OPENING FACTS.
+
+        <p><strong>WHY THESE ARE HERE AND NOT HIDED BEHIND A TAB.</strong> A maker
+        deciding whether to open the account needs the customer's particulars, the kind
+        of account, the money side, who inherits the balance and what services the
+        customer wants. All of that is in front of them, in one screen, because it is all
+        the same decision.
+
+        <p><strong>AND WHY EACH IS ITS OWN BLOCK.</strong> A tenant that asks for
+        nominations and another that does not produce different records — a null field
+        reads as "not asked", which is true, and a reviewer can tell the difference
+        between "no nomination was given" and "no nomination was asked for".
+      */}
+      <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+        {t('review.detail.customerInformation')}
+      </h3>
+      <FactBlock
+        json={record.customerInformation}
+        emptyMessage={t('review.detail.noCustomerInformation')}
+      />
+
+      <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+        {t('review.detail.accountType')}
+      </h3>
+      <FactBlock
+        json={record.accountType}
+        emptyMessage={t('review.detail.noAccountType')}
+      />
+
+      <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+        {t('review.detail.accountInformation')}
+      </h3>
+      <FactBlock
+        json={record.accountInformation}
+        emptyMessage={t('review.detail.noAccountInformation')}
+      />
+
+      <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+        {t('review.detail.nomineeInformation')}
+      </h3>
+      <FactBlock
+        json={record.nomineeInformation}
+        emptyMessage={t('review.detail.noNomineeInformation')}
+      />
+
+      <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+        {t('review.detail.serviceEnrollment')}
+      </h3>
+      <FactBlock
+        json={record.serviceEnrollment}
+        emptyMessage={t('review.detail.noServiceEnrollment')}
+      />
+
       <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
         {t('review.detail.reviewers')}
       </h3>
@@ -297,6 +422,92 @@ function Fact({ label, value }: { label: string; value: string }) {
 }
 
 /**
+ * One of the account-opening facts, unpacked.
+ *
+ * <p><strong>WHY A BLOCK AND NOT A ROW IN THE FACTS TABLE.</strong> The five facts are
+ * JSON objects with a variable number of fields each — a customer may name four
+ * nominees and the next may name one, and the customer information has thirteen fields
+ * while the account type has one. A fixed two-column table cannot hold a list of
+ * nominees at all, so each fact gets a block that renders whatever fields it holds.
+ *
+ * <p><strong>AND WHY AN ABSENT FACT SAYS SO RATHER THAN SHOWING NOTHING.</strong> A
+ * reviewer looking at an empty area cannot tell "not asked" from "the data is missing".
+ * The two are different facts and the reviewer is deciding on the case.
+ */
+function FactBlock({ json, emptyMessage }: { json: string | null | undefined; emptyMessage: string }) {
+  // THE ABSENCE IS CHECKED WITH A NULLISH TEST, NOT AN EQUALITY ONE. A record that
+  // predates these facts has no value for them at all — not null, but absent — and an
+  // equality test against null would fall through to a trim on undefined and take the
+  // whole queue page down with it.
+  if (json === null || json === undefined || json.trim() === '') {
+    return <p className="text-ink-600">{emptyMessage}</p>;
+  }
+
+  const entries = readEntries(json).filter((entry) => entry.key !== '' || entry.value !== '');
+
+  if (entries.length === 0) {
+    return <p className="text-ink-600">{emptyMessage}</p>;
+  }
+
+  return (
+    <ul className="flex flex-col gap-1">
+      {entries.map((entry, index) => (
+        <li key={`${entry.key}-${index}`}>
+          <span className="font-medium text-ink-800">{entry.key}</span>
+          <span className="text-ink-600"> — {entry.value}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Whether the identity card was READ or BYPASSED.
+ *
+ * <p><strong>WHY THIS IS DERIVED FROM THE PAYLOAD AND NOT FROM A SEPARATE COLUMN.</strong>
+ * The bypass marker travels with the result — it is part of what the step recorded — so
+ * there is one fact and not two that could disagree.
+ *
+ * <p><strong>AND WHY AN ABSENT RESULT IS "UNKNOWN" AND NOT "BYPASSED".</strong> A case
+ * with no card result is a case where the card step never ran, which is neither a
+ * verified card nor a deliberately bypassed one. Calling it BYPASSED would tell the
+ * reviewer a false fact about the case.
+ *
+ * @param nidResult the card result, as the API carried it
+ * @param t the translation function
+ * @returns the status to show
+ */
+function nidStatus(
+  nidResult: string | null | undefined,
+  t: (key: string) => string,
+): string {
+  // SAME REASON AS FactBlock — AN ABSENT FACT IS ABSENT, NOT NULL, AND NOT A BROWSE
+  // CRASH.
+  if (nidResult === null || nidResult === undefined || nidResult.trim() === '') {
+    return t('review.detail.nidStatusUnknown');
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(nidResult);
+  } catch {
+    return t('review.detail.nidStatusUnknown');
+  }
+
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return t('review.detail.nidStatusUnknown');
+  }
+
+  const record = parsed as Record<string, unknown>;
+
+  if (record['bypassed'] === true) {
+    return t('review.detail.nidStatusBypassed');
+  }
+
+  return t('review.detail.nidStatusVerified');
+}
+
+/**
  * A step's name.
  *
  * <p><strong>AND AN UNKNOWN STEP SHOWS ITS OWN CODE, NOT A TRANSLATION KEY.</strong> The
@@ -321,6 +532,87 @@ function stepName(
     return step;
   }
   return translated;
+}
+
+/**
+ * One fact, as a name and a value.
+ */
+interface Entry {
+  /** The name of the thing. */
+  key: string;
+  /** Its value, as text. */
+  value: string;
+}
+
+/**
+ * Reads a JSON payload as a list of name-and-value pairs.
+ *
+ * <p><strong>WHY THE SHAPE IS HANDLED RATHER THAN ASSUMED.</strong> The questionnaire's
+ * answers are stored as a list of {@code {questionId, answer}} pairs, and the card's
+ * result is an object of named fields. They are different shapes, and a helper that
+ * assumed one of them would render the other as nothing at all — a reviewer looking at a
+ * blank card result and a blank answer list, both of them real data.
+ *
+ * <p><strong>AND WHY A MALFORMED PAYLOAD IS SHOWN AS A SINGLE LINE.</strong> A row whose
+ * JSON cannot be parsed is a data defect in one record. The reviewer's queue must not go
+ * blank because of it, and the reviewer can still read the raw text — so the raw text is
+ * what is shown.
+ *
+ * @param json the payload, as the API carried it
+ * @returns the entries to show
+ */
+function readEntries(json: string): Entry[] {
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    return [{ key: '', value: json }];
+  }
+
+  if (parsed === null || typeof parsed !== 'object') {
+    return [{ key: '', value: String(parsed) }];
+  }
+
+  // A LIST of pairs — the questionnaire's shape.
+  if (Array.isArray(parsed)) {
+    return parsed.map((item) => {
+      if (item !== null && typeof item === 'object' && !Array.isArray(item)) {
+        const record = item as Record<string, unknown>;
+        const key = record['questionId'] ?? record['id'] ?? record['field'] ?? '';
+        return { key: String(key), value: stringify(record['answer'] ?? record['value']) };
+      }
+      return { key: '', value: stringify(item) };
+    });
+  }
+
+  // An OBJECT of named fields — the card result's shape.
+  return Object.entries(parsed as Record<string, unknown>).map(([key, value]) => ({
+    key,
+    value: stringify(value),
+  }));
+}
+
+/**
+ * Renders one value as text.
+ *
+ * @param value the value
+ * @returns the text to show
+ */
+function stringify(value: unknown): string {
+  if (value === null || value === undefined) {
+    return '—';
+  }
+  if (typeof value === 'string') {
+    return value;
+  }
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => stringify(item)).join(', ');
+  }
+  return JSON.stringify(value);
 }
 
 /**

@@ -41,6 +41,18 @@ const A_RECORD: ReviewRecord = {
   failedAtStep: null,
   phoneMasked: '+8801******89',
   customerEmailMasked: 'c***@example.com',
+  questionnaireAnswers:
+    '[{"questionId":"account_purpose","answer":"SAVINGS"},{"questionId":"monthly_income","answer":25000}]',
+  nidResult: '{"documentType":"NID","verified":true,"nidNumber":"1234567890"}',
+  customerInformation:
+    '{"fullName":"Ayesha Rahman","fatherName":"Karim","motherName":"Nasima","dateOfBirth":"1994-03-17","gender":"FEMALE","profession":"Teacher","monthlyIncome":45000,"sourceOfFunds":"Salary","presentAddress":"Dhaka","permanentAddress":"Dhaka"}',
+  accountType: '{"accountType":"SAVINGS"}',
+  accountInformation:
+    '{"currency":"BDT","initialDeposit":5000,"modeOfOperation":"SINGLE","statementPreference":"E_STATEMENT","smsAlert":true}',
+  nomineeInformation:
+    '[{"fullName":"Karim Rahman","relationship":"Father","dateOfBirth":"1960-01-01","nidOrBirthCertificateNo":"1234567891","address":"Dhaka","sharePercentage":100,"guardianName":"","guardianRelationship":""}]',
+  serviceEnrollment:
+    '{"internetBanking":true,"mobileBanking":true,"debitCard":true,"smsBanking":false,"eStatement":true,"termsAccepted":true}',
   decision: null,
   trail: [],
   submittedAt: '2026-12-01T10:00:00Z',
