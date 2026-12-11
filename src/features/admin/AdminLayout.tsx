@@ -1,7 +1,12 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from '@/i18n';
 import { useStaffStore } from '@/stores/staffStore';
-import { canOpenPlatform, canOpenTenant, STAFF_ROLES } from '@/auth/landingFor';
+import {
+  canManageTenantSettings,
+  canOpenPlatform,
+  canOpenTenant,
+  STAFF_ROLES,
+} from '@/auth/landingFor';
 import { AdminNav } from '@/features/admin/AdminNav';
 
 /**
@@ -40,6 +45,12 @@ export function AdminLayout() {
   const platformAllowed = canOpenPlatform(roles);
   const tenantAllowed = canOpenTenant(roles);
 
+  // THE SETTINGS ARE NARROWER THAN THE CONSOLE. A platform administrator may open the
+  // tenant console — they manage every bank — but they may NOT change what ONE bank's
+  // customers are asked for. That is the bank's own decision, and the API refuses the
+  // platform administrator on the route, so the navigation must not offer it either.
+  const settingsAllowed = canManageTenantSettings(roles);
+
   // NEITHER TIER. A MAKER or a CHECKER has no admin console at all, and the honest answer
   // is the reviewer queue — which is where a sign-in would have put them anyway.
   if (!platformAllowed && !tenantAllowed) {
@@ -48,7 +59,11 @@ export function AdminLayout() {
 
   return (
     <div className="flex min-h-[calc(100dvh-4rem)] flex-col lg:flex-row">
-      <AdminNav platformAllowed={platformAllowed} tenantAllowed={tenantAllowed} />
+      <AdminNav
+        platformAllowed={platformAllowed}
+        tenantAllowed={tenantAllowed}
+        settingsAllowed={settingsAllowed}
+      />
 
       <div className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-6xl">

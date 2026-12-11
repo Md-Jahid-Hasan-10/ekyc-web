@@ -75,6 +75,11 @@ const PlatformTenantsPage = lazy(() => import('@/features/admin/PlatformTenantsP
  */
 const TenantStaffPage = lazy(() => import('@/features/admin/TenantStaffPage'));
 
+/**
+ * The tenant admin's KYC-steps setting — which steps the bank's customers are asked for.
+ */
+const KycStepsPage = lazy(() => import('@/features/admin/KycStepsPage'));
+
 /** The three auth pages. Small, so they are not lazy — a failed login is not a slow load. */
 import { LoginPage } from '@/auth/LoginPage';
 import { PasswordSetPage } from '@/auth/PasswordSetPage';
@@ -274,6 +279,25 @@ export const routes: RouteObject[] = [
             element: (
               <Suspense fallback={<RouteFallback />}>
                 <TenantStaffPage />
+              </Suspense>
+            ),
+          },
+          {
+            // THE TENANT ADMINISTRATOR'S KYC-STEPS SETTING.
+            //
+            // <p><strong>IT IS UNDER THE TENANT TIER, BECAUSE IT IS THE TENANT'S
+            // DECISION.</strong> The platform admin onboards banks; what ONE bank's
+            // customers are asked is that bank's own decision. So the route lives with
+            // the tenant's own pages rather than with the platform's.
+            //
+            // <p><strong>AND IT IS A LEAF, NOT A LAYOUT.</strong> The {@code admin/*}
+            // splat would match this path even without a child, and the console would
+            // render its chrome with an empty outlet — a page that looks alive and shows
+            // nothing. So the route names its own element.
+            path: 'tenant/kyc-steps',
+            element: (
+              <Suspense fallback={<RouteFallback />}>
+                <KycStepsPage />
               </Suspense>
             ),
           },

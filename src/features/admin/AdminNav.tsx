@@ -9,13 +9,20 @@ import { useStaffStore } from '@/stores/staffStore';
  * that would be refused is a broken promise, and the guards that refuse it are on the
  * server as well as here — so this is a convenience, not the enforcement. The enforcement
  * is the API's own role check.
+ *
+ * <p><strong>AND THE SETTINGS LINK IS NARROWER THAN THE STAFF LINK.</strong> A platform
+ * administrator may open the tenant console — they manage every bank — but they may NOT
+ * change what ONE bank's customers are asked for. So the two links are separate switches
+ * and not one "the tenant console is available" switch.
  */
 export function AdminNav({
   platformAllowed,
   tenantAllowed,
+  settingsAllowed,
 }: {
   platformAllowed: boolean;
   tenantAllowed: boolean;
+  settingsAllowed: boolean;
 }) {
   const { t } = useTranslation();
   const email = useStaffStore((state) => state.email);
@@ -56,6 +63,23 @@ export function AdminNav({
               }
             >
               {t('admin.nav.staff')}
+            </NavLink>
+          </li>
+        ) : null}
+
+        {settingsAllowed ? (
+          <li>
+            <NavLink
+              to="/admin/tenant/kyc-steps"
+              className={({ isActive }) =>
+                `block rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  isActive
+                    ? 'bg-brand-50 text-brand-800'
+                    : 'text-ink-700 hover:bg-ink-100'
+                }`
+              }
+            >
+              {t('admin.nav.kycSteps')}
             </NavLink>
           </li>
         ) : null}

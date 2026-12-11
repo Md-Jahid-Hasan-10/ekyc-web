@@ -95,3 +95,26 @@ export function canOpenTenant(roles: string[]): boolean {
 export function canOpenReview(roles: string[]): boolean {
   return roles.length > 0;
 }
+
+/**
+ * Whether the roles may change the tenant's own settings.
+ *
+ * <p><strong>TENANT ADMINISTRATOR ONLY, AND NOT THE PLATFORM ADMINISTRATOR.</strong>
+ *
+ * <p>{@link canOpenTenant} lets the platform administrator in as well, and for MOST of
+ * the tenant console that is right: onboarding a bank and then not being able to
+ * configure it would be strange. But this setting is different in kind — what ONE
+ * bank's customers are asked is that bank's decision, and a platform administrator who
+ * could make it could weaken a bank's identity checks without the bank knowing.
+ *
+ * <p>So this is a separate predicate rather than a wider one, and the API refuses the
+ * platform administrator on the route too. The two have to agree: a link the console
+ * shows and a route the server refuses is a broken promise, and a link the console
+ * hides and a route the server allows is a page nobody can reach.
+ *
+ * @param roles the roles the user holds
+ * @returns true when they may
+ */
+export function canManageTenantSettings(roles: string[]): boolean {
+  return roles.includes(STAFF_ROLES.tenantAdmin);
+}

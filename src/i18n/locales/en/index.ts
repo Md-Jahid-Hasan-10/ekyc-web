@@ -265,7 +265,6 @@ export const en: MessageTree = {
       */
       questionnaireAnswer: 'Answer',
       nidResult: 'National identity card',
-      noNidResult: 'No identity card result was recorded.',
       /*
         THE IDENTITY CARD'S STATUS.
 
@@ -358,6 +357,7 @@ export const en: MessageTree = {
       tenants: 'All banks',
       staff: 'Staff',
       review: 'Review queue',
+      kycSteps: 'KYC steps',
     },
 
     tenants: {
@@ -428,6 +428,69 @@ export const en: MessageTree = {
         'This is the last administrator of the bank. Appoint another administrator before removing this one.',
       roleAdminNote:
         'A bank administrator can hire and remove staff. Appoint one before removing the last one.',
+    },
+
+    /*
+     * THE KYC-STEPS SETTING.
+     *
+     * <p><strong>THE TENANT CHOOSES WHICH STEPS RUN; THE ORDER IS FIXED.</strong> So
+     * this page is a list of switches, and the copy says so — a bank administrator
+     * reading "you can turn steps off" and then finding they can also reorder them
+     * would be a promise the platform does not keep.
+     */
+    kycSteps: {
+      heading: 'KYC steps',
+      intro:
+        'Choose which steps your customers are asked for. The order of the steps never changes.',
+      required: 'Required',
+      requiredNote:
+        'The mobile number is how we reach the customer and how they come back to their application, so this step is always on.',
+      save: 'Save the steps',
+      saveNote:
+        'New customers will see these steps. Customers already in progress keep their current steps.',
+      saved: 'The steps were saved',
+      savedBody:
+        'New customers will see these steps. Customers already in progress keep their current steps.',
+      loadFailed: 'The steps could not be loaded.',
+      saveFailed: 'The steps could not be saved.',
+      /*
+       * THE TWO REFUSALS THE PAGE EXPLAINS IN ITS OWN WORDS.
+       *
+       * The API refuses with `client.mandatory_kyc_step_missing` and
+       * `client.unknown_kyc_step`. The server's sentences are in English, and this page
+       * is not — so each refusal gets its own sentence here.
+       */
+      mandatoryMissing: 'The mobile number verification step must stay on.',
+      unknownStep: 'One of the steps is not one the platform offers.',
+      /*
+       * THE PHONE-ONLY JOURNEY.
+       *
+       * A bank that switches everything else off gets a journey that verifies a mobile
+       * number and nothing else. That is the bank's decision to make, so the page does
+       * not refuse it — it says what it means.
+       */
+      phoneOnlyTitle: 'Only the mobile number will be verified',
+      phoneOnlyBody:
+        'With every other step switched off, the customer is asked for nothing but their mobile number. You may save this, but the application will carry no other information.',
+      /*
+       * WHAT EACH STEP ACTUALLY ASKS THE CUSTOMER FOR.
+       */
+      descriptions: {
+        PHONE_OTP:
+          'We send a verification code to the customer’s mobile number and read back the answer.',
+        BRANCH_DETAILS: 'The customer chooses the branch their application is filed under.',
+        NID_VERIFICATION:
+          'The customer photographs their national identity card, and we read the details off it.',
+        CUSTOMER_INFORMATION:
+          'The customer gives their name, their parents’ names, their date of birth and their address.',
+        ACCOUNT_TYPE: 'The customer chooses what kind of account they are opening.',
+        ACCOUNT_INFORMATION:
+          'The customer gives the currency, the opening deposit, the mode of operation and the statements they want.',
+        NOMINEE_INFORMATION:
+          'The customer nominates the people who may inherit the balance.',
+        SERVICE_ENROLLMENT:
+          'The customer chooses the services on the account and accepts the terms.',
+      },
     },
   },
 

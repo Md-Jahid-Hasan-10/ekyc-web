@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import {
+  canManageTenantSettings,
+  canOpenPlatform,
+  canOpenReview,
+  canOpenTenant,
+  landingFor,
+  LANDINGS,
+  STAFF_ROLES,
+} from './landingFor';
+
+/**
+ * THE ROLE MAP AND THE ROUTES IT GUARDS.
+ *
+ * <p><strong>WHY THESE PREDICATES ARE TESTED AND NOT JUST USED.</strong> Each one is a
+ * promise about what a role may do, and each one has a matching refusal on the server.
+ * A predicate that is WIDER than the server's check offers a link the API will refuse —
+ * a broken promise. A predicate that is NARROWER hides a page the user may open — a page
+ * nobody can reach. So the width of each predicate is the thing being pinned here.
+ */
+describe('where a staff user lands', () => {
+  it('sends a platform admin to the platform console', () => {
+    expect(landingFor([STAFF_ROLES.platformAdmin])).toBe(LANDINGS.platform);
+  });
+
+  it('sends a tenant admin to the tenant console', () => {
+    expect(landingFor([STAFF_ROLES.tenantAdmin])).toBe(LANDINGS.tenant);
+  });
+
+  it('sends a maker and a checker to the reviewer queue', () => {
+    expect(landingFor([STAFF_ROLES.maker])).toBe(LANDINGS.review);
+    expect(landingFor([STAFF_ROLES.checker])).toBe(LANDINGS.review);
+  });
+
+  it('prefers the platform console when a user holds BOTH administrative roles', () => {
+    // A platform admin is anchored at a tenant, but their scope is every bank. If the
+    // tenant console were checked first, a user holding both roles would land in one
+    // bank's console and never see the platform one.
+    expect(landingFor([STAFF_ROLES.platformAdmin, STAFF_ROLES.tenantAdmin])).toBe(
+      LANDINGS.platform,
+    );
+  });
+});
+
+describe('who may open the platform console', () => {
+  it('lets the platform admin in', () => {
+    expect(canOpenPlatform([STAFF_ROLES.platformAdmin])).toBe(true);
+  });
+
+  it('refuses a tenant admin, a maker and a checker', () => {
+    expect(canOpenPlatform([STAFF_ROLES.tenantAdmin])).toBe(false);
+    expect(canOpenPlatform([STAFF_ROLES.maker])).toBe(false);
+    expect(canOpenPlatform([STAFF_ROLES.checker])).toBe(false);
+    expect(canOpenPlatform([])).toBe(false);
+  });
+});
+
+describe('who may open the tenant console', () => {
+  it('lets the tenant admin in', () => {
+    expect(canOpenTenant([STAFF_ROLES.tenantAdmin])).toBe(true);
+  });
+
+  it('lets the platform admin in too', () => {
+    // A platform admin manages every bank, and the tenant console is how a bank's
+    // settings are reached. Refusing it would mean the platform admin could onboard a
+    // bank and then not configure it.
+    expect(canOpenTenant([STAFF_ROLES.platformAdmin])).toBe(true);
+  });
+
+  it('refuses a maker, a checker and a user with no role', () => {
+    expect(canOpenTenant([STAFF_ROLES.maker])).toBe(false);
+    expect(canOpenTenant([STAFF_ROLES.checker])).toBe(false);
+    expect(canOpenTenant([])).toBe(false);
+  });
+});
+
+describe('who may change the tenant\'s own settings', () => {
+  it('lets the TENANT ADMIN in', () => {
+    expect(canManageTenantSettings([STAFF_ROLES.tenantAdmin])).toBe(true);
+  });
+
+  it('refuses the PLATFORM ADMIN', () => {
+    // THE BREAK: the platform administrator being let in here. The platform admin
+    // onboards banks, but what ONE bank's customers are asked is that bank's own
+    // decision — and the API refuses the platform administrator on this route. So this
+    // predicate has to be NARROWER than canOpenTenant, or the console would offer a
+    // link the server refuses.
+    expect(canManageTenantSettings([STAFF_ROLES.platformAdmin])).toBe(false);
+  });
+
+  it('refuses a maker, a checker and a user with no role', () => {
+    expect(canManageTenantSettings([STAFF_ROLES.maker])).toBe(false);
+    expect(canManageTenantSettings([STAFF_ROLES.checker])).toBe(false);
+    expect(canManageTenantSettings([])).toBe(false);
+  });
+
+  it('is NARROWER than the tenant console, on purpose', () => {
+    // The two predicates disagree for exactly one role, and that disagreement is the
+    // design: the console is a place the platform admin may go, the settings are a
+    // decision the platform admin may not make.
+    expect(canOpenTenant([STAFF_ROLES.platformAdmin])).toBe(true);
+    expect(canManageTenantSettings([STAFF_ROLES.platformAdmin])).toBe(false);
+  });
+});
+
+describe('who may open the reviewer queue', () => {
+  it('lets every role in', () => {
+    // A platform admin and a tenant admin are staff too, and an admin who is asked to
+    // look at a case should be able to.
+    expect(canOpenReview([STAFF_ROLES.platformAdmin])).toBe(true);
+    expect(canOpenReview([STAFF_ROLES.tenantAdmin])).toBe(true);
+    expect(canOpenReview([STAFF_ROLES.maker])).toBe(true);
+    expect(canOpenReview([STAFF_ROLES.checker])).toBe(true);
+  });
+
+  it('refuses a user with no role at all', () => {
+    expect(canOpenReview([])).toBe(false);
+  });
+});

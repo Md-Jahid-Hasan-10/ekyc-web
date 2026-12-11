@@ -363,4 +363,152 @@ describe('the case detail', () => {
       expect(text).toContain('SAVINGS');
     });
   });
+
+  /*
+    THE STEP SECTIONS AND THE STEPS A TENANT HAS SWITCHED OFF.
+
+    <p><strong>WHAT IS BEING PROVEN HERE.</strong> A tenant administrator chooses which
+    steps their customers are asked for, so a bank that has switched the nomination step
+    off produces cases with no nominations in them. A heading reading "Nominee
+    information" over "No nominations were recorded" tells the reviewer that something is
+    MISSING — and nothing is missing, because the bank never asked. That is a false alarm
+    on every case of a bank that has switched the step off.
+
+    <p>So a section with nothing in it is not rendered at all.
+
+    <p><strong>AND THE OTHER HALF, WHICH IS THE ONE THAT MATTERS MOST.</strong> An old
+    application keeps its data, and the bank may have switched the step off since. The
+    section must still be there for that case — the reviewer's obligation to read what
+    the customer gave has not gone away with the bank's setting. The guard is therefore
+    on the DATA and never on the bank's current configuration.
+   */
+  describe('the step sections', () => {
+    it('is NOT shown at all for a step the bank did not ask for', () => {
+      render(
+        <I18nProvider initialLocale="en">
+          <ReviewCaseDetail
+            record={{ ...A_RECORD, nomineeInformation: null }}
+            reasonCodes={REASON_CODES}
+            onApprove={vi.fn()}
+            onReject={vi.fn()}
+            isSubmitting={false}
+            notice={null}
+            error={null}
+          />
+        </I18nProvider>,
+      );
+
+      const text = document.body.textContent ?? '';
+
+      // NEITHER THE HEADING NOR THE "NOTHING RECORDED" LINE.
+      expect(text).not.toContain('Nominees');
+      expect(text).not.toContain('No nominations were recorded');
+    });
+
+    it('is not shown for a step whose value is blank', () => {
+      render(
+        <I18nProvider initialLocale="en">
+          <ReviewCaseDetail
+            record={{ ...A_RECORD, accountType: '   ' }}
+            reasonCodes={REASON_CODES}
+            onApprove={vi.fn()}
+            onReject={vi.fn()}
+            isSubmitting={false}
+            notice={null}
+            error={null}
+          />
+        </I18nProvider>,
+      );
+
+      expect(document.body.textContent ?? '').not.toContain('Account type');
+    });
+
+    it('is not shown for a step whose value holds no readable fact', () => {
+      // A step that WAS asked for and whose answer was empty can arrive as an empty
+      // object. A test on the raw string would call that "there is something here" and
+      // render a heading over an empty message.
+      render(
+        <I18nProvider initialLocale="en">
+          <ReviewCaseDetail
+            record={{ ...A_RECORD, serviceEnrollment: '{}' }}
+            reasonCodes={REASON_CODES}
+            onApprove={vi.fn()}
+            onReject={vi.fn()}
+            isSubmitting={false}
+            notice={null}
+            error={null}
+          />
+        </I18nProvider>,
+      );
+
+      expect(document.body.textContent ?? '').not.toContain('Services and terms');
+    });
+
+    it('is NOT shown for a case with no identity card result', () => {
+      render(
+        <I18nProvider initialLocale="en">
+          <ReviewCaseDetail
+            record={{ ...A_RECORD, nidResult: null }}
+            reasonCodes={REASON_CODES}
+            onApprove={vi.fn()}
+            onReject={vi.fn()}
+            isSubmitting={false}
+            notice={null}
+            error={null}
+          />
+        </I18nProvider>,
+      );
+
+      const text = document.body.textContent ?? '';
+      expect(text).not.toContain('National identity card');
+    });
+
+    it('IS shown for an OLD case that has the data, even if the bank has since stopped asking', () => {
+      // THE CONTROL CASE. The bank's current setting is NOT consulted — only the data is.
+      // An old application keeps its nominations, and the reviewer must still see them.
+      renderDetail();
+
+      const text = document.body.textContent ?? '';
+
+      expect(text).toContain('Nominees');
+      expect(text).toContain('Karim Rahman');
+    });
+
+    it('shows the NOMINEE\'S FIELDS, not an empty label and a dash', () => {
+      // THE DEFECT THIS PINS.
+      //
+      // The nominees are a LIST of people, and each person has named fields. The
+      // list-shaped reader was built for the QUESTIONNAIRE, whose elements are answers
+      // to questions — so it read each element's `answer` and left the rest of the
+      // object behind. A nominee has no `answer`: the reader produced an entry with an
+      // EMPTY key and the object as its value, and the block rendered that as an empty
+      // label and a dash.
+      //
+      // So the reviewer saw the heading "Nominees" and then "— —". The nominees' names,
+      // their relationship and their shares were NEVER SHOWN — and the reviewer was
+      // being asked to decide a case whose inheritance information they could not read.
+      renderDetail();
+
+      const text = document.body.textContent ?? '';
+
+      expect(text).toContain('fullName');
+      expect(text).toContain('Karim Rahman');
+      expect(text).toContain('relationship');
+      expect(text).toContain('Father');
+      expect(text).toContain('sharePercentage');
+    });
+
+    it('still shows every section a full case has', () => {
+      renderDetail();
+
+      const text = document.body.textContent ?? '';
+
+      expect(text).toContain("Customer's information");
+      expect(text).toContain('Account type');
+      expect(text).toContain('Account information');
+      expect(text).toContain('Nominees');
+      expect(text).toContain('Services');
+      expect(text).toContain('National identity card');
+    });
+  });
 });

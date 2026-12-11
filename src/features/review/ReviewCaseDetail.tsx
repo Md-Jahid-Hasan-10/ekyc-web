@@ -195,30 +195,37 @@ export function ReviewCaseDetail(props: ReviewCaseDetailProps) {
         identity check was BYPASSED — that is a materially different case from one where
         the card was read and came back clean. A payload with no fields looks the same
         either way, so the status is carried explicitly and shown as its own fact.
+
+        <p><strong>AND WHY THE WHOLE SECTION IS HIDDEN WHEN THERE WAS NO CARD RESULT.</strong>
+        A bank that has switched the identity check off produces cases with no card
+        result in them, and a heading reading "Identity card result" over "No identity
+        card result was recorded" tells the reviewer that something is missing when
+        nothing was asked for. The same rule the other step sections follow: a section
+        with nothing in it is not rendered.
       */}
-      <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
-        {t('review.detail.nidResult')}
-      </h3>
-      <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
-        <Fact
-          label={t('review.detail.nidStatus')}
-          value={nidStatus(record.nidResult, t)}
-        />
-      </dl>
-      {record.nidResult === null || record.nidResult.trim() === '' ? (
-        <p className="text-ink-600">{t('review.detail.noNidResult')}</p>
-      ) : (
-        <ul className="flex flex-col gap-1">
-          {readEntries(record.nidResult)
-            .filter((entry) => entry.key !== 'bypassed')
-            .map((entry, index) => (
-              <li key={`${entry.key}-${index}`}>
-                <span className="font-medium text-ink-800">{entry.key}</span>
-                <span className="text-ink-600"> — {entry.value}</span>
-              </li>
-            ))}
-        </ul>
-      )}
+      {hasFacts(record.nidResult) ? (
+        <>
+          <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+            {t('review.detail.nidResult')}
+          </h3>
+          <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
+            <Fact
+              label={t('review.detail.nidStatus')}
+              value={nidStatus(record.nidResult, t)}
+            />
+          </dl>
+          <ul className="flex flex-col gap-1">
+            {readEntries(nidResultText(record.nidResult))
+              .filter((entry) => entry.key !== 'bypassed')
+              .map((entry, index) => (
+                <li key={`${entry.key}-${index}`}>
+                  <span className="font-medium text-ink-800">{entry.key}</span>
+                  <span className="text-ink-600"> — {entry.value}</span>
+                </li>
+              ))}
+          </ul>
+        </>
+      ) : null}
 
       {/*
         THE ACCOUNT-OPENING FACTS.
@@ -233,46 +240,83 @@ export function ReviewCaseDetail(props: ReviewCaseDetailProps) {
         nominations and another that does not produce different records — a null field
         reads as "not asked", which is true, and a reviewer can tell the difference
         between "no nomination was given" and "no nomination was asked for".
+
+        <p><strong>AND WHY A SECTION WITH NOTHING IN IT IS HIDDEN ENTIRELY — HEADING AND
+        BODY TOGETHER.</strong> A tenant administrator chooses which steps their
+        customers are asked for, so a bank that does not ask for nominations produces
+        cases with no nominations in them. A heading reading "Nominee information" over
+        "No nominations were recorded" tells the reviewer that something is MISSING — and
+        nothing is missing. The bank never asked. That is a false alarm on every case of
+        a bank that has switched the step off, and a reviewer who sees it learns to
+        distrust the page.
+
+        <p>So a section with no data in it is not rendered at all — the same rule the
+        retired questionnaire already follows, above.
+
+        <p><strong>AND WHY THE GUARD IS ON THE DATA, NOT ON THE BANK'S CURRENT
+        SETTING.</strong> An application the bank opened while the step was still part of
+        the journey keeps its data, and the bank may have switched the step off since.
+        The guard must therefore ask "is there anything in this field?" and NOT "does this
+        bank still ask for this step?" — otherwise an old application would lose its
+        nominees from the reviewer's screen, and the reviewer's obligation to read them
+        would have gone away without anybody deciding it should.
       */}
-      <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
-        {t('review.detail.customerInformation')}
-      </h3>
-      <FactBlock
-        json={record.customerInformation}
-        emptyMessage={t('review.detail.noCustomerInformation')}
-      />
+      {hasFacts(record.customerInformation) ? (
+        <>
+          <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+            {t('review.detail.customerInformation')}
+          </h3>
+          <FactBlock
+            json={record.customerInformation}
+            emptyMessage={t('review.detail.noCustomerInformation')}
+          />
+        </>
+      ) : null}
 
-      <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
-        {t('review.detail.accountType')}
-      </h3>
-      <FactBlock
-        json={record.accountType}
-        emptyMessage={t('review.detail.noAccountType')}
-      />
+      {hasFacts(record.accountType) ? (
+        <>
+          <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+            {t('review.detail.accountType')}
+          </h3>
+          <FactBlock json={record.accountType} emptyMessage={t('review.detail.noAccountType')} />
+        </>
+      ) : null}
 
-      <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
-        {t('review.detail.accountInformation')}
-      </h3>
-      <FactBlock
-        json={record.accountInformation}
-        emptyMessage={t('review.detail.noAccountInformation')}
-      />
+      {hasFacts(record.accountInformation) ? (
+        <>
+          <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+            {t('review.detail.accountInformation')}
+          </h3>
+          <FactBlock
+            json={record.accountInformation}
+            emptyMessage={t('review.detail.noAccountInformation')}
+          />
+        </>
+      ) : null}
 
-      <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
-        {t('review.detail.nomineeInformation')}
-      </h3>
-      <FactBlock
-        json={record.nomineeInformation}
-        emptyMessage={t('review.detail.noNomineeInformation')}
-      />
+      {hasFacts(record.nomineeInformation) ? (
+        <>
+          <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+            {t('review.detail.nomineeInformation')}
+          </h3>
+          <FactBlock
+            json={record.nomineeInformation}
+            emptyMessage={t('review.detail.noNomineeInformation')}
+          />
+        </>
+      ) : null}
 
-      <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
-        {t('review.detail.serviceEnrollment')}
-      </h3>
-      <FactBlock
-        json={record.serviceEnrollment}
-        emptyMessage={t('review.detail.noServiceEnrollment')}
-      />
+      {hasFacts(record.serviceEnrollment) ? (
+        <>
+          <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+            {t('review.detail.serviceEnrollment')}
+          </h3>
+          <FactBlock
+            json={record.serviceEnrollment}
+            emptyMessage={t('review.detail.noServiceEnrollment')}
+          />
+        </>
+      ) : null}
 
       <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
         {t('review.detail.reviewers')}
@@ -432,6 +476,61 @@ function Fact({ label, value }: { label: string; value: string }) {
 }
 
 /**
+ * Whether a fact holds anything a reviewer could read.
+ *
+ * <p><strong>WHY THE TEST IS ON THE PARSED ENTRIES AND NOT ON THE RAW STRING.</strong> A
+ * field can be present and still carry nothing: the record's own writer stores null for
+ * a step that was not asked for, but a step that WAS asked for and whose answer was
+ * empty can also arrive as an empty or null-bearing object. A test on the raw string
+ * would call that "there is something here" and render a heading over an empty message
+ * — the very thing this guard exists to prevent.
+ *
+ * <p>So the question is the one the reviewer is really asking: is there a fact in here?
+ *
+ * <p><strong>AND WHY IT IS ABOUT THE DATA ALONE.</strong> The tenant's current setting
+ * is not consulted, and must not be. An application the bank opened while the step was
+ * still part of the journey keeps its data, and the bank may have switched the step off
+ * since — and the reviewer's obligation to read what the customer gave has not gone away
+ * with the bank's setting.
+ *
+ * @param json the fact, as the API carried it
+ * @returns true when the fact holds at least one readable entry
+ */
+function hasFacts(json: string | null | undefined): boolean {
+  if (json === null || json === undefined || json.trim() === '') {
+    return false;
+  }
+
+  // THE LIST-SHAPED FACTS ARE JUDGED BY THE SAME READER THAT RENDERS THEM. A list of
+  // people is read field by field, so the question "is there anything in here?" has to
+  // be asked of the people — not of the questionnaire-shaped reader, which reads an
+  // element's `answer` and would report a nominee list as having no answer at all.
+  const people = readPeople(json);
+
+  if (people !== null) {
+    return people.some((person) => person.length > 0);
+  }
+
+  return readEntries(json).some((entry) => entry.key !== '' || entry.value !== '');
+}
+
+/**
+ * The NID result, narrowed to a string.
+ *
+ * <p><strong>THE NARROWING IS DONE HERE, NOT AT THE CALL SITE.</strong> {@link hasFacts}
+ * answers "is there anything in this field?", and TypeScript cannot see that answering
+ * yes means the field is a string. So the two are used together: the guard decides
+ * whether to render the section, and this function hands the renderer a value it can
+ * read without a null check.
+ *
+ * @param json the card result, as the API carried it
+ * @returns the card result, or an empty string when there is none
+ */
+function nidResultText(json: string | null | undefined): string {
+  return json ?? '';
+}
+
+/**
  * One of the account-opening facts, unpacked.
  *
  * <p><strong>WHY A BLOCK AND NOT A ROW IN THE FACTS TABLE.</strong> The five facts are
@@ -439,6 +538,22 @@ function Fact({ label, value }: { label: string; value: string }) {
  * nominees and the next may name one, and the customer information has thirteen fields
  * while the account type has one. A fixed two-column table cannot hold a list of
  * nominees at all, so each fact gets a block that renders whatever fields it holds.
+ *
+ * <p><strong>AND WHY A LIST-SHAPED FACT IS UNPACKED FIELD BY FIELD.</strong> The
+ * nominees are a LIST of people, and each person has named fields — a name, a
+ * relationship, a share. The list-shaped reader is built for the QUESTIONNAIRE, whose
+ * elements are answers to questions, so it reads each element's {@code answer} and
+ * leaves the rest of the object behind. A nominee has no {@code answer}: the reader
+ * produced an entry with an EMPTY key and the object as its value, and the block
+ * rendered that as an empty label and a dash — so the reviewer saw the heading
+ * "Nominees" and then "— —", and the nominees' names, their relationship and their
+ * shares were NEVER SHOWN. The reviewer was asked to decide a case whose inheritance
+ * information they could not read.
+ *
+ * <p>So a fact that is a list of OBJECTS is unpacked here, one person at a time, and
+ * each person's named fields are shown. A fact that is a list of ANSWERS — the
+ * questionnaire's shape — keeps the questionnaire reader's handling, because there the
+ * key IS the question and the value IS the answer.
  *
  * <p><strong>AND WHY AN ABSENT FACT SAYS SO RATHER THAN SHOWING NOTHING.</strong> A
  * reviewer looking at an empty area cannot tell "not asked" from "the data is missing".
@@ -451,6 +566,31 @@ function FactBlock({ json, emptyMessage }: { json: string | null | undefined; em
   // whole queue page down with it.
   if (json === null || json === undefined || json.trim() === '') {
     return <p className="text-ink-600">{emptyMessage}</p>;
+  }
+
+  const people = readPeople(json);
+
+  if (people !== null) {
+    if (people.length === 0) {
+      return <p className="text-ink-600">{emptyMessage}</p>;
+    }
+
+    return (
+      <ul className="flex flex-col gap-3">
+        {people.map((person, index) => (
+          <li key={index}>
+            <ul className="flex flex-col gap-1">
+              {person.map((entry) => (
+                <li key={entry.key}>
+                  <span className="font-medium text-ink-800">{entry.key}</span>
+                  <span className="text-ink-600"> — {entry.value}</span>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    );
   }
 
   const entries = readEntries(json).filter((entry) => entry.key !== '' || entry.value !== '');
@@ -469,6 +609,51 @@ function FactBlock({ json, emptyMessage }: { json: string | null | undefined; em
       ))}
     </ul>
   );
+}
+
+/**
+ * The people in a list-shaped fact, one list of fields each.
+ *
+ * <p><strong>NULL MEANS "THIS IS NOT A LIST OF PEOPLE".</strong> The distinction matters:
+ * the questionnaire is also a list, but its elements are ANSWERS — a question id and an
+ * answer — and it is read by the question-shaped reader. A list of objects with named
+ * fields is a list of people, and it is read here.
+ *
+ * @param json the fact, as the API carried it
+ * @returns each person's fields, or null when the fact is not a list of people
+ */
+function readPeople(json: string): Entry[][] | null {
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    return null;
+  }
+
+  if (!Array.isArray(parsed)) {
+    return null;
+  }
+
+  const people: Entry[][] = [];
+
+  for (const item of parsed) {
+    if (item === null || typeof item !== 'object' || Array.isArray(item)) {
+      // NOT A PERSON. The list is a list of answers, or of plain values — the
+      // questionnaire's shape — so it is left to the other reader.
+      return null;
+    }
+
+    const record = item as Record<string, unknown>;
+
+    people.push(
+      Object.entries(record)
+        .filter(([key, value]) => key !== '' && value !== null && value !== undefined && value !== '')
+        .map(([key, value]) => ({ key, value: stringify(value) })),
+    );
+  }
+
+  return people;
 }
 
 /**

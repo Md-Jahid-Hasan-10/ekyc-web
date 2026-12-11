@@ -262,3 +262,69 @@ export async function inviteStaffInBulk(
     auth: 'staff',
   });
 }
+
+/**
+ * One step of the customer journey, as the tenant admin's settings page shows it.
+ */
+export interface KycStep {
+  /** The step's id — the platform's own vocabulary, e.g. {@code PHONE_OTP}. */
+  id: string;
+  /** What the step is called. */
+  displayName: string;
+  /** Its position in the fixed journey, zero-based. */
+  order: number;
+  /** Whether the tenant asks its customers for this step. */
+  enabled: boolean;
+  /** Whether the tenant may switch this step off. */
+  mandatory: boolean;
+}
+
+/**
+ * The tenant's KYC-steps setting.
+ *
+ * <p><strong>ALL EIGHT STEPS ARE ALWAYS IN THE RESPONSE, ON OR OFF.</strong> The console
+ * has to show every step so a tenant administrator can switch one back on — a response
+ * carrying only the enabled steps could not be rendered as a list of switches.
+ */
+export interface KycStepsSetting {
+  /** The eight steps, in the fixed order. */
+  steps: KycStep[];
+}
+
+/**
+ * Reads the calling tenant's KYC-steps setting.
+ *
+ * <p><strong>THE TENANT IS THE JWT'S CLAIM.</strong> There is no tenant parameter and
+ * there is no request body — the API takes the bank from the token and the setting it
+ * returns is that bank's.
+ */
+export async function getKycSteps(
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body'>> = {},
+): Promise<KycStepsSetting> {
+  return apiRequest<KycStepsSetting>({
+    ...options,
+    path: '/dashboard/v1/settings/kyc-steps',
+    method: 'GET',
+    auth: 'staff',
+  });
+}
+
+/**
+ * Replaces the calling tenant's KYC-steps setting.
+ *
+ * <p><strong>THE LIST IS THE ENABLED STEPS.</strong> It is not a set of switches — it is
+ * the whole journey, so a step missing from the list is a step the tenant no longer
+ * asks for. {@code PHONE_OTP} must be in it; the API refuses the change otherwise.
+ */
+export async function updateKycSteps(
+  enabledSteps: string[],
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body'>> = {},
+): Promise<KycStepsSetting> {
+  return apiRequest<KycStepsSetting>({
+    ...options,
+    path: '/dashboard/v1/settings/kyc-steps',
+    method: 'PUT',
+    body: { enabledSteps },
+    auth: 'staff',
+  });
+}
