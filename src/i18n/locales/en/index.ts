@@ -233,7 +233,6 @@ export const en: MessageTree = {
       customer: 'Customer record',
       customerReference: 'Customer reference',
       status: 'Status',
-      riskGrade: 'Risk grade',
       branch: 'Branch',
       phone: 'Phone',
       email: 'Email',
@@ -337,7 +336,42 @@ export const en: MessageTree = {
       LOW: 'Low',
       MEDIUM: 'Medium',
       HIGH: 'High',
-      CRITICAL: 'Critical',
+
+      /*
+        THE RISK SECTION.
+
+        <p><strong>THREE GRADES, NOT FOUR.</strong> The contract's RiskGrade is LOW,
+        MEDIUM and HIGH, and the database refuses any other value. There is no
+        CRITICAL — offering one in a filter would put a reviewer in front of a list
+        that can never be filled, and they would read the empty result as "there are
+        no critical cases".
+      */
+      sectionTitle: 'Risk',
+      loading: 'Loading the risk score…',
+      loadFailed: 'The risk score could not be loaded.',
+      unavailable: 'The risk score is not available.',
+      notScored: 'No risk score yet for this case.',
+      totalScore: 'Total score',
+      level: 'Risk level',
+      sourceLabel: 'Score source',
+      breakdownTitle: 'How the score was reached',
+      columnFactor: 'Factor',
+      columnValue: 'Customer value',
+      columnPoints: 'Points',
+      columnWeight: 'Weight',
+      columnSubtotal: 'Subtotal',
+      notCollected: 'Not collected',
+      matrixVersion: 'Scored under risk matrix version {version}.',
+      adjusted: 'Adjusted by a reviewer.',
+      adjustedFrom:
+        'The platform scored {originalGrade} ({originalScore}); the reviewer set {adjustedGrade}.',
+      reason: 'Reason',
+      adjustedBy: 'Changed by',
+      source: {
+        AUTOMATIC: 'Automatic (calculated on submit)',
+        ADJUSTED: 'Adjusted by a reviewer',
+        NOT_SCORED: 'Not scored',
+      },
     },
   },
 
@@ -358,6 +392,7 @@ export const en: MessageTree = {
       staff: 'Staff',
       review: 'Review queue',
       kycSteps: 'KYC steps',
+      riskMatrix: 'Risk matrix',
     },
 
     tenants: {
@@ -491,6 +526,71 @@ export const en: MessageTree = {
         SERVICE_ENROLLMENT:
           'The customer chooses the services on the account and accepts the terms.',
       },
+    },
+
+    /*
+     * THE TENANT ADMINISTRATOR'S RISK MATRIX.
+
+     * <p><strong>THE PAGE EXPLAINS THE RULES IN THE ADMIN'S OWN WORDS.</strong> The
+     * factor labels come from the server, in the tenant's own words; these are the
+     * instructions around them — what a weight is, what the bands are for, and what
+     * happens to the cases that already have a score.
+     */
+    riskMatrix: {
+      heading: 'Risk matrix',
+      intro:
+        'These are the rules your customers are judged by. A reviewer sees the score and the breakdown of how it was reached.',
+      version: 'You are editing version {version} of the matrix.',
+      weight: 'Weight',
+      missingPoints: 'Points for "not collected"',
+      missingPointsNote:
+        'What this factor is worth when the question was not asked — for example, because you have switched that step off.',
+      notCollectedBadge: 'Not collected',
+      columnAnswer: 'Answer',
+      columnPoints: 'Points',
+      columnGrade: 'Risk level',
+      columnFloor: 'From score',
+      valuesFor: 'The answers for {factor}',
+      thresholdsHeading: 'Risk levels',
+      thresholdsIntro:
+        'The score is divided between the levels by these starting points. Each one must be higher than the one above it.',
+      weightTotal: 'The weights add up to {total}. They must add up to 1.00.',
+      weightsMustAddUp:
+        'The weights must add up to 1.00. A matrix whose weights do not add up to one scores every customer against a different scale.',
+      thresholdsMustNotOverlap:
+        'The risk levels must start in order and must not overlap, or a score would fall into two levels at once.',
+      save: 'Save the matrix',
+      saveNote:
+        'Applications you have already received keep the score they were given. Only new applications are judged by these rules.',
+      saved: 'The risk matrix was saved',
+      savedBody:
+        'New applications will be scored with these rules. Applications you have already received keep the score and the breakdown they were given.',
+      reset: 'Reset to the default',
+      resetConfirm:
+        'Reset the matrix to the platform default? Your current points, weights and levels will be replaced.',
+      loadFailed: 'The risk matrix could not be loaded.',
+      saveFailed: 'The risk matrix could not be saved.',
+      resetFailed: 'The risk matrix could not be reset.',
+      /*
+       * THE SERVER'S REFUSALS, IN THE ADMIN'S OWN WORDS.
+       *
+       * The API refuses with `client.invalid_risk_weights`,
+       * `client.invalid_risk_thresholds`, `client.incomplete_risk_factor`,
+       * `client.invalid_risk_number`, `client.unknown_risk_factor`,
+       * `client.unknown_risk_value` and `client.invalid_risk_matrix`. The server's
+       * sentences are in English, and this page is not — so each refusal gets its own
+       * sentence here.
+       */
+      refusalWeights: 'The weights must add up to 1.',
+      refusalThresholds:
+        'The risk levels must start in order and must not overlap.',
+      refusalIncomplete:
+        'Every factor needs a "not collected" answer, so that a question you did not ask is worth what you say it is worth.',
+      refusalNumber:
+        'A weight cannot be below 0 or above 1, and points cannot be below 0 or above 100.',
+      refusalUnknown:
+        'One of the factors or answers is not one the platform offers.',
+      refusalMalformed: 'The matrix could not be read. Check that every field has a value.',
     },
   },
 

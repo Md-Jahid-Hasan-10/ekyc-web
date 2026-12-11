@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from '@/i18n';
 import type { ReviewRecord } from './reviewApi';
+import { RiskSection } from './RiskSection';
+import type { RiskScore } from './riskApi';
 
 /**
  * The case detail view and the decision flow.
@@ -37,6 +39,18 @@ export interface ReviewCaseDetailProps {
   notice: ReviewNotice | null;
   /** The error from the last decision, or null. */
   error: unknown;
+  /**
+   * The case's risk score, or null when it could not be fetched.
+   *
+   * <p><strong>OPTIONAL, AND DEFAULTED TO NOTHING.</strong> The risk is a separate
+   * concern from the decision flow, so a test that is about the decision does not have
+   * to know anything about it.
+   */
+  riskScore?: RiskScore | null;
+  /** Whether the risk score is still being fetched. */
+  riskIsLoading?: boolean;
+  /** The error from the risk fetch, or null. */
+  riskError?: unknown;
 }
 
 /**
@@ -59,7 +73,18 @@ export interface ReviewNotice {
  */
 export function ReviewCaseDetail(props: ReviewCaseDetailProps) {
   const { t } = useTranslation();
-  const { record, reasonCodes, onApprove, onReject, isSubmitting, notice, error } = props;
+  const {
+    record,
+    reasonCodes,
+    onApprove,
+    onReject,
+    isSubmitting,
+    notice,
+    error,
+    riskScore = null,
+    riskIsLoading = false,
+    riskError = null,
+  } = props;
 
   const [reasonCode, setReasonCode] = useState('');
   const [comment, setComment] = useState('');
@@ -97,16 +122,6 @@ export function ReviewCaseDetail(props: ReviewCaseDetailProps) {
       <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
         <Fact label={t('review.detail.customerReference')} value={record.customerReference} />
         <Fact label={t('review.detail.status')} value={t(`review.status.${record.status}`)} />
-        <Fact
-          label={t('review.detail.riskGrade')}
-          value={
-            record.riskGrade === null
-              ? '—'
-              : `${t(`review.risk.${record.riskGrade}`)}${
-                  record.riskScore === null ? '' : ` (${record.riskScore})`
-                }`
-          }
-        />
         <Fact label={t('review.detail.branch')} value={record.branchCode ?? '—'} />
         <Fact label={t('review.detail.phone')} value={record.phoneMasked ?? '—'} />
         <Fact
@@ -119,6 +134,22 @@ export function ReviewCaseDetail(props: ReviewCaseDetailProps) {
           value={record.verdict ?? t('review.detail.undecided')}
         />
       </dl>
+
+      {/*
+        THE RISK, WITH ITS BREAKDOWN.
+
+        <p><strong>IT SITS WITH THE CUSTOMER'S FACTS, BECAUSE IT IS ABOUT THE CUSTOMER.</strong>
+        A reviewer reads the score and its breakdown together with the particulars they
+        explain — the income band is the arithmetic behind the income row, and the
+        profession is the arithmetic behind the profession row. Putting the risk after
+        the facts would make the reviewer hold two screens in their head at once.
+
+        <p><strong>AND THE GRADE IS NOT ALSO IN THE SUMMARY ABOVE.</strong> It used to be,
+        and it was a duplicate: two places showing the same word, which is two places to
+        go out of date. The section is the one place the risk appears, and it carries
+        the score with it.
+      */}
+      <RiskSection score={riskScore} isLoading={riskIsLoading} error={riskError} />
 
       <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
         {t('review.detail.completedSteps')}

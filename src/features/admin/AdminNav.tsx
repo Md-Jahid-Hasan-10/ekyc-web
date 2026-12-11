@@ -84,6 +84,29 @@ export function AdminNav({
           </li>
         ) : null}
 
+        {settingsAllowed ? (
+          <li>
+            {/*
+              THE RISK MATRIX IS UNDER THE SAME SWITCH AS THE KYC STEPS, AND NOT A WIDER
+              ONE. Both are the tenant's own settings, and both belong to the tenant
+              administrator alone — the platform admin onboards banks but does not decide
+              what one bank's customers are judged by.
+            */}
+            <NavLink
+              to="/admin/tenant/risk-matrix"
+              className={({ isActive }) =>
+                `block rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  isActive
+                    ? 'bg-brand-50 text-brand-800'
+                    : 'text-ink-700 hover:bg-ink-100'
+                }`
+              }
+            >
+              {t('admin.nav.riskMatrix')}
+            </NavLink>
+          </li>
+        ) : null}
+
         <li>
           <NavLink
             to="/review"

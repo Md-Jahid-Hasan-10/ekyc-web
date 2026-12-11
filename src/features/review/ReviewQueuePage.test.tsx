@@ -127,6 +127,58 @@ const A_RECORD = {
 };
 
 /**
+ * The risk score, as the score route serves it.
+ *
+ * <p><strong>THE RISK IS FETCHED WHEN A CASE IS OPENED.</strong> The list carries a grade
+ * — one word, enough to sort by — and the score with its breakdown is read per case,
+ * because a queue of two hundred cases does not need two hundred breakdowns.
+ */
+const A_RISK_SCORE = {
+  score: 82.5,
+  grade: 'HIGH',
+  breakdown: [
+    {
+      factorCode: 'PROFESSION',
+      factorLabel: 'Profession',
+      customerValue: 'Teacher',
+      valueCode: 'TEACHER',
+      points: 40,
+      weight: 0.5,
+      subtotal: 20,
+      missing: false,
+    },
+  ],
+  matrixVersion: 1,
+  engineVersion: 'risk-engine-1.0.0',
+  source: 'AUTOMATIC',
+  evaluatedAt: '2026-12-01T10:00:05Z',
+  adjustment: null,
+};
+
+/**
+ * Answers the routes a reviewer drives the page through.
+ *
+ * <p><strong>THE RISK ROUTE IS ANSWERED, NOT FALLEN THROUGH.</strong> A stub that
+ * answers every URL with the list envelope would hand the risk section a list payload —
+ * and a section that trusted it would throw and blank the reviewer's screen. So the risk
+ * route gets its own answer, exactly as the server gives it.
+ *
+ * @param url the requested URL
+ * @returns the answer, or null when the caller has something else to say
+ */
+function answerFor(url: string): Response | null {
+  const target = String(url);
+
+  if (target.includes('/dashboard/v1/reviews/risk/')) {
+    return envelope(A_RISK_SCORE);
+  }
+  if (target.includes('/dashboard/v1/reviews/records/rec-1')) {
+    return envelope(A_RECORD);
+  }
+  return null;
+}
+
+/**
  * Renders the queue page.
  */
 function renderQueue() {
@@ -210,8 +262,17 @@ describe('the reviewer queue', () => {
 
     // NARROW THE LIST. A reviewer who filtered to HIGH risk and sees nothing needs to
     // know whether the queue is empty or the filter is.
+    //
+    // AND THE GRADE IS ONE THE PLATFORM KNOWS. The filter offers exactly LOW, MEDIUM
+    // and HIGH — the contract's three — so 'CRITICAL' is not a choice, and asking for a
+    // grade that does not exist would put a filter in front of a reviewer that the
+    // server could never satisfy.
     const riskSelect = screen.getAllByLabelText(/Risk grade/i)[0] as HTMLSelectElement;
-    fireEvent.change(riskSelect, { target: { value: 'CRITICAL' } });
+    const options = Array.from(riskSelect.options).map((option) => option.value);
+    expect(options).toContain('HIGH');
+    expect(options).not.toContain('CRITICAL');
+
+    fireEvent.change(riskSelect, { target: { value: 'HIGH' } });
 
     await waitFor(() =>
       expect(document.body.textContent ?? '').toContain('No case matches these filters'),
@@ -249,13 +310,9 @@ describe('the reviewer queue', () => {
   });
 
   it('shows the account-opening facts, so the maker can judge the case', async () => {
-    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
-      const target = String(url);
-      if (target.includes('/dashboard/v1/reviews/records/rec-1')) {
-        return envelope(A_RECORD);
-      }
-      return envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } });
-    });
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) =>
+      answerFor(url) ?? envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } }),
+    );
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
     renderQueue();
@@ -292,10 +349,10 @@ describe('the reviewer queue', () => {
           decidedAt: '2026-12-07T10:00:00Z',
         });
       }
-      if (target.includes('/dashboard/v1/reviews/records/rec-1')) {
-        return envelope(A_RECORD);
-      }
-      return envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } });
+      return (
+        answerFor(url) ??
+        envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } })
+      );
     });
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
@@ -331,13 +388,9 @@ describe('the reviewer queue', () => {
   it('does NOT approve when the reviewer is typing in a field', async () => {
     // A REVIEWER TYPING "A" INTO THE COMMENT BOX MUST NOT APPROVE THE CASE. The
     // shortcut is for the mouse-free case, and a comment box is not that.
-    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
-      const target = String(url);
-      if (target.includes('/dashboard/v1/reviews/records/rec-1')) {
-        return envelope(A_RECORD);
-      }
-      return envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } });
-    });
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) =>
+      answerFor(url) ?? envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } }),
+    );
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
     renderQueue();
@@ -368,7 +421,10 @@ describe('the reviewer queue', () => {
       if (target.includes('/dashboard/v1/reviews/records/rec-1')) {
         return envelope(A_RECORD);
       }
-      return envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } });
+      return (
+        answerFor(url) ??
+        envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } })
+      );
     });
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
@@ -400,10 +456,10 @@ describe('the reviewer queue', () => {
       if (target.includes('/decision')) {
         return envelope({ status: 'ACCEPTED', version: 3 });
       }
-      if (target.includes('/dashboard/v1/reviews/records/rec-1')) {
-        return envelope(A_RECORD);
-      }
-      return envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } });
+      return (
+        answerFor(url) ??
+        envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } })
+      );
     });
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 

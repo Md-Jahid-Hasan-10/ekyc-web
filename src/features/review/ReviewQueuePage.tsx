@@ -4,6 +4,7 @@ import { useStaffStore } from '@/stores/staffStore';
 import { getStaffAccessToken, setStaffAccessToken } from '@/api/client';
 import { ReviewCaseList } from './ReviewCaseList';
 import { ReviewCaseDetail, type ReviewNotice } from './ReviewCaseDetail';
+import { fetchRiskScore, type RiskScore } from './riskApi';
 import {
   NO_FILTERS,
   fetchReasonCodes,
@@ -100,6 +101,15 @@ export function ReviewQueuePage() {
   const [decisionError, setDecisionError] = useState<unknown>(null);
   const [notice, setNotice] = useState<ReviewNotice | null>(null);
 
+  // THE RISK, WHICH IS FETCHED PER CASE AND NOT WITH THE LIST.
+  //
+  // The list carries a GRADE — one word, enough to sort and filter by. The score and
+  // its breakdown are read when a reviewer OPENS a case, because a queue of two hundred
+  // cases does not need two hundred breakdowns, and the breakdown is the expensive part.
+  const [riskScore, setRiskScore] = useState<RiskScore | null>(null);
+  const [riskIsLoading, setRiskIsLoading] = useState(false);
+  const [riskError, setRiskError] = useState<unknown>(null);
+
   /**
    * Loads the case list.
    */
@@ -162,6 +172,16 @@ export function ReviewQueuePage() {
     setDecisionError(null);
     setNotice(null);
 
+    // THE PREVIOUS CASE'S RISK IS CLEARED, NOT LEFT BEHIND.
+    //
+    // The risk is fetched per case, so the score on screen belongs to the case that
+    // was open a moment ago. Leaving it there would put one customer's risk score
+    // under another customer's details — and a reviewer reading it would weigh the
+    // wrong case.
+    setRiskScore(null);
+    setRiskError(null);
+    setRiskIsLoading(false);
+
     if (token === null) {
       return;
     }
@@ -173,6 +193,26 @@ export function ReviewQueuePage() {
       // THE LIST ROW IS STILL SHOWN. The detail could not be fetched, but the reviewer
       // is not left staring at an empty panel — and the failure is said out loud.
       setDecisionError(error);
+    }
+
+    // AND THE RISK IS FETCHED FOR THE CASE THAT WAS ACTUALLY OPENED.
+    //
+    // An ATTEMPT THAT WAS NEVER SUBMITTED has no application, and a risk score is a
+    // property of the bank'S CASE. So there is nothing to fetch — and the section says
+    // "no risk score yet" rather than showing a score of zero for a case that does not
+    // exist.
+    if (record.applicationId === null) {
+      return;
+    }
+
+    setRiskIsLoading(true);
+    try {
+      const score = await fetchRiskScore(record.applicationId);
+      setRiskScore(score);
+    } catch (error) {
+      setRiskError(error);
+    } finally {
+      setRiskIsLoading(false);
     }
   }
 
@@ -336,6 +376,9 @@ export function ReviewQueuePage() {
             isSubmitting={isSubmitting}
             notice={notice}
             error={decisionError}
+            riskScore={riskScore}
+            riskIsLoading={riskIsLoading}
+            riskError={riskError}
           />
         )}
       </div>

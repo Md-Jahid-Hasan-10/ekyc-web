@@ -260,8 +260,20 @@ export function queuesForRoles(roles: string[]): string[] {
   return statuses;
 }
 
-/** The risk grades a case can carry. */
-export const RISK_GRADES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
+/**
+ * The risk grades a case can carry.
+ *
+ * <p><strong>EXACTLY THREE, AND THEY ARE THE CONTRACT'S THREE.</strong> The contract's
+ * {@code RiskGrade} is {@code LOW}, {@code MEDIUM} and {@code HIGH}, and the database
+ * refuses any other value. A fourth grade here would put a filter in front of a reviewer
+ * that the server can never satisfy — the reviewer would pick it, get an empty list, and
+ * read it as "there are no critical cases" rather than "that grade does not exist".
+ *
+ * <p>THE GRADES LIVE IN {@code ./riskApi}, ALONGSIDE THE SCORE THEY BELONG TO. The list
+ * and the detail are two readers of one thing, and a grade in one place and a score in
+ * another is a shape that can drift.
+ */
+export { RISK_GRADES } from './riskApi';
 
 /**
  * THE STATUSES TO ASK FOR, GIVEN THE FILTERS AND THE REVIEWER'S ROLES.
