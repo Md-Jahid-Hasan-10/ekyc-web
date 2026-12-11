@@ -480,7 +480,17 @@ test.describe('the customer journey', () => {
     await expect.poll(() => api.calls.some((call) => call.path === '/verify/v1/submit')).toBe(true);
 
     // And the customer is told it worked.
-    await expect(page.getByText('আপনার আবেদন জমা হয়েছে।')).toBeVisible();
+    //
+    // THE THANK-YOU CARRIES THE STATUS.
+    //
+    // The customer is told what happens next ("the bank will contact you") AND where
+    // their application stands, because those are two different questions and a
+    // thank-you that answers only the first leaves the second unanswered. The status
+    // is the server's own name for the state — the customer may quote it back to the
+    // bank — so it is not translated into a friendlier phrase.
+    await expect(
+      page.getByText('ধন্যবাদ। ব্যাংক আপনার সাথে যোগাযোগ করবে। বর্তমান অবস্থা: PENDING_MAKER।'),
+    ).toBeVisible();
   });
 
   test('the client posts every step to the generic step endpoint', async ({ page }) => {
