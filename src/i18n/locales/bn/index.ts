@@ -256,7 +256,14 @@ export const bn: MessageTree = {
         card — not the platform's internal tuning and not a reviewer's opinion.
       */
       questionnaire: 'প্রশ্নাবলির উত্তর',
-      noQuestionnaire: 'কোনো প্রশ্নাবলির উত্তর রেকর্ড করা হয়নি।',
+      /*
+        THE "NO ANSWERS" LINE IS GONE.
+
+        The platform has RETIRED the questionnaire — it no longer asks it, so a new
+        application has no questionnaire answers at all. A reviewer shown "no answers
+        were recorded" would conclude something was missing, when in fact nothing was
+        asked. The whole section is hidden when there are no answers.
+      */
       questionnaireAnswer: 'উত্তর',
       nidResult: 'জাতীয় পরিচয়পত্র',
       noNidResult: 'পরিচয়পত্র যাচাইয়ের কোনো ফলাফল রেকর্ড করা হয়নি।',

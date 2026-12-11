@@ -253,7 +253,16 @@ export const en: MessageTree = {
         not fall under the omission policy the rest of this namespace follows.
       */
       questionnaire: 'Questionnaire answers',
-      noQuestionnaire: 'No questionnaire answers were recorded.',
+      /*
+        THE "NO ANSWERS" LINE IS GONE.
+
+        The platform has RETIRED the questionnaire — it no longer asks it, so a new
+        application has no questionnaire answers at all. A reviewer shown "No
+        questionnaire answers were recorded" would conclude something was missing, when
+        in fact nothing was asked: a false alarm on every case the bank opens from now
+        on. So the whole section is hidden when there are no answers, and this line —
+        which only existed to explain an empty section — has nothing left to explain.
+      */
       questionnaireAnswer: 'Answer',
       nidResult: 'National identity card',
       noNidResult: 'No identity card result was recorded.',
