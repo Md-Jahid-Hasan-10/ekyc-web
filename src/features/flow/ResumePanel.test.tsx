@@ -1,0 +1,182 @@
+import { describe, expect, it, vi, afterEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { I18nProvider } from '@/i18n';
+import { ResumePanel } from './ResumePanel';
+import * as verifyApi from '@/api/verifyApi';
+import { ApiError } from '@/api/client';
+import { useFlowStore } from '@/stores/flowStore';
+
+/**
+ * The resume panel's test.
+ *
+ * <p><strong>THE PROPERTY THAT MATTERS HERE IS WHAT HAPPENS AFTER A SUBMISSION.</strong> A
+ * customer who submitted their application and then came back — with the same phone
+ * number and the same code — must NOT find their journey reopened. The application is
+ * with the bank; the customer cannot change it; and the honest answer is the thank-you
+ * again, carrying the application's status.
+ *
+ * <p><strong>AND WHY THE CONFIRMATION IS NOT AN ERROR.</strong> The server refuses the
+ * continuation with a code, and a refusal shown in red would tell a customer their
+ * application had failed. It has not failed — it is sitting with the bank. So the client
+ * reads the code, takes the status out of the error's details, and shows the thank-you.
+ */
+
+/**
+ * Renders the panel, on the "continue" tab.
+ */
+function renderPanel(): void {
+  render(
+    <I18nProvider initialLocale="en">
+      <ResumePanel onResumed={vi.fn()} />
+    </I18nProvider>,
+  );
+}
+
+/**
+ * Puts the panel on the "come back later" tab and types the phone number.
+ *
+ * <p><strong>WHY THE TAB IS NAMED EXACTLY.</strong> The panel has three tabs and two of
+ * them read "Continue" — the first is "Continue your verification" and the third is
+ * "Resume application". A loose match on "continue" lands on the first one, which is
+ * the wrong form entirely.
+ */
+async function askForACode(phone = '01700000000'): Promise<void> {
+  await userEvent.click(screen.getByRole('tab', { name: 'Resume application' }));
+  await userEvent.type(screen.getByLabelText(/mobile number/i), phone);
+  await userEvent.click(screen.getByRole('button', { name: /send/i }));
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  useFlowStore.setState({ steps: [], answers: {} });
+});
+
+describe('the resume panel', () => {
+  it('shows the thank-you and the STATUS when the application was already submitted', async () => {
+    vi.spyOn(verifyApi, 'requestContinuationCode').mockResolvedValue({
+      expiresAt: '2026-12-11T12:00:00Z',
+      ttlSeconds: 300,
+    });
+
+    // THE SERVER REFUSES THE CONTINUATION AND NAMES THE STATUS.
+    vi.spyOn(verifyApi, 'continueJourney').mockRejectedValue(
+      new ApiError(
+        'session.resume_already_submitted',
+        'The application has already been submitted',
+        { status: 'PENDING_MAKER' },
+        'r-1',
+        409,
+      ),
+    );
+
+    renderPanel();
+    await askForACode();
+
+    await userEvent.type(screen.getByLabelText(/code/i), '111111');
+    await userEvent.click(screen.getByRole('button', { name: 'Resume application' }));
+
+    await waitFor(() => {
+      expect(document.body.textContent ?? '').toContain('PENDING_MAKER');
+    });
+
+    // THE CONFIRMATION, NOT A FAILURE.
+    expect(document.body.textContent ?? '').toContain(
+      'already with the bank',
+    );
+    expect(document.querySelector('.notice--success')).not.toBeNull();
+  });
+
+  it('shows the thank-you for an ACCEPTED application too', async () => {
+    vi.spyOn(verifyApi, 'requestContinuationCode').mockResolvedValue({
+      expiresAt: '2026-12-11T12:00:00Z',
+      ttlSeconds: 300,
+    });
+
+    vi.spyOn(verifyApi, 'continueJourney').mockRejectedValue(
+      new ApiError(
+        'session.resume_already_submitted',
+        'The application has already been submitted',
+        { status: 'ACCEPTED' },
+        'r-1',
+        409,
+      ),
+    );
+
+    renderPanel();
+    await askForACode();
+
+    await userEvent.type(screen.getByLabelText(/code/i), '111111');
+    await userEvent.click(screen.getByRole('button', { name: 'Resume application' }));
+
+    await waitFor(() => {
+      expect(document.body.textContent ?? '').toContain('ACCEPTED');
+    });
+  });
+
+  it('does NOT reopen the journey when the application was already submitted', async () => {
+    vi.spyOn(verifyApi, 'requestContinuationCode').mockResolvedValue({
+      expiresAt: '2026-12-11T12:00:00Z',
+      ttlSeconds: 300,
+    });
+
+    vi.spyOn(verifyApi, 'continueJourney').mockRejectedValue(
+      new ApiError(
+        'session.resume_already_submitted',
+        'The application has already been submitted',
+        { status: 'PENDING_MAKER' },
+        'r-1',
+        409,
+      ),
+    );
+
+    const onResumed = vi.fn();
+    render(
+      <I18nProvider initialLocale="en">
+        <ResumePanel onResumed={onResumed} />
+      </I18nProvider>,
+    );
+    await askForACode();
+
+    await userEvent.type(screen.getByLabelText(/code/i), '111111');
+    await userEvent.click(screen.getByRole('button', { name: 'Resume application' }));
+
+    await waitFor(() => {
+      expect(document.body.textContent ?? '').toContain('PENDING_MAKER');
+    });
+
+    // THE JOURNEY IS NOT REOPENED — the customer is NOT taken back into the steps.
+    expect(onResumed).not.toHaveBeenCalled();
+    expect(useFlowStore.getState().steps).toHaveLength(0);
+  });
+
+  it('shows a WRONG CODE as an error the customer can retry', async () => {
+    vi.spyOn(verifyApi, 'requestContinuationCode').mockResolvedValue({
+      expiresAt: '2026-12-11T12:00:00Z',
+      ttlSeconds: 300,
+    });
+
+    vi.spyOn(verifyApi, 'continueJourney').mockRejectedValue(
+      new ApiError(
+        'session.resume_otp_invalid',
+        'That code is not right',
+        {},
+        'r-2',
+        400,
+      ),
+    );
+
+    renderPanel();
+    await askForACode();
+
+    await userEvent.type(screen.getByLabelText(/code/i), '999999');
+    await userEvent.click(screen.getByRole('button', { name: 'Resume application' }));
+
+    await waitFor(() => {
+      expect(document.querySelector('[role="alert"]')).not.toBeNull();
+    });
+
+    // A WRONG CODE IS NOT THE THANK-YOU.
+    expect(document.body.textContent ?? '').not.toContain('already with the bank');
+  });
+});

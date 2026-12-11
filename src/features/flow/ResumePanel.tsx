@@ -209,6 +209,7 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
   const [code, setCode] = useState('');
   const [codeSent, setCodeSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [submittedStatus, setSubmittedStatus] = useState<string | null>(null);
 
   const askForCode = async () => {
     setError(null);
@@ -226,6 +227,20 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
       await continueJourney(phone, code);
       onResumed();
     } catch (caught) {
+      // AN ALREADY-SUBMITTED APPLICATION IS NOT AN ERROR. It is a FACT about the
+      // customer's journey, and the fact is that the bank has their application and the
+      // customer may not change it.
+      //
+      // So it is shown as the CONFIRMATION — the same thank-you the customer saw when
+      // they submitted — carrying the status, and the journey is NOT reopened. Showing
+      // it as a red error would tell a customer their application had failed, when it
+      // has not failed at all: it is sitting with the bank.
+      if (caught instanceof ApiError && caught.is('session.resume_already_submitted')) {
+        const status = caught.details['status'];
+        setSubmittedStatus(typeof status === 'string' ? status : null);
+        return;
+      }
+
       setError(
         caught instanceof ApiError
           ? translateResumeError(caught, locale, t)
@@ -233,6 +248,28 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
       );
     }
   };
+
+  // THE THANK-YOU, FOR AN APPLICATION THE BANK ALREADY HOLDS.
+  //
+  // <p><strong>WHY IT REPLACES THE FORM RATHER THAN SITTING ABOVE IT.</strong> The
+  // form's only purpose is to open a journey, and this journey cannot be opened. A
+  // customer left staring at a phone field they may not use would keep typing into it.
+  //
+  // <p><strong>AND WHY THE STATUS IS SHOWN.</strong> "Your application has been
+  // submitted" leaves the customer asking "and what happens now?" — the status is the
+  // second half of the answer, and the server sends it.
+  if (submittedStatus !== null) {
+    return (
+      <div className="notice notice--success" role="status" aria-live="polite">
+        <div>
+          <p className="notice__title">{t('flow.submit.success')}</p>
+          <p className="notice__body">
+            {t('flow.resumeContinue.alreadySubmitted', { status: submittedStatus })}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (!codeSent) {
     return (
