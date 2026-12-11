@@ -42,6 +42,7 @@ function renderPasswordSetPage() {
           <Route path="/admin/tenant" element={<p>টেন্যান্ট কনসোল</p>} />
           <Route path="/auth/password-change" element={<p>পাসওয়ার্ড পরিবর্তন</p>} />
           <Route path="/auth/login" element={<p>লগ ইন করুন</p>} />
+          <Route path="/auth/tenant-signup" element={<p>ব্যাংক প্রশাসক সাইন-আপ</p>} />
         </Routes>
       </I18nProvider>
     </MemoryRouter>,
@@ -91,6 +92,44 @@ describe('the password-set page', () => {
 
     await waitFor(() => {
       expect(screen.getByText('লগ ইন করুন')).toBeInTheDocument();
+    });
+  });
+
+  /*
+   * THE WAY TO THE BANK-ADMINISTRATOR PAGE.
+   *
+   * <p><strong>WHY THIS IS HERE AND NOT OPTIONAL.</strong> A bank administrator has NO
+   * code at all — the platform registered their address when the bank was created. So a
+   * bank administrator who guessed wrong and landed on this page would be stuck FOREVER:
+   * the form refuses a code that does not exist, and the page never mentions that the
+   * other door serves them.
+   *
+   * <p>And it is a REAL LINK — a route, so it can be opened in a new tab and reached by
+   * the back button.
+   */
+  it('offers a link to the bank-administrator sign-up page', () => {
+    renderPasswordSetPage();
+
+    const link = screen.getByRole('link', {
+      name: 'নতুন ব্যাংকের প্রশাসক? এখানে পাসওয়ার্ড নির্ধারণ করুন',
+    });
+
+    expect(link).toBeInTheDocument();
+    expect(link).toHaveAttribute('href', '/auth/tenant-signup');
+  });
+
+  it('takes a bank administrator to their own sign-up page', async () => {
+    const user = userEvent.setup();
+    renderPasswordSetPage();
+
+    await user.click(
+      screen.getByRole('link', {
+        name: 'নতুন ব্যাংকের প্রশাসক? এখানে পাসওয়ার্ড নির্ধারণ করুন',
+      }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('ব্যাংক প্রশাসক সাইন-আপ')).toBeInTheDocument();
     });
   });
 

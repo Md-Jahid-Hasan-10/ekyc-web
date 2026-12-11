@@ -44,6 +44,7 @@ function renderLoginPage() {
           <Route path="/admin/tenant" element={<p>টেন্যান্ট কনসোল</p>} />
           <Route path="/auth/password-change" element={<p>পাসওয়ার্ড পরিবর্তন</p>} />
           <Route path="/auth/password-set" element={<p>পাসওয়ার্ড নির্ধারণ</p>} />
+          <Route path="/auth/tenant-signup" element={<p>ব্যাংক প্রশাসক সাইন-আপ</p>} />
         </Routes>
       </I18nProvider>
     </MemoryRouter>,
@@ -251,35 +252,44 @@ describe('LoginPage', () => {
   });
 
   /*
-   * THE WAY TO THE SIGN-UP PAGE.
+   * THE WAY TO THE BANK-ADMINISTRATOR SIGN-UP PAGE.
    *
    * <p><strong>WHY THIS IS HERE.</strong> The browser starts everyone at the sign-in
-   * page, and an invited administrator has never signed in — they have never had a
-   * password. Without this link their only route to the sign-up page is a URL somebody
-   * has to tell them.
+   * page, and a bank administrator has never signed in — they have never had a password.
+   * Without this link their only route to the sign-up page is a URL somebody has to tell
+   * them.
+   *
+   * <p><strong>AND IT POINTS AT THE ADMINISTRATOR'S PAGE, NOT THE INVITATION'S.</strong>
+   * The administrator's proof is their ADDRESS — the platform registered it when the
+   * bank was created — so their page asks for an address and a password and no code.
+   * The invitation page is for a maker or a checker who was sent a token.
    *
    * <p><strong>AND WHY IT IS A REAL LINK.</strong> A link points at a route, so it can be
    * opened in a new tab and reached by the back button — which a button that navigates
    * with JavaScript cannot. The href is the assertion; a click would only prove that
    * React Router is installed.
    */
-  it('offers a link to the sign-up page', () => {
+  it('offers a link to the bank-administrator sign-up page', () => {
     renderLoginPage();
 
-    const link = screen.getByRole('link', { name: 'ব্যাংকে আমন্ত্রিত? পাসওয়ার্ড নির্ধারণ করুন' });
+    const link = screen.getByRole('link', {
+      name: 'নতুন ব্যাংকের প্রশাসক? পাসওয়ার্ড নির্ধারণ করুন',
+    });
 
     expect(link).toBeInTheDocument();
-    expect(link).toHaveAttribute('href', '/auth/password-set');
+    expect(link).toHaveAttribute('href', '/auth/tenant-signup');
   });
 
-  it('takes an invited administrator to the sign-up page', async () => {
+  it('takes a bank administrator to the sign-up page', async () => {
     const user = userEvent.setup();
     renderLoginPage();
 
-    await user.click(screen.getByRole('link', { name: 'ব্যাংকে আমন্ত্রিত? পাসওয়ার্ড নির্ধারণ করুন' }));
+    await user.click(
+      screen.getByRole('link', { name: 'নতুন ব্যাংকের প্রশাসক? পাসওয়ার্ড নির্ধারণ করুন' }),
+    );
 
     await waitFor(() => {
-      expect(screen.getByText('পাসওয়ার্ড নির্ধারণ')).toBeInTheDocument();
+      expect(screen.getByText('ব্যাংক প্রশাসক সাইন-আপ')).toBeInTheDocument();
     });
   });
 });

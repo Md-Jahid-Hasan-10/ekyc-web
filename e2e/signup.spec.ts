@@ -149,13 +149,155 @@ test('a tenant admin signs up and lands in their console', async ({ page }) => {
   });
 });
 
+/**
+ * THE BANK ADMINISTRATOR'S SIGN-UP — NO CODE AT ALL.
+ *
+ * <p><strong>WHY THIS IS A SEPARATE BROWSER TEST.</strong> The unit tests for the page
+ * all stub {@code authApi.tenantSignUp}, so none of them can see the URL or the body —
+ * and the URL is the thing that has broken before, on this very page. So this test
+ * intercepts the network and asserts on what the client ACTUALLY sends.
+ *
+ * <p><strong>AND THE ASSERTION IS ON THE ABSENCE OF THE CODE.</strong> The body must
+ * carry an address and a password and NOTHING ELSE. An {@code invitationToken} in there
+ * would mean the administrator is being asked for a secret they were never given — which
+ * is the defect this page exists to remove.
+ */
+test('a bank administrator signs up with an address and a password — no code', async ({
+  page,
+}) => {
+  let sentPath = '';
+  let sentBody: Record<string, unknown> | null = null;
+
+  await page.route('**/api/v1/auth/**', async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+
+    if (path === '/api/v1/auth/tenant-signup' && request.method() === 'POST') {
+      sentPath = path;
+      sentBody = JSON.parse(request.postData() ?? '{}');
+
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          envelope({
+            accessToken: 'staff-access-token-e2e',
+            refreshToken: 'staff-refresh-token-e2e',
+            roles: ['TENANT_ADMIN'],
+            email: 'bank.admin@demobank.bd',
+            mustChangePassword: false,
+          }),
+        ),
+      });
+      return;
+    }
+
+    await route.fulfill({
+      status: 404,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        data: null,
+        error: { code: 'NOT_FOUND', message: 'no such endpoint' },
+        requestId: 'e2e-request-id',
+      }),
+    });
+  });
+
+  await page.route('**/dashboard/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+
+    if (path === '/dashboard/v1/client/staff') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          envelope([
+            {
+              id: 'user-e2e-2',
+              email: 'bank.admin@demobank.bd',
+              status: 'ACTIVE',
+              mustChangePassword: false,
+              createdAt: '2026-12-11T00:00:00Z',
+              lastLoginAt: null,
+              roles: ['TENANT_ADMIN'],
+            },
+          ]),
+        ),
+      });
+      return;
+    }
+
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(envelope([])),
+    });
+  });
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/auth/tenant-signup');
+
+  // THERE IS NO CODE FIELD TO FILL. That is the point of the page, and the absence is
+  // asserted rather than assumed.
+  await expect(page.getByLabel('আমন্ত্রণ কোড')).toHaveCount(0);
+
+  await page.getByLabel('ইমেইল ঠিকানা').fill('bank.admin@demobank.bd');
+  await page.getByLabel('নতুন পাসওয়ার্ড', { exact: true }).fill('a-long-enough-password');
+  await page.getByLabel('নতুন পাসওয়ার্ড নিশ্চিত করুন', { exact: true }).fill(
+    'a-long-enough-password',
+  );
+  await page.getByRole('button', { name: 'আমার অ্যাকাউন্ট তৈরি করুন' }).click();
+
+  await expect.poll(() => sentPath).toBe('/api/v1/auth/tenant-signup');
+
+  // THE BODY. An address and a password, and NOTHING ELSE — no invitation token, and
+  // no clientId, because the server resolves the bank from the address.
+  expect(sentBody).toEqual({
+    email: 'bank.admin@demobank.bd',
+    password: 'a-long-enough-password',
+  });
+
+  // THE LANDING. A TENANT_ADMIN opens the tenant console, and the console's own
+  // staff table shows the administrator who just signed up.
+  await expect(page.getByText('bank.admin@demobank.bd').first()).toBeVisible({
+    timeout: 15_000,
+  });
+});
+
 test('the sign-in page offers a way to the sign-up page', async ({ page }) => {
   await page.goto('/auth/login');
 
-  // THE INVITED ADMINISTRATOR ARRIVES HERE FIRST. The browser starts everyone at the
-  // sign-in page, and an invitee has never had a password — so without this link their
-  // only route to the sign-up page is a URL somebody has to tell them.
-  const link = page.getByRole('link', { name: 'ব্যাংকে আমন্ত্রিত? পাসওয়ার্ড নির্ধারণ করুন' });
+  // THE BANK ADMINISTRATOR ARRIVES HERE FIRST. The browser starts everyone at the
+  // sign-in page, and an administrator has never had a password — so without this link
+  // their only route to the sign-up page is a URL somebody has to tell them.
+  //
+  // AND IT POINTS AT THE ADMINISTRATOR'S PAGE, NOT THE INVITATION'S. The
+  // administrator's proof is their ADDRESS — the platform registered it when the bank
+  // was created — so their page asks for an address and a password and no code. The
+  // invitation page is for a maker or a checker who was sent a token.
+  const link = page.getByRole('link', {
+    name: 'নতুন ব্যাংকের প্রশাসক? পাসওয়ার্ড নির্ধারণ করুন',
+  });
+
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute('href', '/auth/tenant-signup');
+
+  await link.click();
+  await expect(
+    page.getByRole('heading', { name: 'আপনার ব্যাংকের প্রশাসকের অ্যাকাউন্ট তৈরি করুন' }),
+  ).toBeVisible();
+});
+
+test('the sign-up page offers a way to the invitation page, for somebody with a code', async ({
+  page,
+}) => {
+  await page.goto('/auth/tenant-signup');
+
+  // A MAKER OR A CHECKER who was invited with a code has no registered address, so the
+  // administrator's page refuses them — and the other door has to be visible from here.
+  const link = page.getByRole('link', {
+    name: 'কোড দিয়ে আমন্ত্রিত? এখানে পাসওয়ার্ড নির্ধারণ করুন',
+  });
 
   await expect(link).toBeVisible();
   await expect(link).toHaveAttribute('href', '/auth/password-set');

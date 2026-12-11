@@ -159,6 +159,41 @@ export async function setPassword(
 }
 
 /**
+ * Signs up the bank administrator — with an address and a password, and NO code.
+ *
+ * <p><strong>THIS IS A DIFFERENT DOOR FROM {@link setPassword}, AND IT IS NOT A VARIANT
+ * OF IT.</strong> The invitation route needs a token, because the invitation is the only
+ * thing that names the tenant for a maker or a checker. For the bank administrator the
+ * platform already knows the answer — the address was registered when the bank was
+ * created — so demanding a code would be demanding a second, unnecessary secret between
+ * an administrator and their own bank.
+ *
+ * <p><strong>THE SERVER REFUSES AMBIGUITY RATHER THAN RESOLVING IT.</strong> If the
+ * address is a pending administrator at two banks, the server cannot pick one — signing
+ * somebody into a bank they do not administer is a cross-tenant authentication bug — so
+ * it refuses, and it refuses with the SAME generic error a wrong password produces.
+ *
+ * <p><strong>NO STAFF TOKEN IS SENT, AND NONE IS NEEDED.</strong> The address IS the
+ * credential on this path. That is also why the route is on the API-key exempt list: it
+ * is one of the few places where the caller holds no credential and is being given one.
+ *
+ * <p><strong>THE RESPONSE IS A SESSION, SO THE ADMINISTRATOR LANDS IN THEIR CONSOLE.</strong>
+ * The same shape as a login, so the same routing map serves both pages.
+ */
+export async function tenantSignUp(
+  payload: { email: string; password: string },
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body' | 'auth'>> = {},
+): Promise<LoginResponse> {
+  return apiRequest<LoginResponse>({
+    ...options,
+    path: '/api/v1/auth/tenant-signup',
+    method: 'POST',
+    body: payload,
+    auth: 'none',
+  });
+}
+
+/**
  * Changes the password of a signed-in staff user.
  */
 export async function changePassword(

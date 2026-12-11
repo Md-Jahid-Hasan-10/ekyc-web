@@ -65,21 +65,24 @@ export const en: MessageTree = {
       emailRequired: 'Enter your email address.',
       passwordRequired: 'Enter your password.',
       /*
-       * THE LINK TO THE SIGN-UP PAGE.
+       * THE LINK TO THE BANK-ADMINISTRATOR SIGN-UP PAGE.
        *
-       * <p><strong>WHY IT IS HERE AND NOT ONLY ON THE SIGN-UP PAGE.</strong> An invited
+       * <p><strong>WHY IT IS HERE AND NOT ONLY ON THE SIGN-UP PAGE.</strong> An
        * administrator arrives at the sign-in page first — it is where the browser starts
-       * them — and if that page offers no way through to the sign-up page, the invitee has
-       * to be told a URL by their administrator. The invitation EMAIL already tells them,
-       * but the email is not the only way in, and a page that knows how to offer the
-       * alternative beats one that makes the user know it exists.
+       * them — and if that page offers no way through to the sign-up page, they have to be
+       * told a URL by somebody.
+       *
+       * <p><strong>IT NAMES THE AUDIENCE, BECAUSE THE PAGE IS FOR ONE AUDIENCE.</strong>
+       * "New bank admin" is what tells a bank administrator that this link is for them.
+       * A maker or a checker arrives with a code and belongs on the invitation page, and
+       * that page links onward to this one.
        *
        * <p><strong>AND IT IS A LINK, NOT A SECOND SUBMIT BUTTON.</strong> A person on this
-       * page is trying to SIGN IN. Offering "set your password" as a button of equal
+       * page is trying to SIGN IN. Offering "create my account" as a button of equal
        * weight would offer them the wrong action for the state they are in. It reads as
        * the secondary path, which is what it is.
        */
-      signUpLink: 'Invited to a bank? Set your password',
+      signUpLink: 'New bank admin? Set your password',
     },
     passwordSet: {
       title: 'Set your password',
@@ -104,6 +107,56 @@ export const en: MessageTree = {
        * is the other thing one can do here.
        */
       signInLink: 'Already have a password? Sign in',
+      /*
+       * AND THE WAY TO THE BANK-ADMINISTRATOR PAGE.
+       *
+       * <p>A bank administrator has NO code at all — the platform registered their
+       * address when the bank was created. So a bank administrator who guessed wrong and
+       * landed here would be stuck forever, and the page has to point at the door that
+       * serves them.
+       */
+      tenantAdminLink: 'New bank admin? Set your password here',
+    },
+    tenantSignUp: {
+      title: 'Set up your bank administrator account',
+      description:
+        'Enter the email address your bank registered for you and choose a password of your own.',
+      email: 'Email address',
+      newPassword: 'New password',
+      confirmPassword: 'Confirm the new password',
+      submit: 'Create my account',
+      mismatch: 'The two passwords do not match. Type the same password twice.',
+      /*
+       * THE GENERIC REFUSAL.
+       *
+       * <p><strong>ONE MESSAGE FOR EVERY REFUSAL, AND THAT IS DELIBERATE.</strong> The
+       * server answers an address that is not a pending administrator, and one that is
+       * pending at two banks, with the same generic error a wrong password produces. This
+       * page shows the same message for all three — and it could not do better anyway,
+       * because the server does not say which case it was.
+       *
+       * <p>A page that said "that address is not a bank administrator" would be telling
+       * the user something the server deliberately withheld: which addresses administer
+       * which banks. That is a list, and it is worth building.
+       */
+      refused:
+        'That email address is not registered for a bank administrator, or it is registered at more than one bank. Please check it with your bank.',
+      emailRequired: 'Enter your email address.',
+      newPasswordRequired: 'Enter a new password.',
+      confirmPasswordRequired: 'Confirm the password.',
+      /*
+       * THE TWO WAYS OUT.
+       *
+       * <p>Back to signing in — for a person who already has a password and landed here
+       * by mistake.
+       *
+       * <p>And to the invitation page — for a maker or a checker who was invited with a
+       * code and has no registered address. This page would refuse them, because their
+       * address is not a pending administrator, so the other door has to be visible from
+       * here.
+       */
+      signInLink: 'Already have a password? Sign in',
+      invitationLink: 'Invited with a code? Set your password here',
     },
     passwordChange: {
       title: 'Change your password',
