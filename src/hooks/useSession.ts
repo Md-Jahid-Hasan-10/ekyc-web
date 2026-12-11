@@ -5,9 +5,8 @@ import {
   type ResumeResponse,
   type SessionStateResponse,
 } from '@/api/verifyApi';
+import { applySessionState } from '@/api/flowSync';
 import { ApiError, CLIENT_ERROR_CODES } from '@/api/client';
-import { useFlowStore } from '@/stores/flowStore';
-import { useSessionStore } from '@/stores/sessionStore';
 
 /**
  * The session hook.
@@ -55,10 +54,6 @@ export function useSession(sessionId?: string): UseSessionResult {
   const [error, setError] = useState<ApiError | null>(null);
   const [isResuming, setIsResuming] = useState(false);
 
-  const startSession = useSessionStore((state) => state.startSession);
-  const setSteps = useFlowStore((state) => state.setSteps);
-  const setCurrentStepIndex = useFlowStore((state) => state.setCurrentStepIndex);
-
   /**
    * Whether a load is already in flight.
    *
@@ -70,59 +65,21 @@ export function useSession(sessionId?: string): UseSessionResult {
    */
   const inFlight = useRef(false);
 
+  /**
+   * Puts the client in step with the server's answer.
+   *
+   * <p><strong>THE STORE WRITES ARE NOT DONE HERE.</strong> They live in
+   * {@code api/flowSync}, because the step hook needs exactly the same reconciliation
+   * when the server answers "this step has already been completed" — and two
+   * implementations of one reconciliation would drift. So the reconciliation is a
+   * function, and both callers call it.
+   */
   const applyState = useCallback(
     (state: SessionStateResponse) => {
       setSession(state);
-
-      startSession({
-        sessionId: state.sessionId,
-        customerReference: state.customerReference,
-        currentStep: state.nextStep?.type ?? null,
-        currentStepIndex: state.nextStep?.index ?? null,
-        stepType: state.nextStep?.type ?? null,
-        status: state.status,
-        expiresAt: state.expiresAt ?? null,
-        phoneLastDigits: state.phoneLastDigits ?? null,
-        completedStepTypes: state.completedSteps,
-        // The tenant's allowed origins. These are the target origin of the status
-        // messages the app posts to its parent — see parentMessaging.
-        frameAncestors: state.frameAncestors ?? [],
-      });
-
-      /*
-        The step list, WITH the completed flags reconciled against the server's own list
-        of completed step types.
-
-        <p><strong>WHY THE TWO ARE RECONCILED AND NOT TAKEN AS SENT.</strong> The server
-        sends the journey twice: as {@code enabledSteps} (the steps, in order, each with a
-        {@code completed} flag) and as {@code completedSteps} (the types the customer has
-        finished). The second is unambiguous — a list of types, nothing to interpret. The
-        first carries a boolean per step, and a server that sets the list but forgets the
-        flag would leave the client believing the customer had completed nothing: the
-        review screen would list no steps, and the flow's "already done" checks would
-        treat a finished journey as unfinished.
-
-        <p>So {@code completedSteps} is the authority, and the per-step flag is derived
-        from it. A step is completed if the server named it as completed OR flagged it as
-        completed — the union, so a server that populates only one of the two is still
-        understood correctly. Neither source is discarded: the union cannot lose
-        information, and it cannot invent a completion the server did not report.
-       */
-      const completedTypes = new Set(state.completedSteps);
-      const steps = state.enabledSteps.map((step) => ({
-        ...step,
-        completed: step.completed || completedTypes.has(step.type),
-      }));
-
-      setSteps(steps, state.sessionId);
-
-      // The pointer follows the server's next step. If the server says the next step is at
-      // index 3, the customer is on step 3 — not on whatever the local index happened to be.
-      if (state.nextStep !== null) {
-        setCurrentStepIndex(state.nextStep.index);
-      }
+      applySessionState(state);
     },
-    [startSession, setSteps, setCurrentStepIndex],
+    [],
   );
 
   const refresh = useCallback(async () => {

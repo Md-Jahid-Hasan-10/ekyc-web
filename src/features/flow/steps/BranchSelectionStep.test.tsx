@@ -23,7 +23,13 @@ import type { StepSubmissionResponse } from '@/api/verifyApi';
 
 afterEach(() => {
   vi.restoreAllMocks();
-  useFlowStore.setState({ steps: [] });
+  // THE ANSWERS ARE RESET TOO, AND THEY HAVE TO BE.
+  //
+  // The step PREFILLS its form from the store's answers, so an answer left behind by
+  // one test is a branch chosen in the next one — and the test that asks what happens
+  // when no branch has been chosen would find one already chosen. The store is a
+  // module-level singleton, so it carries its state between tests unless it is cleared.
+  useFlowStore.setState({ steps: [], answers: {} });
 });
 
 /** A passing step response. */
@@ -142,7 +148,9 @@ describe('the branch selection step', () => {
     await user.click(screen.getByRole('button', { name: 'জমা দিন' }));
 
     await waitFor(() => {
-      expect(submitStep).toHaveBeenCalledWith('BRANCH_DETAILS', { branchId: 'b-001' });
+      expect(submitStep).toHaveBeenCalledWith('BRANCH_DETAILS', {
+        result: { branchId: 'b-001' },
+      });
     });
   });
 
@@ -165,7 +173,9 @@ describe('the branch selection step', () => {
     await user.click(screen.getByRole('button', { name: 'জমা দিন' }));
 
     await waitFor(() => {
-      expect(submitStep).toHaveBeenCalledWith('BRANCH_DETAILS', { branchId: 'b-002' });
+      expect(submitStep).toHaveBeenCalledWith('BRANCH_DETAILS', {
+        result: { branchId: 'b-002' },
+      });
     });
   });
 
@@ -181,6 +191,26 @@ describe('the branch selection step', () => {
       expect(screen.getByText('একটি শাখা বেছে নিন।')).toBeInTheDocument();
     });
     expect(submitStep).not.toHaveBeenCalled();
+  });
+
+  it('PREFILLS the branch the customer chose before they walked away', () => {
+    arrangeBranchStep(TWO_BRANCHES);
+
+    // THE ANSWER IS ALREADY IN THE STORE. The resume path puts the server's saved
+    // answers there, and this is what the step does with them: the branch the customer
+    // chose is the branch the form opens on.
+    useFlowStore.setState({
+      answers: {
+        BRANCH_DETAILS: { branchId: 'b-002' },
+      },
+    });
+
+    renderStep();
+
+    // THE CHOSEN BRANCH IS THE ONE THAT IS CHECKED. Asking a customer who already
+    // answered to answer again would make the second answer the one the platform keeps.
+    expect(screen.getByLabelText('গ্রীল্যান্ড ব্রাঞ্চ')).toBeChecked();
+    expect(screen.getByLabelText('ঢাকা বিভাগীয় কেন্দ্র')).not.toBeChecked();
   });
 
   it('shows only the shortlisted branches under CUSTOMER_SELECT_WITHIN_SHORTLIST', () => {

@@ -304,7 +304,32 @@ export const bn: MessageTree = {
     welcome: 'আপনার পরিচয় যাচাই করতে শুরু করুন',
     resume: 'আপনার প্রক্রিয়া চালিয়ে যান',
     resumeSent: 'আপনার মোবাইল নম্বরে একটি লিংক পাঠানো হয়েছে। লিংকে ট্যাপ করে চালিয়ে যান।',
+    /*
+      THE CONTINUATION KEYS.
+
+      "Resume application" is the "come back later" path: the customer gives their phone
+      number, gets a code, and picks their journey back up where they left it — with the
+      steps they already completed not asked again.
+    */
+    resumeContinue: {
+      continue: 'আবেদন চালিয়ে যান',
+      continueHint:
+        'আগে ব্যবহৃত মোবাইল নম্বরটি দিন। আমরা একটি কোড পাঠাব, তারপর আপনি যেখানে ছিলেন সেখান থেকেই আবেদনটি চালিয়ে যেতে পারবেন।',
+    },
     stepUnknown: 'এই ধাপটি এখনো উপলব্ধ নয়। শাখায় যোগাযোগ করুন।',
+    /*
+      THE NAVIGATION KEYS.
+
+      <p><strong>WHY THESE EXIST.</strong> The customer moving between steps used to
+      happen without a word — the screen changed and nothing said why. A customer who
+      pressed Back and saw the phone page again had no way to tell whether the app had
+      broken or whether they were meant to be there. These keys say what happened.
+    */
+    navigation: {
+      resumed: 'এই ধাপটি ইতিমধ্যে হয়ে গেছে। আপনাকে যেখানে ছিলেন সেখানে ফিরিয়ে নেওয়া হচ্ছে।',
+      savedAnswerRestored: 'আপনার আগের উত্তরটি পূরণ করা হয়েছে। আপনি তা পরিবর্তন করতে পারেন।',
+      submitting: 'আপনার উত্তর পাঠানো হচ্ছে…',
+    },
     steps: {
       PHONE_OTP: 'মোবাইল নম্বর যাচাই',
       ID_VERIFICATION: 'পরিচয়পত্র যাচাই',
@@ -327,6 +352,15 @@ export const bn: MessageTree = {
       verify: 'যাচাই করুন',
       invalidCode: 'কোডটি সঠিক নয়। আবার লিখুন, না হলে নতুন কোড চাইুন।',
       expired: 'কোডের মেয়াদ শেষ হয়েছে। নতুন কোড চাইয়ে আবার শুরু করুন।',
+      /*
+        THE SEND FAILED, AND THE CLIENT DOES NOT KNOW WHY.
+
+        <p>The server's own codes each carry their own message, and the client asks for
+        it by code. This is the fallback for a code the client does not recognise — the
+        customer is told the code could not be sent, and that is TRUE, without the app
+        showing a raw identifier or an internal sentence.
+      */
+      sendFailed: 'কোড পাঠানো যায়নি। নম্বরটি যাচাই করে আবার চেষ্টা করুন।',
     },
     camera: {
       starting: 'ক্যামেরা চালু হচ্ছে...',
@@ -441,9 +475,69 @@ export const bn: MessageTree = {
     OTP_INVALID: 'কোডটি সঠিক নয়। আবার লিখুন, না হলে নতুন কোড চাইুন।',
     OTP_EXPIRED: 'কোডের মেয়াদ শেষ। নতুন কোড চাইয়ে আবার শুরু করুন।',
     OTP_ATTEMPTS_EXCEEDED: 'অনেকবার ভুল কোড দেওয়া হয়েছে। নতুন কোড নিতে শাখায় যোগাযোগ করুন।',
-    STEP_ALREADY_COMPLETED: 'এই ধাপটি ইতিমধ্যে সম্পন্ন হয়েছে। পরের ধাপে যান।',
+    /*
+      THE ALREADY-COMPLETED CODE IS NOW A RESUME SIGNAL, NOT A FAILURE.
+
+      <p><strong>WHY THE WORDING CHANGED.</strong> The server used to refuse a repeat of
+      a completed step, and the customer was shown this message. Now a repeat of a
+      completed step is ACCEPTED — the OTP steps are re-verified against the code, and a
+      form step's answer is overwritten — so the customer should never be blocked by
+      this message. It is still in the catalogue because a server that has not been
+      redeployed will still send it, and because the client turns it into a resume
+      rather than a failure. The wording says what happened, not that something is
+      wrong.
+    */
+    STEP_ALREADY_COMPLETED:
+      'এই ধাপটি ইতিমধ্যে হয়ে গেছে। আপনাকে পরের প্রয়োজনীয় ধাপে নিয়ে যাওয়া হচ্ছে।',
     SESSION_EXPIRED: 'আপনার সেশনের মেয়াদ শেষ হয়েছে। আবার শুরু করতে চাইলে শাখায় যোগাযোগ করুন।',
     RATE_LIMITED: 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ অপেক্ষা করে আবার চেষ্টা করুন।',
     VALIDATION_FAILED: 'কিছু তথ্য ঠিক নেই। নিচের ক্ষেত্রগুলো দেখে আবার পূরণ করুন।',
+    /*
+      THE SESSION-SCOPED CODES.
+
+      These are NESTED and not flat, and that is forced by the shape of the server's
+      codes. The codes in this group are dotted — `session.resume_already_submitted` —
+      and the catalogue is walked one dotted segment at a time. So the code becomes the
+      key `errors.session.resume_already_submitted`, and the tree needs a `session`
+      group under `errors` for the walk to reach it.
+    */
+    session: {
+      resume_already_submitted:
+        'আপনার আবেদন ইতিমধ্যে জমা হয়েছে, তাই তা আবার খোলা যাবে না। বর্তমান অবস্থা: {status}।',
+      resume_not_resumable: 'এই আবেদনটি আবার খোলা যাবে না। অনুগ্রহ করে নতুন একটি শুরু করুন।',
+      resume_expired: 'এই আবেদনের মেয়াদ শেষ হয়েছে। অনুগ্রহ করে নতুন একটি শুরু করুন।',
+      resume_otp_invalid: 'কোডটি সঠিক নয়। আবার লিখুন, না হলে নতুন কোড চাইুন।',
+      resume_otp_locked: 'অনেকবার ভুল কোড দেওয়া হয়েছে। নতুন আবেদন দিয়ে আবার চেষ্টা করুন।',
+      resume_otp_resend_limit:
+        'এই নম্বরে অনেকবার কোড পাঠানো হয়েছে। এক ঘণ্টা অপেক্ষা করে আবার চেষ্টা করুন।',
+      resume_invalid_contact: 'এটি এমন মোবাইল নম্বর নয় যা আমরা ব্যবহার করতে পারি। অনুগ্রহ করে যাচাই করুন।',
+      /*
+        THE SUBMITTED-APPLICATION CODE FOR THE STEP PATH.
+
+        <p>The resume path has its own message, and this is the STEP path's. A customer
+        who comes back to a submitted application through the flow — rather than through
+        the resume link — is told the same thing: the application exists, it cannot be
+        changed, and here is its status.
+      */
+      step_application_submitted:
+        'আপনার আবেদন ইতিমধ্যে জমা হয়েছে, তাই তা আর পরিবর্তন করা যাবে না। বর্তমান অবস্থা: {status}।',
+      /*
+        THE OTP CODES, AND WHY THEY ARE HERE.
+
+        <p><strong>THE "SEND CODE" BUTTON CAN RAISE THESE.</strong> Sending a code is a
+        request to the server to DELIVER one, so it fails for reasons that verifying a
+        code cannot — the number may not be one the platform can use, or too many codes
+        may already have been sent to it. Each message names the customer's action:
+        check the number, or wait.
+      */
+      otp_invalid_contact:
+        'এটি এমন মোবাইল নম্বর নয় যা আমরা ব্যবহার করতে পারি। অনুগ্রহ করে যাচাই করুন।',
+      otp_resend_limit:
+        'এই নম্বরে অনেকবার কোড পাঠানো হয়েছে। অনুগ্রহ করে অপেক্ষা করে আবার চেষ্টা করুন।',
+      otp_locked: 'অনেকবার ভুল কোড দেওয়া হয়েছে। নতুন কোড চাওয়ার আগে অনুগ্রহ করে অপেক্ষা করুন।',
+      otp_invalid: 'কোডটি সঠিক নয়। আবার লিখুন, না হলে নতুন কোড চাইুন।',
+      otp_expired: 'কোডের মেয়াদ শেষ হয়েছে। নতুন কোড চেয়ে আবার শুরু করুন।',
+      otp_code_required: 'কোডটি সঠিক নয়। আবার লিখুন, না হলে নতুন কোড চাইুন।',
+    },
   },
 };

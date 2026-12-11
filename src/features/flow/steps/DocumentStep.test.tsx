@@ -259,11 +259,15 @@ describe('the document step', () => {
       expect(submitStep).toHaveBeenCalledTimes(2);
     });
 
+    // The payload is read THROUGH the `result` envelope, because that is where the
+    // server looks. The step endpoint reads exactly one member of the body — `result`
+    // — and stores it verbatim, so a payload sent flat would be recorded as an empty
+    // result and the corrections would be lost.
     const payload = submitStep.mock.calls[1]?.[1] as {
-      corrections: { field: string; originalValue: string; correctedValue: string }[];
+      result: { corrections: { field: string; originalValue: string; correctedValue: string }[] };
     };
 
-    expect(payload.corrections).toEqual([
+    expect(payload.result.corrections).toEqual([
       {
         field: 'full_name',
         originalValue: 'আব্দুল করিম',

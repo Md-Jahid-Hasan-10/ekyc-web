@@ -237,6 +237,16 @@ export interface StepSubmissionResponse {
   nextStepHint?: string;
   /** Whether the step had already been completed — a replay, not a failure. */
   alreadyCompleted?: boolean;
+  /**
+   * The answers the platform holds, keyed by step type.
+   *
+   * <p><strong>WHY THIS IS HERE AND NOT ONLY ON THE RESUME PATH.</strong> The server
+   * sends the saved answers with every step submission, because a step submission can
+   * be a REVISIT — the customer went back and changed something. Without the saved data
+   * the client would have to guess which answer the platform now holds, and a stale
+   * local copy would be shown as the customer's own.
+   */
+  savedData?: Record<string, unknown>;
   /** The OCR fields, after a document step. */
   ocrFields?: OcrFieldResponse[];
 }
@@ -272,6 +282,7 @@ interface RawStepSubmission {
   nextStepHint?: unknown;
   alreadyCompleted?: unknown;
   ocrFields?: unknown;
+  savedData?: unknown;
 }
 
 /**
@@ -315,6 +326,14 @@ export function normaliseStepSubmission(raw: RawStepSubmission): StepSubmissionR
       critical: field.critical === true,
     }));
 
+  const savedDataRaw = raw.savedData;
+  const savedData =
+    savedDataRaw !== null &&
+    typeof savedDataRaw === 'object' &&
+    !Array.isArray(savedDataRaw)
+      ? (savedDataRaw as Record<string, unknown>)
+      : undefined;
+
   return {
     stepType: asString(raw.stepType) ?? asString(raw.type) ?? '',
     passed,
@@ -323,6 +342,7 @@ export function normaliseStepSubmission(raw: RawStepSubmission): StepSubmissionR
     failureReason: asString(raw.failureReason) ?? asString(raw.reasonCode),
     nextStepHint: asString(raw.nextStepHint),
     alreadyCompleted: raw.alreadyCompleted === true,
+    savedData,
     ocrFields,
   };
 }
@@ -363,6 +383,74 @@ export interface ResumeResponse {
   phoneLastDigits?: string;
   /** The resume token, when the tenant returns it in the response. */
   resumeToken?: string;
+}
+
+/**
+ * The response to {@code POST /verify/v1/resume/continue}.
+ *
+ * <p><strong>THE PROGRESS HERE IS THE SAME SHAPE AS THE SESSION ENDPOINT'S.</strong> The
+ * client reads one vocabulary for the journey's progress, and it must not have to learn a
+ * second one for the resumed case. So the progress object is the SAME record the session
+ * endpoint returns — not a paraphrase of it.
+ */
+export interface ContinuationResponse {
+  /** The fresh session token, shown exactly once. */
+  sessionToken: string;
+  /** The session the journey belongs to. */
+  session: {
+    /** The session's id. */
+    sessionId: string;
+    /** The customer's own reference. */
+    customerReference: string;
+    /** The session's status. */
+    status: string;
+    /** The step the customer is on, if any. */
+    currentStep?: string | null;
+    /** The step's index. */
+    currentStepIndex?: number;
+    /** The configuration version this session is pinned to. */
+    configVersionId?: string;
+    /** When the session's window closes. */
+    expiresAt?: string;
+    /** When the session was created. */
+    createdAt?: string;
+  };
+  /** The journey's progress — the same shape as {@link SessionStateResponse}'s. */
+  progress: {
+    /** The session's id. */
+    sessionId: string;
+    /** The customer's own reference. */
+    customerReference: string;
+    /** The session's status. */
+    status: string;
+    /** The steps the tenant has enabled, in order. */
+    enabledSteps: ServerStep[];
+    /** The step types the customer has completed. */
+    completedSteps: string[];
+    /** The next step the customer should do, if any. */
+    nextStep: ServerStep | null;
+    /** How far through the journey the customer is. */
+    progress: {
+      /** How many steps are done. */
+      completed: number;
+      /** How many steps there are in total. */
+      total: number;
+    };
+    /** When the session expires. */
+    expiresAt?: string;
+    /** Which step the customer failed on, if the journey failed. */
+    failedAtStep?: string | null;
+  };
+  /**
+   * The answers the customer has already given, keyed by step type.
+   *
+   * <p><strong>WHY THIS IS A LOOSE MAP AND NOT A TYPED RECORD.</strong> The saved data is
+   * whatever the server recorded for the steps it read, and the client does not know which
+   * steps those are — the tenant configures the journey. A typed shape would have to be
+   * updated every time the server learns to carry another step's result, and the client
+   * would have to know the answer's shape for a step it may never render.
+   */
+  savedData: Record<string, unknown>;
 }
 
 /**
@@ -478,6 +566,73 @@ export async function submitApplication(
 }
 
 /**
+ * What the server says after it sends a code.
+ */
+export interface OtpIssuedResponse {
+  /** Which channel the code went to — {@code PHONE} or {@code EMAIL}. */
+  channel: string;
+  /** When the code stops being valid. */
+  expiresAt: string;
+  /** How long the code is valid for, in seconds. */
+  ttlSeconds: number;
+}
+
+/**
+ * The channel a code is sent to.
+ *
+ * <p><strong>THE CHANNEL IS IN THE PATH, NOT THE BODY.</strong> The server has a
+ * separate route per channel, so the client sends to the route that matches the
+ * contact it holds. The body carries only the contact.
+ */
+export type OtpIssueChannel = 'phone' | 'email';
+
+/**
+ * Asks the server to send a code to a contact.
+ *
+ * <p><strong>SENDING A CODE AND VERIFYING A CODE ARE TWO DIFFERENT CALLS, AND THE CLIENT
+ * MUST NOT CONFLATE THEM.</strong> The step endpoint verifies a code — it refuses a
+ * submission that carries no code, with {@code session.otp_code_required}. So a "Send
+ * code" button that posted the contact detail through the step endpoint asked the server
+ * to verify a code that had not been typed, and the customer was told "The code you
+ * entered was not sent." The send goes here, to the route that owns it.
+ *
+ * @param channel which channel the contact belongs to
+ * @param contact the phone number or the email address
+ */
+export async function requestOtp(
+  channel: OtpIssueChannel,
+  contact: string,
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body'>> = {},
+): Promise<OtpIssuedResponse> {
+  const path = channel === 'phone' ? '/verify/v1/otp/phone' : '/verify/v1/otp/email';
+  const body =
+    channel === 'phone' ? { phoneNumber: contact } : { emailAddress: contact };
+
+  const raw = await apiRequest<RawOtpIssued>({
+    ...options,
+    path,
+    method: 'POST',
+    body,
+    auth: 'session',
+  });
+
+  return {
+    channel: typeof raw.channel === 'string' ? raw.channel : channel.toUpperCase(),
+    expiresAt: typeof raw.expiresAt === 'string' ? raw.expiresAt : '',
+    ttlSeconds: typeof raw.ttlSeconds === 'number' ? raw.ttlSeconds : 0,
+  };
+}
+
+/**
+ * What the server may send where the client reads an {@link OtpIssuedResponse}.
+ */
+interface RawOtpIssued {
+  channel?: unknown;
+  expiresAt?: unknown;
+  ttlSeconds?: unknown;
+}
+
+/**
  * Resumes a session.
  *
  * <p>The customer gives a phone number, and the server sends a resume link. Or they give
@@ -494,6 +649,76 @@ export async function resumeSession(
     body: payload,
     // The resume call is made BEFORE the customer has a session token — that is the point
     // of it. So it is the one call on this path that is unauthenticated.
+    auth: 'none',
+  });
+}
+
+/**
+ * Asks for a continuation code.
+ *
+ * <p><strong>THIS IS A SEPARATE ROUTE FROM THE RESUME'S.</strong> The resume's code goes
+ * to the sessions a phone could RESUME — the live ones. The continuation's code goes to
+ * the sessions a phone is bound to in EVERY status, because the journey being picked up
+ * is by definition one the customer walked away from. A client that used the resume's
+ * route would ask a customer to type a code that was never sent.
+ *
+ * <p><strong>THE RESPONSE SAYS NOTHING ABOUT THE NUMBER.</strong> No masked number, no
+ * "we found your journey", no count. The customer is told a code was sent and how long it
+ * is valid for — and that is the same for every number.
+ */
+export async function requestContinuationCode(
+  payload: { phone: string },
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body' | 'auth'>> = {},
+): Promise<ResumeCodeIssuedResponse> {
+  return apiRequest<ResumeCodeIssuedResponse>({
+    ...options,
+    path: '/verify/v1/resume/continue/code',
+    method: 'POST',
+    body: { phoneNumber: payload.phone.trim() },
+    auth: 'none',
+  });
+}
+
+/**
+ * The response to a request for a continuation code.
+ */
+export interface ResumeCodeIssuedResponse {
+  /** When the code stops working. */
+  expiresAt: string;
+  /** How many seconds the code is valid for. */
+  ttlSeconds: number;
+}
+
+/**
+ * Picks a journey back up, by a phone number the customer has proved they own.
+ *
+ * <p><strong>THIS IS THE "COME BACK LATER" BUTTON.</strong> The customer types their phone
+ * number, receives a code, and comes back with the code. The platform finds the journey
+ * that number is bound to and hands it back — with the completed steps, the saved answers
+ * and the next step — so the customer continues rather than starting again.
+ *
+ * <p><strong>IT IS UNAUTHENTICATED, AND IT HAS TO BE.</strong> The customer who needs this
+ * is the one who no longer has a session token: they cleared it, or they closed the tab
+ * and it was never persisted. So the route is exempt from the session-token requirement on
+ * the server, and the call carries no token here.
+ *
+ * <p><strong>AND IT IS REFUSED, CLEARLY, WHEN THE JOURNEY CANNOT BE PICKED UP.</strong> A
+ * submitted application is not reopened — the server says so, and names the status. An
+ * expired session is not resurrected — the server says that too. Those are errors, and the
+ * caller shows the customer what they were told.
+ */
+export async function continueJourney(
+  payload: { phone: string; code: string },
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body' | 'auth'>> = {},
+): Promise<ContinuationResponse> {
+  return apiRequest<ContinuationResponse>({
+    ...options,
+    path: '/verify/v1/resume/continue',
+    method: 'POST',
+    body: {
+      phoneNumber: payload.phone.trim(),
+      code: payload.code.trim(),
+    },
     auth: 'none',
   });
 }

@@ -83,6 +83,15 @@ function renderStep() {
 /**
  * The payload the step submitted.
  *
+ * <p><strong>AND IT IS READ THROUGH THE {@code result} ENVELOPE.</strong> The step
+ * endpoint reads exactly one member of the request body — {@code result} — and stores
+ * it verbatim in the step's result row. Everything else in the body is ignored. So the
+ * envelope is not decoration: a payload sent flat would be recorded as an empty
+ * result, and the liveness measurement the customer was asked for would be gone.
+ *
+ * <p>The envelope is unwrapped here rather than at each call site, because every caller
+ * wants the step's payload and not the wrapper around it.
+ *
  * @returns the payload of the single submission, or null if there was not exactly one
  */
 function submittedPayload(): Record<string, unknown> | null {
@@ -90,8 +99,8 @@ function submittedPayload(): Record<string, unknown> | null {
   if (calls.length !== 1) {
     return null;
   }
-  const payload = calls[0]?.[1];
-  return payload ?? null;
+  const payload = calls[0]?.[1] as { result?: Record<string, unknown> } | undefined;
+  return payload?.result ?? null;
 }
 
 describe('the liveness step', () => {

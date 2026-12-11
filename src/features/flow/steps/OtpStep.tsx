@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { useTranslation } from '@/i18n';
 import { useStep } from '@/hooks/useStep';
 import { useSessionStore } from '@/stores/sessionStore';
+import { requestOtp } from '@/api/verifyApi';
+import { ApiError } from '@/api/client';
+import { translateErrorCode } from '@/i18n/errorMessages';
 import { ResendCountdown } from '@/components/ResendCountdown';
 import { StepShell } from '../StepShell';
 import type { OtpChannelSpec } from './otpChannels';
@@ -27,6 +30,28 @@ import type { OtpChannelSpec } from './otpChannels';
  */
 
 /**
+ * The codes the server may answer a SEND with.
+ *
+ * <p><strong>THEY ARE NAMED HERE BECAUSE THEY ARE A CONTRACT, NOT AN ACCIDENT.</strong>
+ * A send can fail for reasons a verification cannot: the contact may not be one the
+ * platform can use, too many codes may already have gone to it, or the code may have
+ * expired before the customer typed it. Each of those names the customer's action, and
+ * each has a message in the catalogue — so the client asks for the message by code
+ * rather than by matching on the server's English.
+ *
+ * <p>The list is here so that a new server code is a visible change in this file, and not
+ * a silent fall-through to a raw message.
+ */
+const SEND_FAILURE_CODES = [
+  'session.otp_invalid_contact',
+  'session.otp_resend_limit',
+  'session.otp_locked',
+  'session.otp_invalid',
+  'session.otp_expired',
+  'session.otp_code_required',
+] as const;
+
+/**
  * The shared OTP step's props.
  */
 export interface OtpStepProps {
@@ -48,22 +73,117 @@ export interface OtpStepProps {
  * The OTP step, for whichever channel.
  */
 export function OtpStep({ spec, index, total, onPassed, onBack, onCancel }: OtpStepProps) {
-  const { t, numeral } = useTranslation();
-  const { submit, isSubmitting, errorMessage } = useStep(spec.stepType);
+  const { t, numeral, locale } = useTranslation();
+  const { submit, isSubmitting, errorMessage, resumed, isSubmitted } = useStep(spec.stepType);
 
   const [contact, setContact] = useState('');
   const [code, setCode] = useState('');
   const [codeSent, setCodeSent] = useState(false);
+  /**
+   * Whether a code is being sent.
+   *
+   * <p><strong>THIS IS THE STEP'S OWN BUSY FLAG, NOT THE STEP HOOK'S.</strong> The
+   * send is not a step submission, so it does not go through the step hook — and the step
+   * hook's flag would say nothing about it.
+   */
+  const [sending, setSending] = useState(false);
+  /**
+   * The failure of the LAST SEND, if it failed.
+   *
+   * <p><strong>WHY IT IS NOT THE STEP'S ERROR.</strong> The step's error slot belongs to
+   * the verification. A failure to SEND and a wrong code need different actions, and a
+   * customer who is told "the code is not correct" when no code was ever sent will
+   * retype a code that was never delivered.
+   */
+  const [sendError, setSendError] = useState<ApiError | null>(null);
 
   const phoneLastDigits = useSessionStore((state) => state.phoneLastDigits);
 
   /**
+   * The resume notice.
+   *
+   * <p><strong>WHY THE CUSTOMER IS TOLD.</strong> The customer verified their phone,
+   * came back, and entered the same code. The server accepted it — the step was already
+   * done — and the app moved on. Nothing said why, and a customer who cannot explain
+   * what the app just did will assume it broke. So the step says what happened, in a
+   * notice that does not block anything.
+   */
+  const resumeNotice = resumed ? (
+    <div className="notice notice--info" role="status" aria-live="polite">
+      <div className="flex-1">
+        <p className="notice__body">{t('flow.navigation.resumed')}</p>
+      </div>
+    </div>
+  ) : null;
+
+  /**
+   * Whether the failure is one of the send's own, rather than an accident of any code.
+   *
+   * <p><strong>WHY THE DISTINCTION IS MADE EXPLICITLY.</strong> The catalogue holds a
+   * message for each of the send's codes, and the check is what tells the client that a
+   * code it does not recognise is still worth showing — as the server's own sentence —
+   * rather than being swallowed as "something went wrong".
+   */
+  const isKnownSendFailure =
+    sendError !== null &&
+    (SEND_FAILURE_CODES as readonly string[]).includes(sendError.code);
+
+  /**
+   * The message for a failed send, in the customer's language.
+   *
+   * <p>The server's code is mapped to a catalogue entry; the server's own message is the
+   * fallback, for a code the catalogue does not carry.
+   */
+  const sendErrorMessage =
+    sendError === null
+      ? null
+      : translateErrorCode(
+          sendError.code,
+          locale,
+          isKnownSendFailure ? sendError.message : t('flow.otp.sendFailed'),
+        );
+
+  /**
    * Sends the contact detail. The server binds it and sends the code.
+   *
+   * <p><strong>THIS IS NOT A STEP SUBMISSION, AND THAT IS THE WHOLE POINT.</strong>
+   * Sending a code and verifying a code are two different conversations with the server:
+   * the first asks for a code to be SENT, the second hands one back to be CHECKED. The
+   * step endpoint does the second — it refuses a submission that carries no code, with
+   * {@code session.otp_code_required} — so a "Send code" button that posted the contact
+   * through it asked the server to verify a code nobody had typed, and the customer was
+   * told "The code you entered was not sent. Check it and try again." The send goes to
+   * the route that owns it.
+   *
+   * <p><strong>THE ERROR IS THE CUSTOMER'S TO READ.</strong> The failure is kept in this
+   * component's own state, because it is a failure of THIS action — the code could not be
+   * sent — and not of the step. The step's own error slot belongs to the verification, and
+   * a send failure shown there would be read as "the code you typed was wrong".
    */
   const sendCode = async () => {
-    const response = await submit({ [spec.payloadField]: contact });
-    if (response !== null) {
+    if (sending) {
+      return;
+    }
+    setSending(true);
+    setSendError(null);
+
+    try {
+      await requestOtp(spec.channel, contact);
       setCodeSent(true);
+    } catch (caught) {
+      const apiError =
+        caught instanceof ApiError
+          ? caught
+          : new ApiError(
+              'client.unknown_error',
+              'the code could not be sent',
+              {},
+              '',
+              null,
+            );
+      setSendError(apiError);
+    } finally {
+      setSending(false);
     }
   };
 
@@ -77,20 +197,43 @@ export function OtpStep({ spec, index, total, onPassed, onBack, onCancel }: OtpS
     }
   };
 
+  /*
+    THE APPLICATION IS ALREADY WITH THE BANK.
+
+    <p><strong>WHY THE STEP IS REPLACED BY THE CONFIRMATION.</strong> The server
+    refused to change the steps of a submitted application, because the bank is
+    reviewing it. There is nothing for the customer to do here, and showing them a
+    form they cannot submit would be a dead end. So the step shows the confirmation,
+    with the status the server named.
+  */
+  if (isSubmitted) {
+    return (
+      <div className="mx-auto w-full max-w-lg">
+        <div className="notice notice--success" role="status" aria-live="polite">
+          <div>
+            <p className="notice__title">{t('flow.submit.success')}</p>
+            <p className="notice__body">{errorMessage}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!codeSent) {
     return (
       <StepShell
         stepType={spec.stepType}
         index={index}
         total={total}
-        error={errorMessage ?? null}
+        error={sendErrorMessage ?? null}
         canGoBack={onBack !== undefined}
         onBack={onBack}
         onCancel={onCancel}
         submitLabel={t('flow.otp.send')}
-        busy={isSubmitting}
+        busy={sending}
         onSubmit={() => void sendCode()}
       >
+        {resumeNotice}
         <div className="field">
           <label className="field__label" htmlFor={spec.inputId}>
             {t(spec.labelKey)}
@@ -125,6 +268,7 @@ export function OtpStep({ spec, index, total, onPassed, onBack, onCancel }: OtpS
         <ResendCountdown seconds={30} onResend={() => void sendCode()} />
       }
     >
+      {resumeNotice}
       {/*
         The phone channel shows the LAST FOUR DIGITS, because the customer needs to
         recognise that the code went to THEIR number — and four digits is enough for

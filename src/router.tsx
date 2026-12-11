@@ -42,6 +42,12 @@ const HandoffPage = lazy(() => import('@/features/flow/HandoffPage'));
 const FlowContainer = lazy(() => import('@/features/flow/FlowContainer'));
 
 /**
+ * The resume page — a way back into an unfinished journey, with no handoff code and
+ * no session token.
+ */
+const ResumePage = lazy(() => import('@/features/flow/ResumePage'));
+
+/**
  * The staff reviewer app. Lazy, and never loaded by a customer.
  */
 const ReviewLayout = lazy(() => import('@/features/review/ReviewLayout'));
@@ -145,6 +151,21 @@ export const routes: RouteObject[] = [
         element: (
           <Suspense fallback={<RouteFallback />}>
             <HandoffPage />
+          </Suspense>
+        ),
+      },
+      {
+        // THE RESUME PAGE.
+        //
+        // <p><strong>WHY IT IS A SEPARATE ROUTE AND NOT A MODE ON THE LOGIN PAGE.</strong>
+        // The login page is the STAFF's page — a customer has no credentials for it,
+        // so a customer sent there is stuck. A customer who cancelled, or whose session
+        // expired, needs a page of their own that asks for the one thing the server can
+        // use to find them: their phone number.
+        path: 'resume',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <ResumePage />
           </Suspense>
         ),
       },

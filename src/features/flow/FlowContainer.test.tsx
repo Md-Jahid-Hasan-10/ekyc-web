@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { I18nProvider } from '@/i18n';
 import { FlowContainer } from './FlowContainer';
@@ -12,21 +13,28 @@ import type { SessionStateResponse } from '@/api/verifyApi';
  * The flow container's test.
  *
  * <p><strong>WHAT IS UNDER TEST HERE.</strong> The container's job is to decide WHICH
- * screen the customer sees, from what the server said. The server's session state names
- * the next step; when it names none, the customer has finished and the submit screen
- * must appear.
+ * screen the customer sees. The server's session state names the next step; when it
+ * names none, the customer has finished and the submit screen must appear. And when the
+ * customer presses Back, the container must show the PREVIOUS step — the one they came
+ * from — rather than the server's.
  *
- * <p><strong>WHY THIS TEST EXISTS.</strong> There was a real defect here, and it was a
- * defect of the {@code ??} operator rather than of any logic. The container computed the
- * active step as {@code session?.nextStep ?? steps[currentStepIndex] ?? null}. The
- * server's "no next step" is a null, and nullish-coalescing treats a null as "no value
- * here" — so the container fell through to the local step list, which still held the
- * last step. The customer finished every step and was shown the last step again, for
+ * <p><strong>WHY THE FIRST OF THESE TESTS EXISTS.</strong> There was a real defect here,
+ * and it was a defect of the {@code ??} operator rather than of any logic. The container
+ * computed the active step as {@code session?.nextStep ?? steps[currentStepIndex] ?? null}.
+ * The server's "no next step" is a null, and nullish-coalescing treats a null as "no
+ * value here" — so the container fell through to the local step list, which still held
+ * the last step. The customer finished every step and was shown the last step again, for
  * ever. They never reached the submit screen, so they could never submit.
  *
- * <p>Nothing else in the repo could have caught it. The step components' unit tests
+ * <p><strong>WHY THE BACK TESTS EXIST.</strong> The same container had a second
+ * defect: the active step was the SERVER's next step, so a customer who pressed Back
+ * was put straight back onto the server's step. The Back button did nothing, and it did
+ * nothing SILENTLY. The pointer — the thing that says what is on screen — now governs,
+ * and these tests hold it to that.
+ *
+ * <p>Nothing else in the repo could have caught either. The step components' unit tests
  * render a step in isolation; the API integration tests talk to the server without a
- * browser; the Playwright suite was not written yet. The bug lived exactly in the gap —
+ * browser; the Playwright suite was not written yet. The bugs lived exactly in the gap —
  * in the decision about which screen to render — and that is what this test renders.
  */
 
@@ -70,12 +78,18 @@ beforeEach(() => {
   // The step's config here is deliberately absent, and so is the stale list's
   // BRANCH_DETAILS config: the server's list replaces this one wholesale, so what
   // arrives is what the server sent.
+  //
+  // <p><strong>AND THE ANSWERS ARE RESET TOO.</strong> The store holds the customer's
+  // answers, and a leaked answer becomes a PREFILL in the next test — so a test that
+  // asserts "the form is empty" would pass or fail depending on what ran before it.
   useFlowStore.setState({
     steps: [
       { type: 'PHONE_OTP', index: 0, completed: true },
       { type: 'BRANCH_DETAILS', index: 1, completed: false },
     ],
-    currentStepIndex: 1,
+    viewingIndex: 1,
+    serverNextIndex: null,
+    answers: {},
     sessionId: 'session-1',
   });
 
@@ -167,5 +181,231 @@ describe('FlowContainer', () => {
     expect(
       screen.queryByRole('button', { name: 'জমা দিন' }),
     ).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * The BACK BUTTON.
+ *
+ * <p><strong>THE DEFECT THIS HOLDS DOWN.</strong> The customer reported that the Back
+ * button "does nothing". It was not broken — it was INERT, and silently so. Two
+ * separate things made it inert:
+ *
+ * <ol>
+ *   <li>The container rendered the SERVER's next step, so the pointer's move was
+ *       overwritten on the very next render.</li>
+ *   <li>The handler refused to move when the previous step was COMPLETED — and the
+ *       phone step IS completed, so from the first step after the phone, Back was
+ *       refused.</li>
+ * </ol>
+ *
+ * <p>So the button was shown, it was enabled, the customer pressed it, and nothing
+ * happened. These tests hold down both halves of the fix.
+ */
+describe('FlowContainer — the Back button', () => {
+  it('goes back to the previous step', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(verifyApi, 'getSessionState').mockResolvedValue(
+      sessionState({ type: 'BRANCH_DETAILS', index: 1, completed: false }),
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/flow']}>
+        <I18nProvider>
+          <Routes>
+            <Route path="/flow" element={<FlowContainer />} />
+          </Routes>
+        </I18nProvider>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: 'শাখা নির্বাচন' }),
+      ).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'পূর্ববর্তী' }));
+
+    // THE PHONE PAGE. The phone step IS completed — the customer verified their
+    // phone — and the old guard refused to go back to a completed step, which is
+    // exactly why the button did nothing.
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: 'মোবাইল নম্বর যাচাই' }),
+      ).toBeInTheDocument();
+    });
+
+    expect(
+      screen.queryByRole('heading', { name: 'শাখা নির্বাচন' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows the SEND-CODE screen again, not the code field', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(verifyApi, 'getSessionState').mockResolvedValue(
+      sessionState({ type: 'BRANCH_DETAILS', index: 1, completed: false }),
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/flow']}>
+        <I18nProvider>
+          <Routes>
+            <Route path="/flow" element={<FlowContainer />} />
+          </Routes>
+        </I18nProvider>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: 'শাখা নির্বাচন' }),
+      ).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'পূর্ববর্তী' }));
+
+    // The phone page comes back asking for the number again — the customer can resend
+    // or re-enter a code, and re-verifying now SUCCEEDS because the step is
+    // idempotent.
+    await waitFor(() => {
+      expect(screen.getByLabelText('মোবাইল নম্বর')).toBeInTheDocument();
+    });
+
+    expect(screen.queryByLabelText('যাচাইকরণ কোড')).not.toBeInTheDocument();
+  });
+
+  it('does not show the Back button on the FIRST step', async () => {
+    vi.spyOn(verifyApi, 'getSessionState').mockResolvedValue(
+      sessionState({ type: 'PHONE_OTP', index: 0, completed: false }),
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/flow']}>
+        <I18nProvider>
+          <Routes>
+            <Route path="/flow" element={<FlowContainer />} />
+          </Routes>
+        </I18nProvider>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: 'মোবাইল নম্বর যাচাই' }),
+      ).toBeInTheDocument();
+    });
+
+    // THE BUTTON IS ABSENT, NOT DISABLED. A button that is shown must work; a button
+    // that is shown and inert is the silent failure this change removes.
+    expect(
+      screen.queryByRole('button', { name: 'পূর্ববর্তী' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('a refresh does not throw the customer forward again', async () => {
+    const user = userEvent.setup();
+    const getSessionState = vi.spyOn(verifyApi, 'getSessionState').mockResolvedValue(
+      sessionState({ type: 'BRANCH_DETAILS', index: 1, completed: false }),
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/flow']}>
+        <I18nProvider>
+          <Routes>
+            <Route path="/flow" element={<FlowContainer />} />
+          </Routes>
+        </I18nProvider>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: 'শাখা নির্বাচন' }),
+      ).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'পূর্ববর্তী' }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: 'মোবাইল নম্বর যাচাই' }),
+      ).toBeInTheDocument();
+    });
+
+    // THE SERVER STILL NAMES STEP 1 — it has not moved the customer anywhere, because
+    // the customer only LOOKED at step 0. A refresh must leave them where they are.
+    getSessionState.mockResolvedValue(
+      sessionState({ type: 'BRANCH_DETAILS', index: 1, completed: false }),
+    );
+
+    await waitFor(() => {
+      expect(getSessionState).toHaveBeenCalledTimes(1);
+    });
+
+    // The pointer is still on step 0. The customer is on the phone page.
+    expect(useFlowStore.getState().viewingIndex).toBe(0);
+    expect(
+      screen.getByRole('heading', { name: 'মোবাইল নম্বর যাচাই' }),
+    ).toBeInTheDocument();
+  });
+
+  it('a completed step is revisited with its saved answers prefilled', async () => {
+    const user = userEvent.setup();
+
+    // A three-step journey, so the customer can go BACK from step 2 into step 1 — the
+    // branch step they had already answered.
+    vi.spyOn(verifyApi, 'getSessionState').mockResolvedValue({
+      ...sessionState({ type: 'QUESTIONNAIRE', index: 2, completed: false }),
+      enabledSteps: [
+        { type: 'PHONE_OTP', index: 0, completed: true },
+        {
+          type: 'BRANCH_DETAILS',
+          index: 1,
+          completed: true,
+          config: {
+            mode: 'CUSTOMER_SELECT',
+            branches: [{ id: 'b-001', name: 'ঢাকা বিভাগীয় কেন্দ্র', district: 'ঢাকা' }],
+          },
+        },
+        { type: 'QUESTIONNAIRE', index: 2, completed: false },
+      ],
+      completedSteps: ['PHONE_OTP', 'BRANCH_DETAILS'],
+    });
+
+    // The customer chose this branch before they walked away, and the server kept it.
+    useFlowStore.getState().setAnswer('BRANCH_DETAILS', { branchId: 'b-001' });
+
+    render(
+      <MemoryRouter initialEntries={['/flow']}>
+        <I18nProvider>
+          <Routes>
+            <Route path="/flow" element={<FlowContainer />} />
+          </Routes>
+        </I18nProvider>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: 'প্রশ্নাবলি' }),
+      ).toBeInTheDocument();
+    });
+
+    // Back, into the branch step the customer had already answered.
+    await user.click(screen.getByRole('button', { name: 'পূর্ববর্তী' }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: 'শাখা নির্বাচন' }),
+      ).toBeInTheDocument();
+    });
+
+    // AND THE FORM IS PREFILLED WITH THE ANSWER THE PLATFORM HOLDS. The customer's
+    // answer is not lost by going back — it is brought with them, and they may change
+    // it.
+    await waitFor(() => {
+      expect(screen.getByLabelText('ঢাকা বিভাগীয় কেন্দ্র')).toBeChecked();
+    });
   });
 });

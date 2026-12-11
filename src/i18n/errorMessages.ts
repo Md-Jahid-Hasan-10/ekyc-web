@@ -38,19 +38,21 @@ export type ErrorCode = (typeof ERROR_CODES)[number];
  * @param code the server's code, e.g. {@code OTP_INVALID}
  * @param locale the locale to translate into
  * @param fallback the server's own message, used when the code is not mapped
+ * @param params the values to interpolate into the message
  * @returns the message to show the customer
  */
 export function translateErrorCode(
   code: string | null | undefined,
   locale: Locale,
   fallback?: string,
+  params?: Record<string, string | number>,
 ): string {
   if (code === null || code === undefined || code === '') {
     return fallback ?? '';
   }
 
   const key = `errors.${code}`;
-  const translated = translate(locale, key);
+  const translated = translate(locale, key, params);
 
   // The translate function falls back to the KEY itself when nothing is found. A key
   // coming back means the code is not in the catalogue, so the server's message is used
