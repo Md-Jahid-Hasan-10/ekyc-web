@@ -700,7 +700,25 @@ export const en: MessageTree = {
       title: 'Submit your details',
       description:
         'After you submit, your application will be reviewed. The bank will contact you with the result.',
-      success: 'Your application has been submitted.',
+      /*
+        THE THANK-YOU.
+
+        <p><strong>WHY IT SAYS THANK YOU AND NOT "SUBMITTED".</strong> "Your application
+        has been submitted" is a statement about the platform's machinery — it tells the
+        customer what the system did, which is not what the customer wants to know. "Thank
+        you. The bank will contact you." is a statement about what happens NEXT, and what
+        happens next is the only thing the customer is waiting for. It also answers the
+        question the customer has not yet thought to ask: did this work, and do I have to
+        do anything?
+
+        <p><strong>AND WHY IT CARRIES THE STATUS.</strong> A thank-you with no status
+        leaves the customer asking "and what happens now?" — the status is the second half
+        of the answer, and the server sends it. The status is the platform's own name for
+        the application's state, because inventing a friendlier one would be a second
+        vocabulary for a fact the customer may quote back to the bank.
+      */
+      success: 'Thank you. The bank will contact you.',
+      successWithStatus: 'Thank you. The bank will contact you. Its status is {status}.',
     },
   },
 

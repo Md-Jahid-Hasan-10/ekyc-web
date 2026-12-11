@@ -85,6 +85,19 @@ describe('the resume panel', () => {
       'already with the bank',
     );
     expect(document.querySelector('.notice--success')).not.toBeNull();
+
+    // AND IT IS THE SAME COPY AS THE POST-SUBMIT THANK-YOU, WITH THE STATUS ON IT.
+    //
+    // A customer who submits and then comes back must see the SAME screen, not a similar
+    // one: the application is in the same state, so the message is the same message —
+    // and two different confirmations for one application would tell the customer that
+    // one of them is wrong.
+    expect(document.body.textContent ?? '').toContain(
+      'Thank you. The bank will contact you.',
+    );
+    expect(document.body.textContent ?? '').toContain(
+      'Thank you. The bank will contact you. Its status is PENDING_MAKER.',
+    );
   });
 
   it('shows the thank-you for an ACCEPTED application too', async () => {

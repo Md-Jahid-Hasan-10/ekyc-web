@@ -158,24 +158,34 @@ export function ReviewCaseDetail(props: ReviewCaseDetailProps) {
         record whose JSON cannot be parsed is a data defect in one row, and a reviewer's
         queue must not go blank because one row is odd. The raw text is shown instead, so
         the reviewer can still read what is there.
+
+        <p><strong>AND WHY THE SECTION IS SHOWN ONLY WHEN THERE ARE ANSWERS.</strong> The
+        platform has RETIRED the questionnaire — it no longer asks it, so a new application
+        has no questionnaire answers at all. A heading reading "Questionnaire answers"
+        followed by "No questionnaire answers were recorded" tells a reviewer that
+        something is missing, when in fact nothing was asked: it is a false alarm on every
+        case the bank opens from now on. So the section is HIDDEN when there are no
+        answers. The cases that DO have answers — the ones the bank asked while the
+        questionnaire was still part of the journey — still show them, because a reviewer's
+        obligation to read them has not gone away.
       */}
-      <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
-        {t('review.detail.questionnaire')}
-      </h3>
-      {record.questionnaireAnswers === null || record.questionnaireAnswers.trim() === '' ? (
-        <p className="text-ink-600">{t('review.detail.noQuestionnaire')}</p>
-      ) : (
-        <ul className="flex flex-col gap-1">
-          {readEntries(record.questionnaireAnswers).map((entry, index) => (
-            <li key={`${entry.key}-${index}`}>
-              <span className="font-medium text-ink-800">
-                {entry.key === '' ? t('review.detail.questionnaireAnswer') : entry.key}
-              </span>
-              <span className="text-ink-600"> — {entry.value}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {record.questionnaireAnswers !== null && record.questionnaireAnswers.trim() !== '' ? (
+        <>
+          <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+            {t('review.detail.questionnaire')}
+          </h3>
+          <ul className="flex flex-col gap-1">
+            {readEntries(record.questionnaireAnswers).map((entry, index) => (
+              <li key={`${entry.key}-${index}`}>
+                <span className="font-medium text-ink-800">
+                  {entry.key === '' ? t('review.detail.questionnaireAnswer') : entry.key}
+                </span>
+                <span className="text-ink-600"> — {entry.value}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
 
       {/*
         THE IDENTITY CARD RESULT, AND WHETHER THE CARD WAS READ AT ALL.

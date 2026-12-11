@@ -255,14 +255,22 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
   // form's only purpose is to open a journey, and this journey cannot be opened. A
   // customer left staring at a phone field they may not use would keep typing into it.
   //
-  // <p><strong>AND WHY THE STATUS IS SHOWN.</strong> "Your application has been
-  // submitted" leaves the customer asking "and what happens now?" — the status is the
+  // <p><strong>AND WHY THE STATUS IS SHOWN.</strong> "Thank you. The bank will contact
+  // you." leaves the customer asking "and what happens now?" — the status is the
   // second half of the answer, and the server sends it.
+  //
+  // <p><strong>AND WHY IT IS THE SAME COPY AS THE POST-SUBMIT THANK-YOU.</strong> A
+  // customer who submits and then comes back must see the SAME screen, not a similar
+  // one. The application is in the same state, so the message is the same message — and
+  // a customer who sees two different confirmations for one application concludes that
+  // one of them is wrong.
   if (submittedStatus !== null) {
     return (
       <div className="notice notice--success" role="status" aria-live="polite">
         <div>
-          <p className="notice__title">{t('flow.submit.success')}</p>
+          <p className="notice__title">
+            {t('flow.submit.successWithStatus', { status: submittedStatus })}
+          </p>
           <p className="notice__body">
             {t('flow.resumeContinue.alreadySubmitted', { status: submittedStatus })}
           </p>

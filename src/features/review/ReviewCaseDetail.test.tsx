@@ -291,4 +291,76 @@ describe('the case detail', () => {
     renderDetail();
     expect(document.body.textContent ?? '').toContain('decision trail is empty');
   });
+
+  /*
+    THE QUESTIONNAIRE SECTION.
+
+    <p><strong>THE PLATFORM HAS RETIRED THE QUESTIONNAIRE.</strong> It no longer asks
+    the customer why they want the account, so a new application has no questionnaire
+    answers at all.
+
+    <p><strong>AND A SECTION THAT SAYS "NOTHING WAS RECORDED" IS A FALSE ALARM.</strong>
+    A heading reading "Questionnaire answers" over the words "No questionnaire answers
+    were recorded" tells a reviewer that something is missing — when in fact nothing was
+    asked. That would be on every case the bank opens from now on, and a reviewer who
+    learns to read it as noise will stop reading it when it matters.
+
+    <p><strong>AND THE CASES THAT DO HAVE ANSWERS STILL SHOW THEM.</strong> The
+    questionnaire was asked while it was part of the journey, and the customers who
+    answered it gave the bank a real answer. A reviewer's obligation to read that answer
+    has not gone away because the platform stopped asking the question.
+   */
+  describe('the questionnaire section', () => {
+    it('is NOT shown at all for a case with no questionnaire answers', () => {
+      const { unmount } = render(
+        <I18nProvider initialLocale="en">
+          <ReviewCaseDetail
+            record={{ ...A_RECORD, questionnaireAnswers: null }}
+            reasonCodes={REASON_CODES}
+            onApprove={vi.fn()}
+            onReject={vi.fn()}
+            isSubmitting={false}
+            notice={null}
+            error={null}
+          />
+        </I18nProvider>,
+      );
+
+      const text = document.body.textContent ?? '';
+      // NEITHER THE HEADING NOR THE "NOTHING RECORDED" LINE.
+      expect(text).not.toContain('Questionnaire answers');
+      expect(text).not.toContain('No questionnaire answers were recorded');
+
+      unmount();
+    });
+
+    it('is not shown for a case whose questionnaire answers are blank', () => {
+      render(
+        <I18nProvider initialLocale="en">
+          <ReviewCaseDetail
+            record={{ ...A_RECORD, questionnaireAnswers: '   ' }}
+            reasonCodes={REASON_CODES}
+            onApprove={vi.fn()}
+            onReject={vi.fn()}
+            isSubmitting={false}
+            notice={null}
+            error={null}
+          />
+        </I18nProvider>,
+      );
+
+      expect(document.body.textContent ?? '').not.toContain('Questionnaire answers');
+    });
+
+    it('IS shown for an OLD case that has questionnaire answers', () => {
+      renderDetail();
+
+      const text = document.body.textContent ?? '';
+      expect(text).toContain('Questionnaire answers');
+      // AND THE ANSWERS THEMSELVES — the reviewer's obligation to read them has not
+      // gone away because the platform stopped asking the question.
+      expect(text).toContain('account_purpose');
+      expect(text).toContain('SAVINGS');
+    });
+  });
 });

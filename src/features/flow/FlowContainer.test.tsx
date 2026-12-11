@@ -41,11 +41,16 @@ import type { SessionStateResponse } from '@/api/verifyApi';
 /**
  * A session state, with the next step the server names.
  *
- * <p><strong>THE FOUR-STEP JOURNEY IS THE REAL ONE.</strong> The server's step list is
+ * <p><strong>THE EIGHT-STEP JOURNEY IS THE REAL ONE.</strong> The server's step list is
  * the authority on what the customer goes through, and the tenant's journey is
- * PHONE_OTP → BRANCH_DETAILS → NID_VERIFICATION → QUESTIONNAIRE. So the fixture carries
- * all four — and the step counter in the shell draws one dot per step, which means a
+ * PHONE_OTP → BRANCH_DETAILS → NID_VERIFICATION → CUSTOMER_INFORMATION → ACCOUNT_TYPE →
+ * ACCOUNT_INFORMATION → NOMINEE_INFORMATION → SERVICE_ENROLLMENT. So the fixture carries
+ * all eight — and the step counter in the shell draws one dot per step, which means a
  * fixture with fewer steps would prove the counter wrong rather than the flow right.
+ *
+ * <p><strong>AND THE QUESTIONNAIRE IS NOT IN IT.</strong> The platform has retired the
+ * questionnaire — it no longer asks it — so the server's list does not carry it, and a
+ * fixture that did would be describing a journey the platform does not run.
  */
 function sessionState(nextStep: SessionStateResponse['nextStep']): SessionStateResponse {
   return {
@@ -66,11 +71,15 @@ function sessionState(nextStep: SessionStateResponse['nextStep']): SessionStateR
         },
       },
       { type: 'NID_VERIFICATION', index: 2, completed: false },
-      { type: 'QUESTIONNAIRE', index: 3, completed: false },
+      { type: 'CUSTOMER_INFORMATION', index: 3, completed: false },
+      { type: 'ACCOUNT_TYPE', index: 4, completed: false },
+      { type: 'ACCOUNT_INFORMATION', index: 5, completed: false },
+      { type: 'NOMINEE_INFORMATION', index: 6, completed: false },
+      { type: 'SERVICE_ENROLLMENT', index: 7, completed: false },
     ],
     completedSteps: ['PHONE_OTP'],
     nextStep,
-    progress: { completed: 1, total: 4 },
+    progress: { completed: 1, total: 8 },
     expiresAt: '2030-01-01T00:00:00Z',
     phoneLastDigits: '5678',
   };
@@ -95,7 +104,11 @@ beforeEach(() => {
       { type: 'PHONE_OTP', index: 0, completed: true },
       { type: 'BRANCH_DETAILS', index: 1, completed: false },
       { type: 'NID_VERIFICATION', index: 2, completed: false },
-      { type: 'QUESTIONNAIRE', index: 3, completed: false },
+      { type: 'CUSTOMER_INFORMATION', index: 3, completed: false },
+      { type: 'ACCOUNT_TYPE', index: 4, completed: false },
+      { type: 'ACCOUNT_INFORMATION', index: 5, completed: false },
+      { type: 'NOMINEE_INFORMATION', index: 6, completed: false },
+      { type: 'SERVICE_ENROLLMENT', index: 7, completed: false },
     ],
     viewingIndex: 1,
     serverNextIndex: null,
@@ -183,7 +196,9 @@ describe('FlowContainer', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('আপনার আবেদন জমা হয়েছে।')).toBeInTheDocument();
+      expect(
+        screen.getByText('ধন্যবাদ। ব্যাংক আপনার সাথে যোগাযোগ করবে। বর্তমান অবস্থা: PENDING_MAKER।'),
+      ).toBeInTheDocument();
     });
 
     // No submit button — the application already exists and a second submission would
@@ -191,6 +206,31 @@ describe('FlowContainer', () => {
     expect(
       screen.queryByRole('button', { name: 'জমা দিন' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('shows the thank-you and the STATUS for an ACCEPTED application', async () => {
+    // The application was decided while the customer was away. The thank-you must carry
+    // the CURRENT status, not the status the session was left in.
+    vi.spyOn(verifyApi, 'getSessionState').mockResolvedValue({
+      ...sessionState(null),
+      status: 'ACCEPTED',
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/flow']}>
+        <I18nProvider>
+          <Routes>
+            <Route path="/flow" element={<FlowContainer />} />
+          </Routes>
+        </I18nProvider>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('ধন্যবাদ। ব্যাংক আপনার সাথে যোগাযোগ করবে। বর্তমান অবস্থা: ACCEPTED।'),
+      ).toBeInTheDocument();
+    });
   });
 });
 
@@ -363,11 +403,11 @@ describe('FlowContainer — the Back button', () => {
   it('a completed step is revisited with its saved answers prefilled', async () => {
     const user = userEvent.setup();
 
-    // The FOUR-step journey, so the customer can go BACK from the questionnaire into the
-    // branch step they had already answered — two steps back, because the identity-card
-    // step sits between them.
+    // The customer stands on the ACCOUNT_TYPE step, so they can go BACK from it into the
+    // branch step they had already answered — three steps back, because the
+    // identity-card and customer-information steps sit between them.
     vi.spyOn(verifyApi, 'getSessionState').mockResolvedValue({
-      ...sessionState({ type: 'QUESTIONNAIRE', index: 3, completed: false }),
+      ...sessionState({ type: 'ACCOUNT_TYPE', index: 4, completed: false }),
       enabledSteps: [
         { type: 'PHONE_OTP', index: 0, completed: true },
         {
@@ -380,9 +420,13 @@ describe('FlowContainer — the Back button', () => {
           },
         },
         { type: 'NID_VERIFICATION', index: 2, completed: true },
-        { type: 'QUESTIONNAIRE', index: 3, completed: false },
+        { type: 'CUSTOMER_INFORMATION', index: 3, completed: true },
+        { type: 'ACCOUNT_TYPE', index: 4, completed: false },
+        { type: 'ACCOUNT_INFORMATION', index: 5, completed: false },
+        { type: 'NOMINEE_INFORMATION', index: 6, completed: false },
+        { type: 'SERVICE_ENROLLMENT', index: 7, completed: false },
       ],
-      completedSteps: ['PHONE_OTP', 'BRANCH_DETAILS', 'NID_VERIFICATION'],
+      completedSteps: ['PHONE_OTP', 'BRANCH_DETAILS', 'NID_VERIFICATION', 'CUSTOMER_INFORMATION'],
     });
 
     // The customer chose this branch before they walked away, and the server kept it.
@@ -400,11 +444,20 @@ describe('FlowContainer — the Back button', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('heading', { name: 'প্রশ্নাবলি' }),
+        screen.getByRole('heading', { name: 'অ্যাকাউন্টের ধরন' }),
       ).toBeInTheDocument();
     });
 
-    // Back, into the identity-card step.
+    // Back, into the customer-information step.
+    await user.click(screen.getByRole('button', { name: 'পূর্ববর্তী' }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: 'আপনার ব্যক্তিগত তথ্য' }),
+      ).toBeInTheDocument();
+    });
+
+    // Back again, into the identity-card step.
     await user.click(screen.getByRole('button', { name: 'পূর্ববর্তী' }));
 
     await waitFor(() => {

@@ -128,7 +128,12 @@ export function FlowContainer() {
       return null;
     }
 
-    if (session.status === 'PENDING_MAKER' || session.status === 'PENDING_CHECKER') {
+    if (
+      session.status === 'PENDING_MAKER' ||
+      session.status === 'PENDING_CHECKER' ||
+      session.status === 'ACCEPTED' ||
+      session.status === 'REJECTED'
+    ) {
       return { type: 'completed' };
     }
 
@@ -268,19 +273,45 @@ export function FlowContainer() {
    * the customer has already submitted. Telling a customer who has merely finished
    * "your application has been submitted" would be a lie — nothing was submitted, and the
    * bank has no application to review. The session's status tells the two apart.
+   *
+   * <p><strong>AND EVERY DECIDED STATE COUNTS, NOT JUST THE TWO PENDING ONES.</strong> A
+   * session that has been accepted or rejected has also been submitted, and the customer
+   * coming back to it must see the thank-you with the current status — not the review
+   * screen with a Submit button on it. A Submit button on a decided application is a
+   * button that leads to a refusal, and a customer who presses it is told their
+   * application failed when it did not.
+   *
+   * <p>The set is the session table's own vocabulary: everything that is not
+   * {@code IN_PROGRESS}, {@code FAILED} or {@code ABANDONED} is an application the bank
+   * holds. {@code FAILED} and {@code ABANDONED} are NOT submitted — nothing was submitted,
+   * so there is no application to thank them for.
    */
+  const SUBMITTED_SESSION_STATUSES = ['PENDING_MAKER', 'PENDING_CHECKER', 'ACCEPTED', 'REJECTED'];
   const isSubmitted =
-    session?.status === 'PENDING_MAKER' || session?.status === 'PENDING_CHECKER';
+    session !== null && SUBMITTED_SESSION_STATUSES.includes(session.status);
 
   if (activeStep === null) {
     // Already submitted — the confirmation. Nothing more to do, and no button that
     // could submit a second time.
+    //
+    // THE STATUS IS SHOWN BESIDE THE THANK-YOU.
+    //
+    // "Thank you. The bank will contact you." answers the customer's question about
+    // what happens next. The STATUS answers the question they have not yet thought to
+    // ask: did this work, and where does it stand? It is the server's own name for the
+    // application's state, because the customer may quote it back to the bank — so it is
+    // not translated into a friendlier phrase.
     if (isSubmitted) {
+      const submittedStatus = session?.status ?? null;
       return (
         <div className="mx-auto w-full max-w-lg">
           <div className="notice notice--success" role="status" aria-live="polite">
             <div>
-              <p className="notice__title">{t('flow.submit.success')}</p>
+              <p className="notice__title">
+                {submittedStatus === null
+                  ? t('flow.submit.success')
+                  : t('flow.submit.successWithStatus', { status: submittedStatus })}
+              </p>
             </div>
           </div>
         </div>
