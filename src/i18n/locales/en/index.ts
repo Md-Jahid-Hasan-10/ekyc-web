@@ -344,6 +344,35 @@ export const en: MessageTree = {
       inviteShown: 'Invitation issued',
       inviteShownBody:
         'Give this invitation token to the new staff member in person. It is not shown again.',
+      /*
+       * THE BULK ADDITION.
+       *
+       * A bank onboarding a department needs to invite many people at once, so the
+       * console has a second door: a list of rows, each an address and a role.
+       */
+      bulkInvite: 'Add several at once',
+      bulkInviteHeading: 'Add several staff members at once',
+      bulkInviteNote:
+        'Add one address and role per row, then send them all together. Each person gets their own invitation token.',
+      bulkAddRow: 'Add another row',
+      bulkRemoveRow: 'Remove this row',
+      bulkRowsEmpty: 'There is no row to fill in. Add one first.',
+      bulkSubmit: 'Send the invitations',
+      bulkFailed: 'The invitations could not be sent.',
+      bulkIssued: 'Invitations issued',
+      bulkIssuedBody:
+        'Give each invitation token to the person it belongs to, in person. They are not shown again.',
+      bulkFailures: 'These were not sent',
+      /*
+       * THE LAST-ADMINISTRATOR REFUSAL.
+       *
+       * The API refuses with the code `client.last_tenant_admin`, and this page shows its
+       * own sentence for it — the server's is in English, and this page is not.
+       */
+      lastAdmin:
+        'This is the last administrator of the bank. Appoint another administrator before removing this one.',
+      roleAdminNote:
+        'A bank administrator can hire and remove staff. Appoint one before removing the last one.',
     },
   },
 

@@ -106,6 +106,42 @@ export interface InviteStaffRequest {
 }
 
 /**
+ * One row of a bulk invitation request.
+ */
+export interface BulkInvitationEntry {
+  /** The address to invite. */
+  email: string;
+  /** The role the invitee will hold — MAKER, CHECKER or TENANT_ADMIN. */
+  role: string;
+}
+
+/**
+ * A row of a bulk request that could not be issued.
+ */
+export interface BulkInvitationFailure {
+  /** The address that failed. */
+  email: string;
+  /** The role that was asked for. */
+  role: string;
+  /** What was wrong with the row. */
+  reason: string;
+}
+
+/**
+ * The answer to a bulk invitation request.
+ *
+ * <p><strong>BOTH HALVES, ALWAYS.</strong> The issued invitations and the failures. A
+ * response that only carried the tokens would leave the admin unable to tell whether the
+ * nineteen people they invited are all invited.
+ */
+export interface BulkInvitations {
+  /** The invitations that were issued, each with its token. */
+  issued: StaffInvitation[];
+  /** The rows that could not be issued, each with a reason. */
+  failures: BulkInvitationFailure[];
+}
+
+/**
  * Lists every tenant.
  */
 export async function listTenants(
@@ -186,6 +222,10 @@ export async function inviteStaff(
  * <p><strong>THE OFFBOARDING IS IMMEDIATE.</strong> The API bumps the user's token
  * version, so their outstanding access token stops working at once rather than at its
  * expiry.
+ *
+ * <p><strong>AND THE LAST ADMINISTRATOR CANNOT BE REMOVED.</strong> The API refuses with
+ * the code {@code client.last_tenant_admin}, and the console shows its own Bangla text
+ * for it — the server's sentence is in English, and this page is not.
  */
 export async function deactivateStaff(
   userId: string,
@@ -195,6 +235,30 @@ export async function deactivateStaff(
     ...options,
     path: `/dashboard/v1/client/staff/${userId}/deactivate`,
     method: 'POST',
+    auth: 'staff',
+  });
+}
+
+/**
+ * Invites several staff members at once.
+ *
+ * <p><strong>ONE REQUEST, ONE LIST OF ADDRESSES AND ROLES.</strong> A bank onboarding a
+ * department would otherwise make a hundred round trips, and a hundred round trips is a
+ * hundred chances for the tab to be closed half-way through.
+ *
+ * <p><strong>THE ROLE MAY BE TENANT_ADMIN.</strong> A bank may need a second
+ * administrator — which is exactly what the last-administrator refusal requires to be
+ * possible.
+ */
+export async function inviteStaffInBulk(
+  payload: { invitations: BulkInvitationEntry[] },
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body'>> = {},
+): Promise<BulkInvitations> {
+  return apiRequest<BulkInvitations>({
+    ...options,
+    path: '/dashboard/v1/client/staff/invitations/bulk',
+    method: 'POST',
+    body: payload,
     auth: 'staff',
   });
 }
