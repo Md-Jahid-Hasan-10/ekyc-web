@@ -112,4 +112,12 @@ describe('the landing map and the router', () => {
     // alive and shows nothing. So the route has to name its own element.
     expectOpensAPage('/admin/tenant/kyc-steps');
   });
+
+  it('opens the risk matrix at a PAGE, not at the console shell', () => {
+    // THE SAME SHAPE AS THE KYC STEPS. The admin console's splat would match this path
+    // even with no child route, and the console would render its chrome with an empty
+    // outlet — a page that looks alive and shows nothing. So the route names its own
+    // element.
+    expectOpensAPage('/admin/tenant/risk-matrix');
+  });
 });

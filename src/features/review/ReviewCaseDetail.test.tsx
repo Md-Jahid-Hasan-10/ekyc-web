@@ -3,6 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { I18nProvider } from '@/i18n';
 import { ReviewCaseDetail, type ReviewNotice } from './ReviewCaseDetail';
 import type { ReviewRecord } from './reviewApi';
+import type { RiskScore } from './riskApi';
 
 /**
  * The case detail's test.
@@ -63,6 +64,36 @@ const A_RECORD: ReviewRecord = {
 const REASON_CODES = ['NID_MISMATCH', 'OTP_EXPIRED', 'DOCUMENT_QUALITY_FAILED'];
 
 /**
+ * A risk score, as the score route serves it.
+ *
+ * <p><strong>THE GRADE LIVES IN THE RISK SECTION AND NOWHERE ELSE.</strong> The score
+ * route is the one thing that knows the grade a case carries, so the risk section is the
+ * one place a reviewer sees it — and a second copy of the grade on the detail would be a
+ * second thing to drift.
+ */
+const A_RISK_SCORE: RiskScore = {
+  score: 82.5,
+  grade: 'HIGH',
+  breakdown: [
+    {
+      factorCode: 'PROFESSION',
+      factorLabel: 'Profession',
+      customerValue: 'Teacher',
+      valueCode: 'TEACHER',
+      points: 40,
+      weight: 0.5,
+      subtotal: 20,
+      missing: false,
+    },
+  ],
+  matrixVersion: 1,
+  engineVersion: 'risk-engine-1.0.0',
+  source: 'AUTOMATIC',
+  evaluatedAt: '2026-12-01T10:00:05Z',
+  adjustment: null,
+};
+
+/**
  * Renders the detail with the props a test needs.
  */
 function renderDetail(overrides?: {
@@ -70,6 +101,9 @@ function renderDetail(overrides?: {
   onReject?: (reasonCode: string, comment: string) => void;
   notice?: ReviewNotice | null;
   error?: unknown;
+  riskScore?: RiskScore | null;
+  riskIsLoading?: boolean;
+  riskError?: unknown;
 }) {
   const onApprove = overrides?.onApprove ?? vi.fn();
   const onReject = overrides?.onReject ?? vi.fn();
@@ -84,6 +118,9 @@ function renderDetail(overrides?: {
         isSubmitting={false}
         notice={overrides?.notice ?? null}
         error={overrides?.error ?? null}
+        riskScore={overrides?.riskScore ?? null}
+        riskIsLoading={overrides?.riskIsLoading ?? false}
+        riskError={overrides?.riskError ?? null}
       />
     </I18nProvider>,
   );
@@ -101,7 +138,7 @@ describe('the case detail', () => {
   });
 
   it('shows the reviewer the detail they need — the score, the grade and the branch', () => {
-    renderDetail();
+    renderDetail({ riskScore: A_RISK_SCORE });
 
     // REVIEWERS DO SEE THRESHOLDS, SCORES AND DETAIL. That is their job, and the task
     // says so explicitly. The screen must not hide what a reviewer needs to decide.

@@ -80,6 +80,11 @@ const TenantStaffPage = lazy(() => import('@/features/admin/TenantStaffPage'));
  */
 const KycStepsPage = lazy(() => import('@/features/admin/KycStepsPage'));
 
+/**
+ * The tenant admin's risk matrix — the rules their customers are judged by.
+ */
+const RiskMatrixPage = lazy(() => import('@/features/admin/RiskMatrixPage'));
+
 /** The three auth pages. Small, so they are not lazy — a failed login is not a slow load. */
 import { LoginPage } from '@/auth/LoginPage';
 import { PasswordSetPage } from '@/auth/PasswordSetPage';
@@ -298,6 +303,25 @@ export const routes: RouteObject[] = [
             element: (
               <Suspense fallback={<RouteFallback />}>
                 <KycStepsPage />
+              </Suspense>
+            ),
+          },
+          {
+            // THE TENANT ADMINISTRATOR'S RISK MATRIX.
+            //
+            // <p><strong>IT IS UNDER THE TENANT TIER, BECAUSE THE RULES ARE THE TENANT'S
+            // OWN.</strong> What makes one bank's customers risky is that bank's
+            // decision to make — the platform admin onboards banks, and the platform
+            // ships the default matrix, but the tenant's own rules are the tenant's.
+            //
+            // <p><strong>AND IT IS A LEAF, NOT A LAYOUT.</strong> The {@code admin/*}
+            // splat would match this path even without a child, and the console would
+            // render its chrome with an empty outlet — a page that looks alive and shows
+            // nothing. So the route names its own element.
+            path: 'tenant/risk-matrix',
+            element: (
+              <Suspense fallback={<RouteFallback />}>
+                <RiskMatrixPage />
               </Suspense>
             ),
           },
