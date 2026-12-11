@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from '@/i18n';
 import { useStep } from '@/hooks/useStep';
+import { useFlowStore } from '@/stores/flowStore';
 import type { StepComponentProps } from '../stepRegistry';
 import { StepShell } from '../StepShell';
 import {
@@ -56,10 +57,67 @@ export function BranchSelectionStep({
 
   const [searchTerm, setSearchTerm] = useState('');
 
-  const { control, handleSubmit, formState: { errors } } = useForm<{ branchId: string }>({
-    defaultValues: { branchId: '' },
+  /**
+   * The branch the customer already chose, if they chose one before.
+   *
+   * <p><strong>WHY THE FORM IS PREFILLED FROM THE STORE.</strong> A customer who
+   * comes back to an unfinished journey has already chosen a branch, and the server
+   * kept their answer. Asking them to choose it again would be asking a question
+   * they have already answered, and the answer they give the second time would be
+   * the second answer the platform holds for that step. So the saved branch is read
+   * out of the store and used as the form's starting value.
+   *
+   * <p><strong>AND WHY IT IS READ FROM THE STORE RATHER THAN FROM A PROP.</strong> The
+   * store is where both writers put their answers — the submit path and the resume
+   * path — and the component is rendered by the registry, which has no answer-shaped
+   * props to pass.
+   */
+  const savedBranchId = useFlowStore((state) => {
+    const answer = state.answers['BRANCH_DETAILS'];
+    const branchId = answer?.['branchId'];
+    return typeof branchId === 'string' ? branchId : '';
+  });
+
+  /**
+   * The prefill notice.
+   *
+   * <p><strong>WHY THE CUSTOMER IS TOLD THEIR ANSWER CAME BACK.</strong> A customer
+   * who pressed Back sees a radio button already ticked. They did not tick it this
+   * time, and a form that appears to have filled itself in is unsettling. So the step
+   * says what happened — their earlier answer is here, and they may change it.
+   */
+  const prefillNotice =
+    savedBranchId !== '' ? (
+      <div className="notice notice--info" role="status" aria-live="polite">
+        <div className="flex-1">
+          <p className="notice__body">{t('flow.navigation.savedAnswerRestored')}</p>
+        </div>
+      </div>
+    ) : null;
+
+  const { control, handleSubmit, reset, formState: { errors } } = useForm<{ branchId: string }>({
+    defaultValues: { branchId: savedBranchId },
     mode: 'onChange',
   });
+
+  /**
+   * The form is RE-SEEDED when the saved answer changes.
+   *
+   * <p><strong>WHY THIS IS NEEDED AND NOT JUST {@code defaultValues}.</strong> A form's
+   * default values are read ONCE, when the form is created. The customer pressed Back
+   * and came back to this step: the component is remounted, so the default is read
+   * fresh — but the saved answer can also arrive LATER, when the server's session is
+   * read and the store is written. A default value read before that would be empty,
+   * and the form would keep it. So the form is explicitly reset whenever the saved
+   * answer changes.
+   *
+   * <p><strong>AND WHY IT IS NOT RESET ON EVERY RENDER.</strong> The saved value is the
+   * effect's key, so it runs when the saved value CHANGES and not otherwise. A reset on
+   * every render would wipe what the customer is typing the moment they typed it.
+   */
+  useEffect(() => {
+    reset({ branchId: savedBranchId });
+  }, [savedBranchId, reset]);
 
   /**
    * The branches to show, filtered by the search term and grouped by district.
@@ -131,6 +189,8 @@ export function BranchSelectionStep({
       onSubmit={handleSubmit((values) => submitBranch(values['branchId']))}
     >
       <p>{t('flow.branch.description')}</p>
+
+      {prefillNotice}
 
       {offered.length > 8 && (
         <div className="field">

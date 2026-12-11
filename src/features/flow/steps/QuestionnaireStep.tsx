@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from '@/i18n';
 import { useStep } from '@/hooks/useStep';
+import { useFlowStore } from '@/stores/flowStore';
 import type { StepComponentProps } from '../stepRegistry';
 import { StepShell } from '../StepShell';
 import {
@@ -65,13 +66,106 @@ export function QuestionnaireStep({
    * but the value would still be in the form's state, and the server's own evaluation
    * of the questionnaire should not have to filter it out.
    */
+  /**
+   * The answers the customer already gave, if they gave some before.
+   *
+   * <p><strong>WHY THE SAVED SHAPE IS TURNED BACK INTO THE FORM'S SHAPE.</strong> The
+   * form holds a flat map — question id to answer — because that is what
+   * react-hook-form needs. What the server holds is the wire shape: a LIST of
+   * {@code {questionId, answer}} pairs, because that is what
+   * {@code collectAnswers} produces when the customer submits. So the saved list is
+   * unpacked back into a map here. Pushing the list into the form directly would
+   * put an array under every question id, and every question would render empty.
+   *
+   * <p><strong>AND WHY THE SELECTION IS THE RAW ANSWER AND NOT THE UNPACKED MAP.</strong>
+   * A Zustand selector that BUILDS a new object returns a different reference on every
+   * call, so the store believes the state changed on every render — and a component
+   * that re-renders because of it renders again, and the loop never ends. The symptom
+   * is React's "Maximum update depth exceeded". So the selector returns the stored
+   * answer — a reference that only changes when the answer really changes — and the
+   * unpacking is a {@code useMemo} over it, which recomputes only when that reference
+   * changes.
+   */
+  const savedAnswerList = useFlowStore((state) => state.answers['QUESTIONNAIRE']);
+
+  const savedAnswers = useMemo<Answers>(() => {
+    const list = savedAnswerList?.['answers'];
+    if (!Array.isArray(list)) {
+      return {} as Answers;
+    }
+
+    const unpacked: Answers = {};
+    for (const entry of list) {
+      if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
+        continue;
+      }
+      const record = entry as Record<string, unknown>;
+      const questionId = record['questionId'];
+      const value = record['answer'];
+      if (typeof questionId !== 'string' || questionId === '') {
+        continue;
+      }
+      if (
+        typeof value === 'string' ||
+        typeof value === 'boolean' ||
+        value === null ||
+        (Array.isArray(value) && value.every((item) => typeof item === 'string'))
+      ) {
+        unpacked[questionId] = value as AnswerValue;
+      }
+    }
+    return unpacked;
+  }, [savedAnswerList]);
+
   const {
     control,
     watch,
     clearErrors,
     handleSubmit,
+    reset,
     formState: { errors },
-  } = useForm<Answers>({ mode: 'onChange', shouldUnregister: true });
+  } = useForm<Answers>({
+    defaultValues: savedAnswers,
+    mode: 'onChange',
+    shouldUnregister: true,
+  });
+
+  /**
+   * The prefill notice.
+   *
+   * <p><strong>WHY THE CUSTOMER IS TOLD THEIR ANSWERS CAME BACK.</strong> A customer
+   * who pressed Back sees their answers already in the fields. They did not type them
+   * this time, and a form that appears to have filled itself in is unsettling. So the
+   * step says what happened — their earlier answers are here, and they may change them.
+   */
+  const prefillNotice =
+    Object.keys(savedAnswers).length > 0 ? (
+      <div className="notice notice--info" role="status" aria-live="polite">
+        <div className="flex-1">
+          <p className="notice__body">{t('flow.navigation.savedAnswerRestored')}</p>
+        </div>
+      </div>
+    ) : null;
+
+  /**
+   * The form is RE-SEEDED when the saved answers change.
+   *
+   * <p><strong>WHY THIS IS NEEDED AND NOT JUST {@code defaultValues}.</strong> A form's
+   * default values are read ONCE, when the form is created. The customer pressed Back
+   * and came back to this step: the component is remounted, so the default is read
+   * fresh — but the saved answers can also arrive LATER, when the server's session is
+   * read and the store is written. A default value read before that would be empty,
+   * and the form would keep it. So the form is explicitly reset whenever the saved
+   * answers change.
+   *
+   * <p><strong>AND WHY IT IS NOT RESET ON EVERY RENDER.</strong> {@code savedAnswers} is
+   * a {@code useMemo} over the stored reference, so it changes only when the store's
+   * answer really changes. The effect runs then, and not otherwise — a reset on every
+   * render would wipe what the customer is typing the moment they typed it.
+   */
+  useEffect(() => {
+    reset(savedAnswers);
+  }, [savedAnswers, reset]);
 
   /**
    * The answers as they stand, for evaluating the display conditions.
@@ -153,6 +247,8 @@ export function QuestionnaireStep({
       onSubmit={handleSubmit(submitAnswers)}
     >
       <p>{t('flow.questionnaire.title')}</p>
+
+      {prefillNotice}
 
       {visibleQuestions.map((question) => (
         <QuestionField

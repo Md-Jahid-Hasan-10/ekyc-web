@@ -352,7 +352,32 @@ export const en: MessageTree = {
     welcome: 'Let us verify your identity',
     resume: 'Continue your verification',
     resumeSent: 'We have sent a link to your mobile number. Tap the link to continue.',
+    /*
+      THE CONTINUATION KEYS.
+
+      "Resume application" is the "come back later" path: the customer gives their phone
+      number, gets a code, and picks their journey back up where they left it — with the
+      steps they already completed not asked again.
+    */
+    resumeContinue: {
+      continue: 'Resume application',
+      continueHint:
+        'Enter the mobile number you used. We will send a code, and you can pick your application up where you left it.',
+    },
     stepUnknown: 'This step is not available yet. Please contact the branch.',
+    /*
+      THE NAVIGATION KEYS.
+
+      <p><strong>WHY THESE EXIST.</strong> The customer moving between steps used to
+      happen without a word — the screen changed and nothing said why. A customer who
+      pressed Back and saw the phone page again had no way to tell whether the app had
+      broken or whether they were meant to be there. These keys say what happened.
+    */
+    navigation: {
+      resumed: 'You are already done with this step. Taking you back to where you were.',
+      savedAnswerRestored: 'Your earlier answer has been filled in. You can change it.',
+      submitting: 'Sending your answer…',
+    },
     steps: {
       PHONE_OTP: 'Mobile number verification',
       ID_VERIFICATION: 'Identity document verification',
@@ -375,6 +400,15 @@ export const en: MessageTree = {
       verify: 'Verify',
       invalidCode: 'The code is not correct. Enter it again, or request a new code.',
       expired: 'The code has expired. Request a new code and start again.',
+      /*
+        THE SEND FAILED, AND THE CLIENT DOES NOT KNOW WHY.
+
+        <p>The server's own codes each carry their own message, and the client asks for
+        it by code. This is the fallback for a code the client does not recognise — the
+        customer is told the code could not be sent, and that is TRUE, without the app
+        showing a raw identifier or an internal sentence.
+      */
+      sendFailed: 'The code could not be sent. Check the number and try again.',
     },
     camera: {
       starting: 'Starting the camera...',
@@ -501,9 +535,72 @@ export const en: MessageTree = {
     OTP_EXPIRED: 'The code has expired. Request a new code and start again.',
     OTP_ATTEMPTS_EXCEEDED:
       'Too many incorrect codes were entered. Contact the branch for a new code.',
-    STEP_ALREADY_COMPLETED: 'This step has already been completed. Please go to the next step.',
+    /*
+      THE ALREADY-COMPLETED CODE IS NOW A RESUME SIGNAL, NOT A FAILURE.
+
+      <p><strong>WHY THE WORDING CHANGED.</strong> The server used to refuse a repeat of
+      a completed step, and the customer was shown this message. Now a repeat of a
+      completed step is ACCEPTED — the OTP steps are re-verified against the code, and a
+      form step's answer is overwritten — so the customer should never be blocked by
+      this message. It is still in the catalogue because a server that has not been
+      redeployed will still send it, and because the client turns it into a resume
+      rather than a failure. The wording says what happened, not that something is
+      wrong.
+    */
+    STEP_ALREADY_COMPLETED:
+      'This step is already done. Taking you to the next step that needs your attention.',
     SESSION_EXPIRED: 'Your session has expired. Contact the branch to start again.',
     RATE_LIMITED: 'Too many attempts. Please wait a moment and try again.',
     VALIDATION_FAILED: 'Some details are not correct. Please check the fields below and fill them in again.',
+    /*
+      THE SESSION-SCOPED CODES.
+
+      These are NESTED and not flat, and that is forced by the shape of the server's
+      codes. The codes in this group are dotted — `session.resume_already_submitted` —
+      and the catalogue is walked one dotted segment at a time. So the code becomes the
+      key `errors.session.resume_already_submitted`, and the tree needs a `session`
+      group under `errors` for the walk to reach it. A flat key with a dot in its name
+      would never be found.
+    */
+    session: {
+      resume_already_submitted:
+        'Your application has already been submitted, so it cannot be opened again. Its status is {status}.',
+      resume_not_resumable:
+        'This application cannot be opened again. Please start a new one.',
+      resume_expired: 'This application has expired. Please start a new one.',
+      resume_otp_invalid: 'The code is not correct. Enter it again, or request a new code.',
+      resume_otp_locked: 'Too many incorrect codes. Please start a new application to try again.',
+      resume_otp_resend_limit:
+        'Too many codes have been sent to this number. Please wait an hour and try again.',
+      resume_invalid_contact: 'That is not a mobile number we can use. Please check it.',
+      /*
+        THE SUBMITTED-APPLICATION CODE FOR THE STEP PATH.
+
+        <p>The resume path has its own message, and this is the STEP path's. A customer
+        who comes back to a submitted application through the flow — rather than through
+        the resume link — is told the same thing: the application exists, it cannot be
+        changed, and here is its status.
+      */
+      step_application_submitted:
+        'Your application has already been submitted, so it cannot be changed. Its status is {status}.',
+      /*
+        THE OTP CODES, AND WHY THEY ARE HERE.
+
+        <p><strong>THE "SEND CODE" BUTTON CAN RAISE THESE.</strong> Sending a code is a
+        request to the server to DELIVER one, so it fails for reasons that verifying a
+        code cannot — the number may not be one the platform can use, or too many codes
+        may already have been sent to it. These are the messages for those failures, and
+        each one names the customer's action: check the number, or wait.
+      */
+      otp_invalid_contact:
+        'That is not a mobile number we can use. Please check it.',
+      otp_resend_limit:
+        'Too many codes have been sent to this number. Please wait and try again.',
+      otp_locked:
+        'Too many incorrect codes. Please wait before asking for another one.',
+      otp_invalid: 'The code is not correct. Enter it again, or request a new code.',
+      otp_expired: 'The code has expired. Request a new code and start again.',
+      otp_code_required: 'The code is not correct. Enter it again, or request a new code.',
+    },
   },
 };

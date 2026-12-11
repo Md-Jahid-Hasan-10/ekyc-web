@@ -294,13 +294,39 @@ async function scriptApi(page: Page): Promise<ScriptedApi> {
       return;
     }
 
+    // The OTP SEND — a request for a code to be delivered.
+    //
+    // <p><strong>THIS IS A SEPARATE ROUTE, AND IT IS NOT A STEP SUBMISSION.</strong>
+    // The generic step endpoint VERIFIES a code: it refuses a submission that carries
+    // no code, with `session.otp_code_required`. So a "Send code" button that posted
+    // the contact detail through the step endpoint asked the server to verify a code
+    // nobody had typed, and the customer was told "The code you entered was not sent."
+    //
+    // The send goes to the route that owns it, and the client must call THAT route.
+    // This script models it, so a client that regressed to the step endpoint would be
+    // caught here — the step endpoint below refuses a submission with no code.
+    if ((path === '/verify/v1/otp/phone' || path === '/verify/v1/otp/email') && method === 'POST') {
+      await route.fulfill({
+        status: 202,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          envelope({
+            channel: path.endsWith('/phone') ? 'PHONE' : 'EMAIL',
+            expiresAt: '2030-01-01T00:00:00Z',
+            ttlSeconds: 300,
+          }),
+        ),
+      });
+      return;
+    }
+
     // A step submission. The generic endpoint — every step goes through it.
     const stepMatch = /^\/verify\/v1\/steps\/(.+)$/.exec(path);
     if (stepMatch !== null && method === 'POST') {
       const stepType = decodeURIComponent(stepMatch[1] ?? '');
 
-      // The OTP step has two phases. The first sends the contact detail and the code;
-      // the second carries the code. Only the second completes the step.
+      // The OTP step has two phases. The first SENDS the contact detail, and the second
+      // carries the code. Only the second completes the step.
       //
       // <p><strong>WHY ONLY THE OTP STEP IS SPECIAL-CASED.</strong> The other steps are
       // single-phase: one post with the answer, and the step is done. The OTP step is the
@@ -309,8 +335,35 @@ async function scriptApi(page: Page): Promise<ScriptedApi> {
       // customer had ever entered a code.
       const payload = (body ?? {}) as Record<string, unknown>;
       const isOtpStep = stepType === 'PHONE_OTP' || stepType === 'EMAIL_OTP';
-      const hasCode = typeof payload['otp'] === 'string' && payload['otp'] !== '';
+
+      // THE CODE IS UNDER `result`, BECAUSE THAT IS WHERE THE SERVER LOOKS FOR IT.
+      //
+      // The step endpoint reads only `request.result` and stores it verbatim, so the
+      // client wraps its payload. This script has to read it from the same place the
+      // server does — a script that read the body's top level would see no code, would
+      // call the step failed, and would refuse the customer's RIGHT code.
+      const result = (payload['result'] ?? {}) as Record<string, unknown>;
+      const hasCode = typeof result['otp'] === 'string' && result['otp'] !== '';
       const passed = isOtpStep ? hasCode : true;
+
+      // A submission with NO code is REFUSED, the way the real server refuses it. The
+      // message is the one the customer reported: "The code you entered was not sent."
+      if (isOtpStep && !hasCode) {
+        await route.fulfill({
+          status: 422,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: null,
+            error: {
+              code: 'session.otp_code_required',
+              message: 'The code you entered was not sent. Check it and try again.',
+              details: { channel: 'PHONE', stepType },
+            },
+            requestId: 'e2e-request-id',
+          }),
+        });
+        return;
+      }
 
       if (!state.completed.includes(stepType) && passed) {
         state.completed.push(stepType);
@@ -451,9 +504,42 @@ test.describe('the customer journey', () => {
       expect(call.path).toMatch(/^\/verify\/v1\/steps\/[A-Z_]+$/);
     }
 
-    // The phone number travels under the field name the server's schema expects.
+    // The phone number travels under the field name the server's schema expects, and
+    // UNDER `result` — because the step endpoint reads only `request.result` and
+    // stores it verbatim. A flat body would be recorded as an empty result.
     const first = stepCalls[0];
-    expect(first?.body).toHaveProperty('phone', '01712345678');
+    const firstResult = (first?.body as { result?: Record<string, unknown> } | undefined)?.result;
+    expect(firstResult).toHaveProperty('phone', '01712345678');
+  });
+
+  test('the client asks for the code on the OTP issue route, not the step endpoint', async ({
+    page,
+  }) => {
+    const api = await scriptApi(page);
+
+    await page.goto('/flow/session-e2e-1?code=handoff-code-e2e');
+    await expect(page.getByRole('textbox', { name: 'মোবাইল নম্বর' })).toBeVisible();
+
+    await page.getByRole('textbox', { name: 'মোবাইল নম্বর' }).fill('01712345678');
+    await page.getByRole('button', { name: 'কোড পাঠান' }).click();
+    await expect(page.getByRole('textbox', { name: 'যাচাইকরণ কোড' })).toBeVisible();
+
+    // THE SEND GOES TO THE ROUTE THAT OWNS IT.
+    //
+    // The step endpoint VERIFIES a code and refuses a submission that carries none, so
+    // a send through it is refused with "The code you entered was not sent." — the
+    // message the customer reported, on a button that had never asked for a code.
+    const sendCalls = api.calls.filter(
+      (call) => call.path === '/verify/v1/otp/phone' || call.path === '/verify/v1/otp/email',
+    );
+    expect(sendCalls.length).toBe(1);
+    expect(sendCalls[0]?.method).toBe('POST');
+    expect(sendCalls[0]?.body).toHaveProperty('phoneNumber', '01712345678');
+
+    // AND THE STEP ENDPOINT WAS NOT USED FOR THE SEND. It is called with the code, and
+    // only then.
+    const stepCalls = api.calls.filter((call) => call.path.startsWith('/verify/v1/steps/'));
+    expect(stepCalls.length).toBe(0);
   });
 
   test('the handoff code is removed from the address bar', async ({ page }) => {

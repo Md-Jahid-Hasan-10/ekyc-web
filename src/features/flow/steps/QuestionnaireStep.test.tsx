@@ -26,7 +26,14 @@ import type { StepSubmissionResponse } from '@/api/verifyApi';
 
 afterEach(() => {
   vi.restoreAllMocks();
-  useFlowStore.setState({ steps: [] });
+  // THE ANSWERS ARE RESET TOO, AND THEY HAVE TO BE.
+  //
+  // The step PREFILLS its form from the store's answers, so an answer left behind by
+  // one test is an answer already given in the next one — and the test that asks what
+  // happens when a required question is unanswered would find it answered. The store is
+  // a module-level singleton, so it carries its state between tests unless it is
+  // cleared.
+  useFlowStore.setState({ steps: [], answers: {} });
 });
 
 /** A passing step response. */
@@ -110,6 +117,36 @@ describe('the questionnaire step', () => {
     expect(legends[1]).toContain('আপনার অ্যাকাউন্টের ধরন?');
   });
 
+  it('PREFILLS the answers the customer gave before they walked away', () => {
+    arrangeQuestionnaire({ questions: [TEXT_QUESTION, SINGLE_QUESTION] });
+
+    // THE ANSWERS ARE ALREADY IN THE STORE, IN THE SERVER'S WIRE SHAPE.
+    //
+    // The resume path puts the server's saved answers there, and the server stores a
+    // LIST of {questionId, answer} pairs — because that is what the step endpoint
+    // records. The form holds a flat map, so the step has to unpack the list. If it did
+    // not, every question would render empty and the customer would answer again what
+    // they had already answered.
+    useFlowStore.setState({
+      answers: {
+        QUESTIONNAIRE: {
+          answers: [
+            { questionId: 'occupation', answer: 'প্রকৌশলী' },
+            { questionId: 'accountType', answer: 'SAVINGS' },
+          ],
+        },
+      },
+    });
+
+    renderStep();
+
+    // THE TEXT ANSWER IS IN THE FIELD.
+    expect(screen.getByLabelText('আপনার পেশা কী?')).toHaveValue('প্রকৌশলী');
+
+    // AND THE CHOSEN OPTION IS THE ONE THAT IS CHECKED.
+    expect(screen.getByLabelText('সঞ্চয়')).toBeChecked();
+  });
+
   it('shows no questions when the server sent none', () => {
     arrangeQuestionnaire({ questions: [] });
     renderStep();
@@ -147,9 +184,11 @@ describe('the questionnaire step', () => {
 
     await waitFor(() => {
       expect(submitStep).toHaveBeenCalledWith('QUESTIONNAIRE', {
-        answers: [{ questionId: 'occupation', answer: 'প্রকৌশলী' }],
-        questionnaireId: 'q-2026-01',
-        version: 3,
+        result: {
+          answers: [{ questionId: 'occupation', answer: 'প্রকৌশলী' }],
+          questionnaireId: 'q-2026-01',
+          version: 3,
+        },
       });
     });
   });
@@ -182,9 +221,11 @@ describe('the questionnaire step', () => {
 
     await waitFor(() => {
       expect(submitStep).toHaveBeenCalledWith('QUESTIONNAIRE', {
-        answers: [{ questionId: 'accountType', answer: 'SAVINGS' }],
-        questionnaireId: undefined,
-        version: undefined,
+        result: {
+          answers: [{ questionId: 'accountType', answer: 'SAVINGS' }],
+          questionnaireId: undefined,
+          version: undefined,
+        },
       });
     });
   });
@@ -217,9 +258,11 @@ describe('the questionnaire step', () => {
 
     await waitFor(() => {
       expect(submitStep).toHaveBeenCalledWith('QUESTIONNAIRE', {
-        answers: [{ questionId: 'documents', answer: ['NID', 'PASSPORT'] }],
-        questionnaireId: undefined,
-        version: undefined,
+        result: {
+          answers: [{ questionId: 'documents', answer: ['NID', 'PASSPORT'] }],
+          questionnaireId: undefined,
+          version: undefined,
+        },
       });
     });
   });
@@ -247,9 +290,11 @@ describe('the questionnaire step', () => {
 
     await waitFor(() => {
       expect(submitStep).toHaveBeenCalledWith('QUESTIONNAIRE', {
-        answers: [{ questionId: 'isStudent', answer: true }],
-        questionnaireId: undefined,
-        version: undefined,
+        result: {
+          answers: [{ questionId: 'isStudent', answer: true }],
+          questionnaireId: undefined,
+          version: undefined,
+        },
       });
     });
   });
@@ -277,9 +322,11 @@ describe('the questionnaire step', () => {
 
     await waitFor(() => {
       expect(submitStep).toHaveBeenCalledWith('QUESTIONNAIRE', {
-        answers: [{ questionId: 'isStudent', answer: false }],
-        questionnaireId: undefined,
-        version: undefined,
+        result: {
+          answers: [{ questionId: 'isStudent', answer: false }],
+          questionnaireId: undefined,
+          version: undefined,
+        },
       });
     });
     expect(screen.queryByText('এই প্রশ্নের উত্তর দিন।')).not.toBeInTheDocument();
@@ -308,9 +355,11 @@ describe('the questionnaire step', () => {
 
     await waitFor(() => {
       expect(submitStep).toHaveBeenCalledWith('QUESTIONNAIRE', {
-        answers: [{ questionId: 'dob', answer: '1990-01-15' }],
-        questionnaireId: undefined,
-        version: undefined,
+        result: {
+          answers: [{ questionId: 'dob', answer: '1990-01-15' }],
+          questionnaireId: undefined,
+          version: undefined,
+        },
       });
     });
   });
@@ -448,9 +497,11 @@ describe('the questionnaire step', () => {
 
     await waitFor(() => {
       expect(submitStep).toHaveBeenCalledWith('QUESTIONNAIRE', {
-        answers: [{ questionId: 'hasJob', answer: false }],
-        questionnaireId: undefined,
-        version: undefined,
+        result: {
+          answers: [{ questionId: 'hasJob', answer: false }],
+          questionnaireId: undefined,
+          version: undefined,
+        },
       });
     });
   });

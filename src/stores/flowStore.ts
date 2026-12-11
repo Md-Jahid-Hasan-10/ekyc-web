@@ -64,8 +64,28 @@ export type OcrField = ReviewField & {
 interface FlowStore {
   /** The steps, in order, as the server returned them. */
   steps: FlowStep[];
-  /** The current step's index. */
-  currentStepIndex: number;
+  /**
+   * The step the customer is LOOKING AT.
+   *
+   * <p><strong>WHY THIS IS NOT CALLED "THE CURRENT STEP".</strong> There were two things
+   * called the current step's index — this one and {@code serverNextIndex} — and they
+   * disagreed, which is exactly the drift this repo's comments rail against. The
+   * customer's phone page and the server's idea of where they are are two different
+   * facts: a customer who pressed Back is looking at a step the server considers
+   * finished. So the pointer that says "what is on screen" is {@code viewingIndex},
+   * and the pointer that says "where the server thinks the customer is" is
+   * {@code serverNextIndex}.
+   */
+  viewingIndex: number;
+  /**
+   * The index of the step the SERVER says comes next.
+   *
+   * <p>Null when the server has not answered yet. This is the value the pointer is
+   * compared against to decide whether the server has actually moved the customer
+   * somewhere — a refresh that returns the SAME next step must not throw the customer
+   * forward, because they may have deliberately pressed Back.
+   */
+  serverNextIndex: number | null;
   /** The answers the customer has given, keyed by step type. */
   answers: Record<string, Record<string, unknown>>;
   /** The OCR fields, with the corrections kept apart from the originals. */
@@ -88,8 +108,26 @@ interface FlowStore {
 
   /** Replaces the step list. Called when the server's definition arrives. */
   setSteps: (steps: FlowStep[], sessionId?: string | null) => void;
-  /** Moves to a step index, clamped to the list. */
-  setCurrentStepIndex: (index: number) => void;
+  /**
+   * Moves the pointer to a step index, clamped to the list.
+   *
+   * <p>This is the ONLY writer the customer's own navigation uses. The server's writer
+   * is {@code setServerNextIndex}, which only moves the pointer when the server's next
+   * step actually changed.
+   */
+  setViewingIndex: (index: number) => void;
+  /**
+   * Records where the server says the customer is.
+   *
+   * <p><strong>WHY THIS DOES NOT MOVE THE POINTER BY ITSELF.</strong> The server's next
+   * step changes when a step completes. It does NOT change when the customer reads the
+   * screen, and a refresh that returns the same next step must leave the customer where
+   * they are — otherwise a customer who pressed Back would be thrown forward again by
+   * the next refresh, which is the same defect as the one being fixed, in a new place.
+   * So the two writers are separate, and only the response path moves the pointer
+   * unconditionally.
+   */
+  setServerNextIndex: (index: number | null) => void;
   /** Records the answer to a step. */
   setAnswer: (stepType: string, answer: Record<string, unknown>) => void;
   /** Records a correction to an OCR field. The original is never touched. */
@@ -114,7 +152,8 @@ interface FlowStore {
 /** The initial state — no journey. */
 const INITIAL_FLOW = {
   steps: [] as FlowStep[],
-  currentStepIndex: 0,
+  viewingIndex: 0,
+  serverNextIndex: null as number | null,
   answers: {} as Record<string, Record<string, unknown>>,
   ocrFields: [] as OcrField[],
   documentSubmitted: false,
@@ -129,17 +168,19 @@ export const useFlowStore = create<FlowStore>((set) => ({
       ...state,
       steps,
       sessionId: sessionId === undefined ? state.sessionId : sessionId,
-      // The current index is clamped to the new list. A shorter step list — the server
+      // The pointer is clamped to the new list. A shorter step list — the server
       // sending a different journey on resume — must not leave the pointer past the end,
       // or the current step renders as undefined and the customer sees a blank screen.
-      currentStepIndex: Math.min(state.currentStepIndex, Math.max(steps.length - 1, 0)),
+      viewingIndex: Math.min(state.viewingIndex, Math.max(steps.length - 1, 0)),
     })),
 
-  setCurrentStepIndex: (index) =>
+  setViewingIndex: (index) =>
     set((state) => ({
       ...state,
-      currentStepIndex: Math.max(0, Math.min(index, Math.max(state.steps.length - 1, 0))),
+      viewingIndex: Math.max(0, Math.min(index, Math.max(state.steps.length - 1, 0))),
     })),
+
+  setServerNextIndex: (index) => set((state) => ({ ...state, serverNextIndex: index })),
 
   setAnswer: (stepType, answer) =>
     set((state) => ({

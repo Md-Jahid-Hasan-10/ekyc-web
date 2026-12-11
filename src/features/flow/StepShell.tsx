@@ -45,9 +45,17 @@ export interface StepShellProps {
   /**
    * Whether the customer may go back to the previous step.
    *
-   * <p>Only true when there IS a previous step, and only for a step that has not been
-   * submitted. A customer cannot go back from a step they have already completed — the
-   * server has recorded it, and re-doing it is a replay.
+   * <p><strong>ONLY TRUE WHEN THERE IS A PREVIOUS STEP.</strong> A button that is shown
+   * must work — a Back button that is present but inert is a silent failure, and the
+   * customer has no way to tell it apart from an app that has frozen. So the caller
+   * passes {@code undefined} for {@code onBack} when there is nowhere to go, and the
+   * button is not rendered at all.
+   *
+   * <p>A COMPLETED STEP IS A STEP THE CUSTOMER MAY GO BACK TO. The server accepts a
+   * revisit: the OTP steps are re-verified against the code, and a form step's answer
+   * is overwritten. So the old rule — "a customer cannot go back from a step they have
+   * already completed" — no longer holds, and it was the reason the Back button did
+   * nothing at all.
    */
   canGoBack?: boolean;
   /** Called when the customer asks to go back. */
@@ -144,7 +152,7 @@ export function StepShell({
             onClick={onSubmit}
             disabled={disabled === true || busy === true}
           >
-            {busy === true ? t('app.loading') : (submitLabel ?? t('app.next'))}
+            {busy === true ? t('flow.navigation.submitting') : (submitLabel ?? t('app.next'))}
           </button>
         ) : null}
 

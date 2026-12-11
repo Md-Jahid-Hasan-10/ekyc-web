@@ -31,32 +31,48 @@ export function FlowContainer() {
   const { session, isLoading, error, refresh, needsResume } = useSession(sessionId);
 
   const steps = useFlowStore((state) => state.steps);
-  const currentStepIndex = useFlowStore((state) => state.currentStepIndex);
-  const setCurrentStepIndex = useFlowStore((state) => state.setCurrentStepIndex);
+  const viewingIndex = useFlowStore((state) => state.viewingIndex);
+  const setViewingIndex = useFlowStore((state) => state.setViewingIndex);
   const clearSession = useSessionStore((state) => state.clear);
   const frameAncestors = useSessionStore((state) => state.frameAncestors);
 
   /**
-   * The step the server says is next.
+   * The step the customer is LOOKING AT.
    *
-   * <p><strong>WHY THIS IS NOT {@code session?.nextStep ?? steps[currentStepIndex]}.</strong>
-   * The nullish-coalescing operator treats the server's {@code null} next step the same
-   * as "the server has not answered yet" — but they mean opposite things. A null next
-   * step is the server saying <em>the journey is finished</em>; the local index is only a
-   * fallback for a session whose state has not loaded yet. With {@code ??}, a customer
-   * who finished every step fell back to the stale local list and was shown the last
-   * step again, forever — the submit screen never appeared and the customer could not
-   * submit at all.
+   * <p><strong>WHY THIS IS THE POINTER AND NOT THE SERVER'S NEXT STEP.</strong> The
+   * server's next step says where the customer IS in the journey. The pointer says what
+   * is ON SCREEN. They are the same thing only until the customer presses Back — and
+   * then they are not. Reading the server's next step here made the Back button inert:
+   * the customer went back, the pointer moved, and the very next render put them
+   * straight back on the server's step. The button did nothing, and it did nothing
+   * SILENTLY.
    *
-   * <p>So the server's word is read literally: if the server has loaded, its next step
-   * IS the answer, and a null one means there is no next step. Only before the server has
-   * answered does the local index stand in, so that a session whose state has not loaded
-   * renders something rather than nothing.
+   * <p><strong>AND WHY THE SERVER'S "NO NEXT STEP" STILL WINS.</strong> The server names
+   * no next step in one situation that is not a matter of opinion: the customer has
+   * finished every step, or has submitted. That is the end of the journey, and it must
+   * not be overridden by a pointer — otherwise a customer who completed everything would
+   * be shown the last step again, forever, and could never reach the submit screen.
+   * That was a real defect once, and the fix was the nullish-coalescing operator.
+   *
+   * <p>So the two are reconciled: the server decides WHETHER there is a step, and the
+   * pointer decides WHICH one. When the server has named a step, the pointer chooses
+   * within the journey; when the server has named none, the journey is over.
    */
   const activeStep =
-    session === null
-      ? (steps[currentStepIndex] ?? null)
-      : session.nextStep;
+    session !== null && session.nextStep === null
+      ? null
+      : (steps[viewingIndex] ?? null);
+
+  /**
+   * Whether there is a previous step to go back to.
+   *
+   * <p><strong>WHY THE BUTTON IS ABSENT AT THE FIRST STEP AND NOT DISABLED.</strong> A
+   * button that is shown must work. A disabled Back button on the first step is a
+   * promise the app cannot keep, and a customer who presses it gets nothing — no
+   * movement, no message. So the button is not rendered at all when there is nowhere to
+   * go back to.
+   */
+  const canGoBack = viewingIndex > 0;
 
   const onPassed = useCallback(() => {
     void refresh();
@@ -152,16 +168,24 @@ export function FlowContainer() {
   /**
    * Goes back to the previous step.
    *
-   * <p>Only ever moves BACKWARDS, to a step the customer has not completed. A completed
-   * step cannot be revisited — the server has recorded it, and resubmitting it is a
-   * replay that the server refuses.
+   * <p><strong>WHY THE COMPLETED-STEP GUARD IS GONE.</strong> The guard said "do not go
+   * back to a step the customer has completed", and it was the reason the Back button
+   * did nothing. The phone step IS completed — the customer verified their phone — so
+   * from the very first step after the phone, Back was refused, and the button was a
+   * decoration. The server now accepts a revisit: the OTP steps are re-verified against
+   * the code, and a form step's answer is overwritten. So there is no reason left to
+   * refuse, and the button either works or is not shown.
+   *
+   * <p>The step is REMOUNTED when the pointer moves, because the registry renders a
+   * different component per step type. So the phone page comes back showing its
+   * send-code screen, and a form comes back with its saved answer prefilled.
    */
   const onBack = useCallback(() => {
-    const previous = steps[currentStepIndex - 1];
-    if (previous !== undefined && !previous.completed) {
-      setCurrentStepIndex(currentStepIndex - 1);
+    if (viewingIndex <= 0) {
+      return;
     }
-  }, [steps, currentStepIndex, setCurrentStepIndex]);
+    setViewingIndex(viewingIndex - 1);
+  }, [viewingIndex, setViewingIndex]);
 
   /**
    * Abandons the journey.
@@ -169,10 +193,16 @@ export function FlowContainer() {
    * <p>The session is NOT deleted — the server keeps it so the customer can resume. The
    * client just stops presenting it, and the customer can come back through their resume
    * link or OTP.
+   *
+   * <p><strong>WHY THE CUSTOMER GOES TO THE RESUME PAGE AND NOT TO THE ROOT.</strong>
+   * The root sends an unauthenticated visitor to the staff login page, and a customer
+   * has no credentials for that page — so sending them there turned "cancel" into a
+   * dead end. The resume page is the customer's own way back in: their phone number,
+   * their code, and their journey continues where they left it.
    */
   const onCancel = useCallback(() => {
     clearSession();
-    navigate('/');
+    navigate('/resume');
   }, [clearSession, navigate]);
 
   useEffect(() => {
@@ -270,14 +300,48 @@ export function FlowContainer() {
   const Step = stepComponentFor(activeStep.type);
 
   return (
-    <Step
-      stepType={activeStep.type}
-      index={index}
-      total={total}
-      onPassed={onPassed}
-      onBack={onBack}
-      onCancel={onCancel}
-    />
+    <>
+      {/*
+        THE LOAD ERROR, WHEN THE SESSION IS STILL THERE.
+
+        <p><strong>WHY THIS CASE IS NOT THE FAILED-LOAD CASE ABOVE.</strong> The
+        failed-load case is when the session could not be read AT ALL — there is nothing
+        to show but the error. This case is different: the session WAS read, the
+        customer's journey is on screen, and a LATER call failed — a refresh that could
+        not reach the server, a step submission the server refused. Showing nothing
+        would leave the customer pressing a button that appears to do nothing, which is
+        the silent failure this app must not have.
+
+        <p>So the error is shown ABOVE the step, non-blocking: the customer keeps their
+        place in the journey and is told what went wrong.
+      */}
+      {error !== null && session !== null ? (
+        <div className="mx-auto w-full max-w-lg">
+          <div className="notice notice--danger" role="alert" aria-live="assertive">
+            <div className="flex-1">
+              <p className="notice__title">{t('common.error')}</p>
+              <p className="notice__body">{t('common.unknownError')}</p>
+            </div>
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm shrink-0"
+              onClick={() => void refresh()}
+            >
+              {t('app.retry')}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <Step
+        stepType={activeStep.type}
+        index={index}
+        total={total}
+        onPassed={onPassed}
+        onBack={canGoBack ? onBack : undefined}
+        onCancel={onCancel}
+      />
+    </>
   );
 }
 

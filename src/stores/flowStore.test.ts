@@ -27,31 +27,62 @@ describe('flowStore — the step list comes from the server', () => {
       { type: 'B', index: 1, completed: true },
       { type: 'C', index: 2, completed: false },
     ]);
-    useFlowStore.getState().setCurrentStepIndex(2);
+    useFlowStore.getState().setViewingIndex(2);
 
     // The server sends a shorter list on resume. The pointer must not be left past the
     // end, or the current step renders as undefined and the customer sees a blank
     // screen.
     useFlowStore.getState().setSteps([{ type: 'A', index: 0, completed: true }]);
 
-    expect(useFlowStore.getState().currentStepIndex).toBe(0);
+    expect(useFlowStore.getState().viewingIndex).toBe(0);
   });
 
   it('clamps an out-of-range index set directly', () => {
     useFlowStore.getState().setSteps([{ type: 'A', index: 0, completed: false }]);
 
-    useFlowStore.getState().setCurrentStepIndex(99);
-    expect(useFlowStore.getState().currentStepIndex).toBe(0);
+    useFlowStore.getState().setViewingIndex(99);
+    expect(useFlowStore.getState().viewingIndex).toBe(0);
 
-    useFlowStore.getState().setCurrentStepIndex(-5);
-    expect(useFlowStore.getState().currentStepIndex).toBe(0);
+    useFlowStore.getState().setViewingIndex(-5);
+    expect(useFlowStore.getState().viewingIndex).toBe(0);
   });
 
   it('does not let a negative index through', () => {
     useFlowStore.getState().setSteps([{ type: 'A', index: 0, completed: false }]);
-    useFlowStore.getState().setCurrentStepIndex(-1);
+    useFlowStore.getState().setViewingIndex(-1);
 
-    expect(useFlowStore.getState().currentStepIndex).toBe(0);
+    expect(useFlowStore.getState().viewingIndex).toBe(0);
+  });
+});
+
+/**
+ * <p><strong>WHY THE TWO POINTERS ARE SEPARATE.</strong> The pointer the customer is
+ * looking at and the pointer the server thinks the customer is at are different facts.
+ * A customer who pressed Back is looking at step 0 while the server's next step is
+ * step 1. So the server's index is recorded on its own, and recording it does not move
+ * the customer's pointer — otherwise the next refresh would throw them forward again,
+ * which is the same defect as the one this change fixes, in a new place.
+ */
+describe('flowStore — the server index and the viewing index are different facts', () => {
+  it('records the server index without moving the viewing pointer', () => {
+    useFlowStore.getState().setSteps([
+      { type: 'PHONE_OTP', index: 0, completed: true },
+      { type: 'BRANCH_DETAILS', index: 1, completed: false },
+    ]);
+    useFlowStore.getState().setViewingIndex(0);
+
+    useFlowStore.getState().setServerNextIndex(1);
+
+    expect(useFlowStore.getState().serverNextIndex).toBe(1);
+    // THE CUSTOMER IS STILL LOOKING AT STEP 0. They pressed Back.
+    expect(useFlowStore.getState().viewingIndex).toBe(0);
+  });
+
+  it('clears the server index when the server names no next step', () => {
+    useFlowStore.getState().setServerNextIndex(2);
+    useFlowStore.getState().setServerNextIndex(null);
+
+    expect(useFlowStore.getState().serverNextIndex).toBeNull();
   });
 });
 
@@ -170,6 +201,7 @@ describe('flowStore — the clear', () => {
     expect(state.steps).toEqual([]);
     expect(state.answers).toEqual({});
     expect(state.ocrFields).toEqual([]);
-    expect(state.currentStepIndex).toBe(0);
+    expect(state.viewingIndex).toBe(0);
+    expect(state.serverNextIndex).toBeNull();
   });
 });
