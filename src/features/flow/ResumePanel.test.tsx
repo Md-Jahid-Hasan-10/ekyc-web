@@ -127,6 +127,53 @@ describe('the resume panel', () => {
     });
   });
 
+  /**
+   * THE CONTROL CASE: THE SERVER NAMES THE CODE BUT NOT THE STATUS.
+   *
+   * <p><strong>WHY THIS TEST EXISTS.</strong> The thank-you used to be gated on the
+   * STATUS being present — the panel set the status to null when the server sent none,
+   * and the render was `if (submittedStatus !== null)`. So a server that said
+   * "already submitted" without naming a status fell through to the RESUME FORM, and the
+   * customer was shown "Continue your verification" for an application the bank already
+   * had. The form said the opposite of what the server had just said.
+   *
+   * <p>The status is the second fact. The first fact — the bank has their application —
+   * is the one that must turn the screen on.
+   */
+  it('shows the thank-you even when the server names no status', async () => {
+    vi.spyOn(verifyApi, 'requestContinuationCode').mockResolvedValue({
+      expiresAt: '2026-12-11T12:00:00Z',
+      ttlSeconds: 300,
+    });
+
+    vi.spyOn(verifyApi, 'continueJourney').mockRejectedValue(
+      new ApiError(
+        'session.resume_already_submitted',
+        'The application has already been submitted',
+        {},
+        'r-1',
+        409,
+      ),
+    );
+
+    renderPanel();
+    await askForACode();
+
+    await userEvent.type(screen.getByLabelText(/code/i), '111111');
+    await userEvent.click(screen.getByRole('button', { name: 'Resume application' }));
+
+    await waitFor(() => {
+      expect(document.body.textContent ?? '').toContain(
+        'Thank you. The bank will contact you.',
+      );
+    });
+
+    // THE FORM IS GONE. The customer must not be left looking at a phone field for an
+    // application that cannot be opened.
+    expect(document.querySelector('.notice--success')).not.toBeNull();
+    expect(screen.queryByLabelText(/mobile number/i)).toBeNull();
+  });
+
   it('does NOT reopen the journey when the application was already submitted', async () => {
     vi.spyOn(verifyApi, 'requestContinuationCode').mockResolvedValue({
       expiresAt: '2026-12-11T12:00:00Z',

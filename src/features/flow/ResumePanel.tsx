@@ -237,7 +237,20 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
       // has not failed at all: it is sitting with the bank.
       if (caught instanceof ApiError && caught.is('session.resume_already_submitted')) {
         const status = caught.details['status'];
-        setSubmittedStatus(typeof status === 'string' ? status : null);
+        // THE SERVER HAS SAID THE APPLICATION IS WITH THE BANK, AND THAT IS THE FACT
+        // THE SCREEN IS ABOUT. THE STATUS IS A SECOND FACT, AND IT MAY BE ABSENT.
+        //
+        // <p><strong>WHY THE STATUS IS NOT WHAT TURNS THE SCREEN ON.</strong> Gating the
+        // thank-you on the status string meant that a server which named the code but
+        // carried no status fell back to the resume FORM — so a customer whose
+        // application was sitting with the bank was shown "Continue your verification"
+        // again, which is the opposite of what happened. The code alone says the
+        // application cannot be reopened, and that is enough to replace the form.
+        //
+        // <p><strong>AND WHY THE STATUS IS STILL SHOWN WHEN IT IS THERE.</strong> It
+        // answers "and what happens now?", and it is the server's own name for the
+        // application's state, because the customer may quote it back to the bank.
+        setSubmittedStatus(typeof status === 'string' ? status : '');
         return;
       }
 
@@ -264,16 +277,27 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
   // one. The application is in the same state, so the message is the same message — and
   // a customer who sees two different confirmations for one application concludes that
   // one of them is wrong.
+  //
+  // <p><strong>AND WHY THE STATUS-LESS VARIANT EXISTS.</strong> The server names the
+  // status when it knows one. When it does not, the customer still gets the thank-you
+  // — the fact that the bank has their application is the answer, and the status is
+  // the extra. Showing the form instead would say the opposite of what the server said.
   if (submittedStatus !== null) {
+    const hasStatus = submittedStatus !== '';
+
     return (
       <div className="notice notice--success" role="status" aria-live="polite">
         <div>
           <p className="notice__title">
-            {t('flow.submit.successWithStatus', { status: submittedStatus })}
+            {hasStatus
+              ? t('flow.submit.successWithStatus', { status: submittedStatus })
+              : t('flow.submit.success')}
           </p>
-          <p className="notice__body">
-            {t('flow.resumeContinue.alreadySubmitted', { status: submittedStatus })}
-          </p>
+          {hasStatus ? (
+            <p className="notice__body">
+              {t('flow.resumeContinue.alreadySubmitted', { status: submittedStatus })}
+            </p>
+          ) : null}
         </div>
       </div>
     );
