@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from '@/i18n';
 import type { ReviewRecord } from './reviewApi';
+import { CaseImages } from './CaseImages';
 import { RiskSection } from './RiskSection';
 import type { RiskScore } from './riskApi';
 
@@ -272,6 +273,43 @@ export function ReviewCaseDetail(props: ReviewCaseDetailProps) {
                 </li>
               ))}
           </ul>
+        </>
+      ) : null}
+
+      {/*
+        THE PHOTOGRAPHS THEMSELVES.
+
+        <p><strong>WHY THE IMAGES ARE BELOW THE FACTS AND NOT BESIDE THEM.</strong> The
+        facts say what the check concluded; the images are the evidence for it. A
+        reviewer reads the conclusion first and looks at the evidence when the conclusion
+        is not enough — and the conclusion is on a line of its own, so it is never buried
+        under a photograph.
+      */}
+      <CaseImages
+        recordId={record.sessionId}
+        nidResult={record.nidResult}
+        faceResult={record.faceResult}
+      />
+
+      {/*
+        THE SELFIE'S RESULT, AND WHETHER THE FACE CHECK RAN AT ALL.
+
+        <p><strong>AND WHY THIS IS A SEPARATE SECTION FROM THE CARD'S.</strong> A
+        reviewer deciding whether the person is who they say they are needs to know two
+        different things: whether the identity card was read, and whether the face was
+        compared with it. One section that carried both would answer only one of them.
+      */}
+      {hasFacts(record.faceResult) ? (
+        <>
+          <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
+            {t('review.detail.faceResult')}
+          </h3>
+          <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
+            <Fact
+              label={t('review.detail.faceStatus')}
+              value={faceStatus(record.faceResult, t)}
+            />
+          </dl>
         </>
       ) : null}
 
@@ -767,6 +805,49 @@ function nidStatus(
   }
 
   return t('review.detail.nidStatusVerified');
+}
+
+/**
+ * Whether the face check ran, and what it said.
+ *
+ * <p><strong>AND WHY AN ABSENT RESULT IS "UNKNOWN" AND NOT "BYPASSED".</strong> The same
+ * reason as the card: a case with no selfie result is a case where the selfie step never
+ * ran, which is neither a checked face nor a deliberately bypassed one.
+ *
+ * @param faceResult the selfie result, as the API carried it
+ * @param t the translation function
+ * @returns the status to show
+ */
+function faceStatus(
+  faceResult: string | null | undefined,
+  t: (key: string) => string,
+): string {
+  if (faceResult === null || faceResult === undefined || faceResult.trim() === '') {
+    return t('review.detail.faceStatusUnknown');
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(faceResult);
+  } catch {
+    return t('review.detail.faceStatusUnknown');
+  }
+
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return t('review.detail.faceStatusUnknown');
+  }
+
+  const record = parsed as Record<string, unknown>;
+
+  if (record['bypassed'] === true) {
+    return t('review.detail.faceStatusBypassed');
+  }
+
+  if (record['matched'] === false) {
+    return t('review.detail.faceStatusNotMatched');
+  }
+
+  return t('review.detail.faceStatusMatched');
 }
 
 /**

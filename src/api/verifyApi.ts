@@ -372,20 +372,6 @@ export interface OcrCorrectionRequest {
 }
 
 /**
- * The response to {@code POST /verify/v1/resume}.
- */
-export interface ResumeResponse {
-  /** Whether a resume link was sent. */
-  linkSent: boolean;
-  /** Whether an OTP was sent instead. */
-  otpSent: boolean;
-  /** The LAST FOUR DIGITS of the phone, for the customer to confirm. */
-  phoneLastDigits?: string;
-  /** The resume token, when the tenant returns it in the response. */
-  resumeToken?: string;
-}
-
-/**
  * The response to {@code POST /verify/v1/resume/continue}.
  *
  * <p><strong>THE PROGRESS HERE IS THE SAME SHAPE AS THE SESSION ENDPOINT'S.</strong> The
@@ -566,6 +552,70 @@ export async function submitApplication(
 }
 
 /**
+ * A stored photograph's facts, as the server reports them.
+ */
+export interface StoredStepImage {
+  /** The image's id. */
+  id: string;
+  /** The step it belongs to. */
+  stepType: string;
+  /** Which side — 'FRONT', 'BACK' or 'SELFIE'. */
+  side: string;
+  /** Its verified content type. */
+  contentType: string;
+  /** How many bytes it is. */
+  byteSize: number;
+  /** The SHA-256 of the bytes. */
+  sha256: string;
+}
+
+/**
+ * Uploads a photograph taken during a step.
+ *
+ * <p><strong>WHY THE BYTES GO UP AND THE STEP'S RESULT NAMES THEM.</strong> The result
+ * says what happened — "the card was verified" — and the photograph is the evidence. If
+ * the bytes were inside the result, then every read of that result would read a
+ * photograph, and the result table is read on every list, every filter and every export.
+ *
+ * <p><strong>AND WHY THE SIDES ARE SEPARATE CALLS.</strong> A multipart request with two
+ * parts would be one round trip instead of two, and the server would have to decide what
+ * to do when one part arrived and the other did not. Two calls are simpler to reason
+ * about: a failed front upload leaves the front absent, and the customer is told the
+ * FRONT is missing — not that "the upload failed".
+ *
+ * <p><strong>AND WHY THE ORDER MATTERS.</strong> A photograph uploaded for a step the
+ * customer then abandons is an orphan the platform cannot know about. So the photographs
+ * are uploaded when the customer accepts them, and the step's result — submitted
+ * afterwards — is what says the step was taken.
+ *
+ * @param stepType the step the photograph belongs to
+ * @param side which side — 'FRONT', 'BACK' or 'SELFIE'
+ * @param image the photograph
+ * @returns the stored image's facts
+ */
+export async function uploadStepImage(
+  stepType: string,
+  side: string,
+  image: Blob,
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body' | 'rawBody'>> = {},
+): Promise<StoredStepImage> {
+  const form = new FormData();
+  form.append('side', side);
+  form.append('file', image, `${side.toLowerCase()}.png`);
+
+  return apiRequest<StoredStepImage>({
+    ...options,
+    path: `/verify/v1/steps/${encodeURIComponent(stepType)}/images`,
+    method: 'POST',
+    rawBody: form,
+    auth: 'session',
+    // A photograph on a slow connection can take a while, and the default timeout is
+    // thirty seconds.
+    timeoutMs: 60_000,
+  });
+}
+
+/**
  * What the server says after it sends a code.
  */
 export interface OtpIssuedResponse {
@@ -633,34 +683,12 @@ interface RawOtpIssued {
 }
 
 /**
- * Resumes a session.
- *
- * <p>The customer gives a phone number, and the server sends a resume link. Or they give
- * an OTP they received, and the server resumes the session directly.
- */
-export async function resumeSession(
-  payload: { phone?: string; otp?: string; customerReference?: string },
-  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body'>> = {},
-): Promise<ResumeResponse> {
-  return apiRequest<ResumeResponse>({
-    ...options,
-    path: '/verify/v1/resume',
-    method: 'POST',
-    body: payload,
-    // The resume call is made BEFORE the customer has a session token — that is the point
-    // of it. So it is the one call on this path that is unauthenticated.
-    auth: 'none',
-  });
-}
-
-/**
  * Asks for a continuation code.
  *
- * <p><strong>THIS IS A SEPARATE ROUTE FROM THE RESUME'S.</strong> The resume's code goes
- * to the sessions a phone could RESUME — the live ones. The continuation's code goes to
- * the sessions a phone is bound to in EVERY status, because the journey being picked up
- * is by definition one the customer walked away from. A client that used the resume's
- * route would ask a customer to type a code that was never sent.
+ * <p><strong>THIS IS THE ROUTE THAT PICKS A JOURNEY BACK UP.</strong> The customer gives a
+ * phone number, receives a code, and comes back with the code. The platform finds the
+ * journey that number is bound to — in EVERY status, because the journey being picked up
+ * is by definition one the customer walked away from — and hands it back.
  *
  * <p><strong>THE RESPONSE SAYS NOTHING ABOUT THE NUMBER.</strong> No masked number, no
  * "we found your journey", no count. The customer is told a code was sent and how long it

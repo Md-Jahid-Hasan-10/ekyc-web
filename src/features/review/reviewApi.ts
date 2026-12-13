@@ -1,4 +1,4 @@
-import { apiRequest } from '@/api/client';
+import { apiRequest, apiRequestBytes } from '@/api/client';
 
 /**
  * The reviewer's API.
@@ -77,6 +77,14 @@ export interface ReviewRecord {
   nomineeInformation: string | null;
   /** The service choices, as JSON, or null. */
   serviceEnrollment: string | null;
+  /**
+   * The selfie step's result, as JSON, or null.
+   *
+   * <p><strong>WHY THIS IS ON THE RECORD AND NOT READ LIVE.</strong> The record module
+   * holds no privilege on the session's step results, so the facts were copied onto the
+   * application at submission — the same reason the review model is on it.
+   */
+  faceResult: string | null;
   /** The decision, or null. */
   decision: ReviewDecision | null;
   /** The decision trail. Empty in the list; populated by the single-record route. */
@@ -384,6 +392,34 @@ export async function fetchRecord(id: string): Promise<ReviewRecord> {
   return apiRequest<ReviewRecord>({
     path: `/dashboard/v1/reviews/records/${encodeURIComponent(id)}`,
     auth: 'staff',
+  });
+}
+
+/**
+ * Fetches one of a case's photographs.
+ *
+ * <p><strong>WHY THIS IS A SEPARATE CALL AND NOT PART OF THE CASE.</strong> The case
+ * carries the step's RESULT — the verdict and the image identifiers. The bytes are
+ * served by their own route, because they live in the session schema and the case is
+ * read from the record schema, and because a case list must not pull down three
+ * photographs per row.
+ *
+ * @param id       the session id or the application id
+ * @param stepType which step's photograph — 'NID_VERIFICATION' or 'FACE_VERIFICATION'
+ * @param side     which side — 'FRONT', 'BACK' or 'SELFIE'
+ * @returns the photograph's bytes
+ */
+export async function fetchCaseImage(
+  id: string,
+  stepType: string,
+  side: string,
+): Promise<Blob> {
+  return apiRequestBytes({
+    path:
+      `/dashboard/v1/reviews/records/${encodeURIComponent(id)}` +
+      `/images/${encodeURIComponent(stepType)}/${encodeURIComponent(side)}`,
+    auth: 'staff',
+    timeoutMs: 60_000,
   });
 }
 

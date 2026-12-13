@@ -12,6 +12,8 @@ import {
 } from '@/features/admin/riskMatrixApi';
 import { ErrorNotice } from '@/components/ErrorNotice';
 import { ApiError } from '@/api/client';
+import { RiskOptionsEditor } from '@/features/admin/RiskOptionsEditor';
+import { CUSTOMER_OPTION_FACTORS } from '@/features/admin/riskOptionsApi';
 
 /**
  * THE TENANT ADMINISTRATOR'S RISK MATRIX.
@@ -426,6 +428,20 @@ export function RiskMatrixPage() {
                       </p>
                     </div>
                   </div>
+
+                  {/*
+                    THE CUSTOMER'S OWN OPTIONS. For the three factors the customer
+                    answers, the options are the BANK's — they are edited here rather
+                    than through the points column below, because an option has more to it
+                    than a number: a label, a place in the list, and whether it is still
+                    offered at all.
+                  */}
+                  {CUSTOMER_OPTION_FACTORS.includes(factor.code as never) ? (
+                    <RiskOptionsEditor
+                      factorCode={factor.code}
+                      factorLabel={factor.label}
+                    />
+                  ) : null}
 
                   <div className="table-wrap mt-3">
                     <table className="table">
