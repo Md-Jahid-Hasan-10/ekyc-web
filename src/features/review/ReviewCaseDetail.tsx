@@ -51,6 +51,22 @@ export interface ReviewCaseDetailProps {
   riskIsLoading?: boolean;
   /** The error from the risk fetch, or null. */
   riskError?: unknown;
+  /**
+   * WHETHER THE READER MAY DECIDE.
+   *
+   * <p><strong>DEFAULTED TO TRUE, AND THE DEFAULT IS THE REVIEWER'S CASE.</strong> The
+   * component's home is the reviewer's queue, where the reader is a maker or a checker
+   * and the decision controls belong. So the default is "yes, they may decide", and the
+   * caller that knows better says so.
+   *
+   * <p><strong>WHY THE CLIENT CHECKS AT ALL WHEN THE SERVER REFUSES ANYWAY.</strong> The
+   * server refuses a decision from an administrator with a 403 — that is the enforcement,
+   * and it is not in doubt. But a page that offers a button the platform has already
+   * decided against is offering an action the reader does not have, and it would make
+   * them discover the refusal by clicking. This is the convenience in front of the
+   * enforcement, and it is deliberately second.
+   */
+  canDecide?: boolean;
 }
 
 /**
@@ -84,6 +100,7 @@ export function ReviewCaseDetail(props: ReviewCaseDetailProps) {
     riskScore = null,
     riskIsLoading = false,
     riskError = null,
+    canDecide = true,
   } = props;
 
   const [reasonCode, setReasonCode] = useState('');
@@ -426,70 +443,89 @@ export function ReviewCaseDetail(props: ReviewCaseDetailProps) {
       ) : null}
 
       {/*
-        THE REASON CODE IS A SELECT AND NOTHING ELSE. There is deliberately no free-text
-        reason field — a free-text reason would flow into the customer's notification.
-        The comment below it is the reviewer's own words for the case file, and the
-        server keeps it there.
+        THE DECISION CONTROLS — AND THEY ARE ONLY THERE FOR A REVIEWER.
+
+        <p><strong>AN ADMINISTRATOR SEES NO REASON CODE, NO COMMENT BOX AND NO
+        BUTTONS.</strong> The server refuses a decision from an administrator with a 403,
+        so a control that offered one would offer an action the reader does not have.
+        The refusal is the server's; this is the page agreeing with it.
       */}
-      <label className="field">
-        <span className="field__label">{t('review.detail.reasonCode')}</span>
-        <select
-          className="field__control"
-          value={reasonCode}
-          onChange={(event) => setReasonCode(event.target.value)}
-          disabled={isSubmitting}
-        >
-          <option value="">{t('review.detail.noReasonCode')}</option>
-          {reasonCodes.map((code) => (
-            <option key={code} value={code}>
-              {code}
-            </option>
-          ))}
-        </select>
-      </label>
+      {canDecide ? (
+        <>
+          {/*
+            THE REASON CODE IS A SELECT AND NOTHING ELSE. There is deliberately no free-text
+            reason field — a free-text reason would flow into the customer's notification.
+            The comment below it is the reviewer's own words for the case file, and the
+            server keeps it there.
+          */}
+          <label className="field">
+            <span className="field__label">{t('review.detail.reasonCode')}</span>
+            <select
+              className="field__control"
+              value={reasonCode}
+              onChange={(event) => setReasonCode(event.target.value)}
+              disabled={isSubmitting}
+            >
+              <option value="">{t('review.detail.noReasonCode')}</option>
+              {reasonCodes.map((code) => (
+                <option key={code} value={code}>
+                  {code}
+                </option>
+              ))}
+            </select>
+          </label>
 
-      <label className="field">
-        <span className="field__label">{t('review.detail.comment')}</span>
-        <textarea
-          className="field__control"
-          value={comment}
-          onChange={(event) => setComment(event.target.value)}
-          rows={3}
-          disabled={isSubmitting}
-        />
-        <small className="field__note">{t('review.detail.commentHint')}</small>
-      </label>
+          <label className="field">
+            <span className="field__label">{t('review.detail.comment')}</span>
+            <textarea
+              className="field__control"
+              value={comment}
+              onChange={(event) => setComment(event.target.value)}
+              rows={3}
+              disabled={isSubmitting}
+            />
+            <small className="field__note">{t('review.detail.commentHint')}</small>
+          </label>
 
-      {/*
-        The two decisions. Approve is the brand button because the four-eyes rule
-        makes it recoverable — a second person still reviews it. Reject is the danger
-        button because it closes the customer's case and cannot be undone, and it is
-        confirmed before it fires.
-      */}
-      <div className="flex gap-3">
-        <button
-          type="button"
-          className="btn btn--primary flex-1"
-          onClick={() => onApprove(comment)}
-          disabled={isSubmitting}
-          data-shortcut="A"
-        >
-          {t('review.detail.approve')}
-        </button>
-        <button
-          type="button"
-          className="btn btn--danger flex-1"
-          onClick={reject}
-          disabled={isSubmitting || reasonCode === ''}
-          data-shortcut="R"
-        >
-          {t('review.detail.reject')}
-        </button>
-      </div>
+          {/*
+            The two decisions. Approve is the brand button because the four-eyes rule
+            makes it recoverable — a second person still reviews it. Reject is the danger
+            button because it closes the customer's case and cannot be undone, and it is
+            confirmed before it fires.
+          */}
+          <div className="flex gap-3">
+            <button
+              type="button"
+              className="btn btn--primary flex-1"
+              onClick={() => onApprove(comment)}
+              disabled={isSubmitting}
+              data-shortcut="A"
+            >
+              {t('review.detail.approve')}
+            </button>
+            <button
+              type="button"
+              className="btn btn--danger flex-1"
+              onClick={reject}
+              disabled={isSubmitting || reasonCode === ''}
+              data-shortcut="R"
+            >
+              {t('review.detail.reject')}
+            </button>
+          </div>
 
-      <p className="text-xs text-ink-500">
-        {t('review.detail.shortcutHint', { approve: 'A', reject: 'R' })}
-      </p>
+          <p className="text-xs text-ink-500">
+            {t('review.detail.shortcutHint', { approve: 'A', reject: 'R' })}
+          </p>
+        </>
+      ) : (
+        /*
+          THE NOTE THAT REPLACES THE CONTROLS. An administrator reading a case should
+          not be left wondering whether they are meant to decide it — they are not, and
+          the page says so in as many words.
+        */
+        <p className="text-sm text-ink-600">{t('review.detail.readOnlyNote')}</p>
+      )}
     </section>
   );
 }

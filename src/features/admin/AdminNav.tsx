@@ -30,11 +30,13 @@ export function AdminNav({
   settingsAllowed,
   staffAllowed,
   reviewAllowed,
+  monitoringAllowed,
 }: {
   platformAllowed: boolean;
   settingsAllowed: boolean;
   staffAllowed: boolean;
   reviewAllowed: boolean;
+  monitoringAllowed: boolean;
 }) {
   const { t } = useTranslation();
   const email = useStaffStore((state) => state.email);
@@ -167,6 +169,47 @@ export function AdminNav({
               }
             >
               {t('admin.nav.review')}
+            </NavLink>
+          </li>
+        ) : null}
+
+        {monitoringAllowed ? (
+          <li>
+            {/*
+              THE REQUESTS LINK STAYS INSIDE THE ADMIN CONSOLE.
+
+              <p><strong>IT USED TO POINT AT {@code /review}, AND THAT WAS TWO BUGS AT ONCE.</strong>
+              {@code /review} is a SIBLING of {@code /admin/*} under the root route, so
+              following the link left the console entirely — which is why the navigation bar
+              "disappeared". And {@code /review} is the REVIEWER'S WORKING PAGE, whose
+              Approve and Reject buttons render for whoever opens it — so an administrator
+              following the link landed on a page that offered them a decision the server
+              refuses.
+
+              <p><strong>SO THE MONITORING LINK IS A SEPARATE LINK, AND IT POINTS INSIDE
+              THE CONSOLE.</strong> The reviewer's page stays the reviewer's, and it is
+              still one click away under its own name. The administrator's page is the
+              monitoring console: it reads the same records over the same route, and it
+              carries no decision control at all.
+
+              <p><strong>AND IT IS SHOWN ONLY TO THE BANK'S OWN ADMINISTRATOR.</strong> The
+              monitoring page reads the bank's review queue, and the API refuses the
+              platform administrator on that route — a bank's cases are reviewed by that
+              bank's own staff. So the link is under its own switch, for the same reason
+              the branches link is: a link the console shows and a route the server refuses
+              is a broken promise.
+            */}
+            <NavLink
+              to="/admin/requests"
+              className={({ isActive }) =>
+                `block rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  isActive
+                    ? 'bg-brand-50 text-brand-800'
+                    : 'text-ink-700 hover:bg-ink-100'
+                }`
+              }
+            >
+              {t('admin.nav.requests')}
             </NavLink>
           </li>
         ) : null}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   canManageTenantSettings,
+  canMonitorTenantRequests,
   canOpenPlatform,
   canOpenReview,
   canOpenStaff,
@@ -101,6 +102,35 @@ describe('who may change the tenant\'s own settings', () => {
     // decision the platform admin may not make.
     expect(canOpenTenant([STAFF_ROLES.platformAdmin])).toBe(true);
     expect(canManageTenantSettings([STAFF_ROLES.platformAdmin])).toBe(false);
+  });
+});
+
+describe('who may open the admin\'s read-only monitoring', () => {
+  it('lets the TENANT ADMIN in', () => {
+    expect(canMonitorTenantRequests([STAFF_ROLES.tenantAdmin])).toBe(true);
+  });
+
+  it('refuses the PLATFORM ADMIN', () => {
+    // THE BREAK: the platform administrator being let in here. The monitoring page
+    // reads the BANK's review queue, and the API refuses the platform administrator on
+    // that route — a bank's cases are reviewed by that bank's own staff. So this
+    // predicate has to be NARROWER than canOpenTenant, or the console would offer a link
+    // the server refuses.
+    expect(canMonitorTenantRequests([STAFF_ROLES.platformAdmin])).toBe(false);
+  });
+
+  it('refuses a maker, a checker and a user with no role', () => {
+    expect(canMonitorTenantRequests([STAFF_ROLES.maker])).toBe(false);
+    expect(canMonitorTenantRequests([STAFF_ROLES.checker])).toBe(false);
+    expect(canMonitorTenantRequests([])).toBe(false);
+  });
+
+  it('is NARROWER than the tenant console, on purpose', () => {
+    // The platform administrator may OPEN the tenant console but may not MONITOR a
+    // bank's cases. The two predicates disagree for exactly that one role, and that
+    // disagreement is the design.
+    expect(canOpenTenant([STAFF_ROLES.platformAdmin])).toBe(true);
+    expect(canMonitorTenantRequests([STAFF_ROLES.platformAdmin])).toBe(false);
   });
 });
 

@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { I18nProvider } from '@/i18n';
-import { canManageTenantSettings, canOpenReview, canOpenStaff } from '@/auth/landingFor';
+import {
+  canManageTenantSettings,
+  canMonitorTenantRequests,
+  canOpenReview,
+  canOpenStaff,
+} from '@/auth/landingFor';
 import { AdminNav } from './AdminNav';
 
 /**
@@ -27,6 +32,7 @@ function flagsFor(roles: string[]) {
     settingsAllowed: canManageTenantSettings(roles),
     staffAllowed: canOpenStaff(roles),
     reviewAllowed: canOpenReview(roles),
+    monitoringAllowed: canMonitorTenantRequests(roles),
   };
 }
 
@@ -51,16 +57,21 @@ describe('the sidebar for a PLATFORM ADMIN', () => {
   it('shows ONLY "All banks"', () => {
     renderNav(['PLATFORM_ADMIN']);
 
-    // THE BREAK: "Staff" and "Review queue" appearing here. The platform administrator
-    // manages every bank; a bank's people and a bank's cases are that bank's own.
+    // THE BREAK: "Staff", "Review queue" or "Requests" appearing here. The platform
+    // administrator manages every bank; a bank's people and a bank's cases are that
+    // bank's own.
     expect(navLabels()).toEqual(['All banks']);
   });
 
-  it('offers neither the staff list nor the review queue', () => {
+  it('offers neither the staff list nor the review queue nor the monitoring console', () => {
     renderNav(['PLATFORM_ADMIN']);
 
     expect(screen.queryByRole('link', { name: 'Staff' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Review queue' })).toBeNull();
+    // AND NOT THE MONITORING CONSOLE. It reads the bank's review queue, and the API
+    // refuses the platform administrator on that route — so the navigation must not
+    // offer it either.
+    expect(screen.queryByRole('link', { name: 'Requests' })).toBeNull();
   });
 });
 
@@ -69,16 +80,35 @@ describe('the sidebar for a TENANT ADMIN', () => {
     renderNav(['TENANT_ADMIN']);
 
     // The tenant administrator's own console: the staff list, the settings that are
-    // the bank's decision, and the review queue — which they may work when a reviewer
-    // is deactivated. NOT "All banks" — that link is the PLATFORM tier's, and a tenant
-    // administrator is one bank.
+    // the bank's decision, the review queue — which they may work when a reviewer is
+    // deactivated — and the read-only monitoring console. NOT "All banks" — that link is
+    // the PLATFORM tier's, and a tenant administrator is one bank.
     expect(navLabels()).toEqual([
       'Staff',
       'KYC steps',
       'Risk matrix',
       'Branches',
       'Review queue',
+      'Requests',
     ]);
+  });
+
+  it('offers the monitoring console, which stays INSIDE the console', () => {
+    renderNav(['TENANT_ADMIN']);
+
+    const link = screen.getByRole('link', { name: 'Requests' });
+
+    // THE LOAD-BEARING ASSERTION. A link to /review leaves the console — /review is a
+    // sibling of /admin/* under the root route — and the navigation bar disappears with
+    // it. That is the bug the monitoring page was named for.
+    expect(link.getAttribute('href')).toBe('/admin/requests');
+  });
+
+  it('does NOT point the monitoring link at the reviewer\'s working page', () => {
+    renderNav(['TENANT_ADMIN']);
+
+    const link = screen.getByRole('link', { name: 'Requests' });
+    expect(link.getAttribute('href')).not.toBe('/review');
   });
 });
 

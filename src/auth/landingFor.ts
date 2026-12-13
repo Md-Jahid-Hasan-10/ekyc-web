@@ -151,3 +151,29 @@ export function canOpenStaff(roles: string[]): boolean {
 export function canManageTenantSettings(roles: string[]): boolean {
   return roles.includes(STAFF_ROLES.tenantAdmin);
 }
+
+/**
+ * Whether the roles may open the admin's READ-ONLY request monitoring.
+ *
+ * <p><strong>TENANT ADMINISTRATOR ONLY, AND NOT THE PLATFORM ADMINISTRATOR.</strong>
+ *
+ * <p>The monitoring page reads the bank's own review queue — every branch's cases, the
+ * pending ones and the decided ones — over the same route the reviewer uses. The tenant
+ * administrator is the bank's own administrator, and "all of my branches' requests" is
+ * exactly what they are for.
+ *
+ * <p>The platform administrator is a different thing entirely: they onboard banks and
+ * manage the tier, and the API refuses them on the reviewer's case list with a 403 —
+ * "A bank's cases are reviewed by that bank's own staff; the platform tier manages
+ * banks." So the platform administrator must not be offered the link either: a link the
+ * console shows and a route the server refuses is a broken promise.
+ *
+ * <p>This is the same shape as {@link canManageTenantSettings} and for the same reason:
+ * the client and the server have to agree, or one of them is lying.
+ *
+ * @param roles the roles the user holds
+ * @returns true when they may
+ */
+export function canMonitorTenantRequests(roles: string[]): boolean {
+  return roles.includes(STAFF_ROLES.tenantAdmin);
+}

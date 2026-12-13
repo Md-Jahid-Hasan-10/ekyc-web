@@ -86,6 +86,23 @@ export function ReviewQueuePage() {
   // they may not do.
   const roles = useStaffStore((state) => state.roles);
 
+  /*
+   * WHETHER THIS READER MAY DECIDE.
+   *
+   * <p><strong>ONLY A MAKER OR A CHECKER MAY DECIDE.</strong> An administrator may open
+   * this page — they are staff, and an administrator who is asked to look at a case
+   * should be able to — but the server refuses a decision from an administrator with a
+   * 403. So the page agrees with the server and shows no decision control to someone
+   * who would only be refused.
+   *
+   * <p><strong>AND IT IS ABOUT THE ROLE, NOT ABOUT THE BRANCH.</strong> A maker's or a
+   * checker's reach is their branch, and the server narrows the list to it. A decision
+   * inside their own branch is theirs to make; that is a different question from whether
+   * they hold a queue role at all.
+   */
+  const canDecide =
+    roles.includes('MAKER') || roles.includes('CHECKER');
+
   // THE TOKEN FROM THE SIGN-IN. The API client holds it in memory; the page reads it
   // from there rather than asking the reviewer to type it in.
   const [token, setToken] = useState<string | null>(() => getStaffAccessToken());
@@ -379,6 +396,7 @@ export function ReviewQueuePage() {
             riskScore={riskScore}
             riskIsLoading={riskIsLoading}
             riskError={riskError}
+            canDecide={canDecide}
           />
         )}
       </div>

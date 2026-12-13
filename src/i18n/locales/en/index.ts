@@ -320,6 +320,16 @@ export const en: MessageTree = {
       recorded: 'The server recorded the decision against your token’s identity.',
       reasonCodesFromServer: 'The reason codes were loaded from the server.',
       reasonCodesFallback: 'The server could not be reached, so the built-in reason code list is shown. It must match the server’s enum.',
+      /*
+       * THE NOTE THAT REPLACES THE DECISION CONTROLS FOR AN ADMINISTRATOR.
+       *
+       * <p>The server refuses a decision from an administrator with a 403. The page
+       * agrees with the server and shows no button — and this sentence says why, so an
+       * administrator reading a case is not left wondering whether they are meant to
+       * decide it.
+       */
+      readOnlyNote:
+        'You are reading this case. An administrator may not approve or reject it — that is the reviewer’s decision, and the server refuses it.',
     },
 
     status: {
@@ -390,7 +400,12 @@ export const en: MessageTree = {
       label: 'Administration sections',
       tenants: 'All banks',
       staff: 'Staff',
+      // THE REVIEW QUEUE IS THE REVIEWER'S WORKING PAGE, AND IT IS NAMED FOR WHAT IT IS.
+      // The administrator's read-only monitoring console is a DIFFERENT page with a
+      // different name — "Requests" — because two links that both said "Requests" would
+      // be two links a user could not tell apart.
       review: 'Review queue',
+      requests: 'Requests',
       kycSteps: 'KYC steps',
       riskMatrix: 'Risk matrix',
       branches: 'Branches',
@@ -478,6 +493,46 @@ export const en: MessageTree = {
         'A maker or a checker works at one branch. The cases they review are the ones raised there.',
       branchNoneOpen:
         'This bank has no open branch. Open a branch before hiring a maker or a checker.',
+    },
+
+    /*
+     * THE ADMINISTRATOR'S READ-ONLY MONITORING CONSOLE.
+     *
+     * <p><strong>THE PAGE READS AND DECIDES NOTHING.</strong> An administrator may see
+     * every request the bank has, but they may not act on one — the server refuses a
+     * decision from an administrator with a 403, so the page carries no decision control
+     * and says so where the reader will see it.
+     */
+    requests: {
+      heading: 'Requests',
+      intro:
+        'Every request your bank has — waiting for the maker, waiting for the checker, accepted and rejected. You can read them here; deciding them is the reviewer’s job.',
+      clearFilters: 'Clear the filters',
+      filterStatus: 'Status',
+      statusAll: 'All statuses',
+      filterBranch: 'Branch',
+      branchAll: 'All branches',
+      filterFrom: 'Submitted from',
+      filterTo: 'Submitted until',
+      listHeading: 'The requests',
+      count: '{count} on this page',
+      columnStatus: 'Status',
+      columnBranch: 'Branch',
+      columnCustomer: 'Customer',
+      columnSubmitted: 'Submitted',
+      columnDecided: 'Decided',
+      empty: 'No request matches these filters.',
+      loadFailed: 'The requests could not be loaded.',
+      previous: 'Previous',
+      next: 'Next',
+      page: 'Page {page}',
+      detailTitle: 'The request',
+      detailIntro:
+        'Who acted on this request, and what happened to it. The trail is read from the server, not from the row.',
+      detailFailed: 'The request could not be loaded.',
+      nothingSelected: 'Choose a request from the list to read it.',
+      readOnlyNote:
+        'You are reading this request. An administrator may not approve or reject a request — that is the reviewer’s decision, and the server refuses it.',
     },
 
     /*

@@ -91,6 +91,12 @@ const RiskMatrixPage = lazy(() => import('@/features/admin/RiskMatrixPage'));
  */
 const BranchesPage = lazy(() => import('@/features/admin/BranchesPage'));
 
+/**
+ * The administrator's read-only monitoring console — the bank's requests, queued and
+ * decided, with no way to act on any of them.
+ */
+const AdminRequestsPage = lazy(() => import('@/features/admin/AdminRequestsPage'));
+
 /** The three auth pages. Small, so they are not lazy — a failed login is not a slow load. */
 import { LoginPage } from '@/auth/LoginPage';
 import { PasswordSetPage } from '@/auth/PasswordSetPage';
@@ -380,6 +386,41 @@ export const routes: RouteObject[] = [
               <Suspense fallback={<RouteFallback />}>
                 <BranchesPage />
               </Suspense>
+            ),
+          },
+          {
+            /*
+             * THE ADMINISTRATOR'S READ-ONLY MONITORING CONSOLE.
+             *
+             * <p><strong>IT IS AT THE ADMIN ROOT, NOT UNDER THE TENANT TIER.</strong> The
+             * page monitors the BANK's own requests — the pending ones and the decided
+             * ones, across every branch of that bank. It is not about managing a tenant's
+             * settings, so it does not live among the tenant tier's pages, but it IS
+             * inside the console, so the sidebar stays on screen — which is the whole of
+             * the layout rule this page was asked to satisfy.
+             *
+             * <p><strong>AND THE PLATFORM TIER IS REFUSED, BY THE API AND HERE.</strong>
+             * A platform administrator manages the TIER, not one bank's cases: the API
+             * refuses them on the reviewer's case list with a 403 ("A bank's cases are
+             * reviewed by that bank's own staff"). So this route carries the same narrow
+             * guard the navigation does — a platform administrator who types the URL is
+             * turned away rather than shown a page that can only fail.
+             *
+             * <p><strong>AND IT IS A LEAF, NOT A LAYOUT.</strong> The {@code admin/*} splat
+             * would match this path even without a child, and the console would render its
+             * chrome with an empty outlet — a page that looks alive and shows nothing. So
+             * the route names its own element.
+             */
+            path: 'requests',
+            element: (
+              <RequireRoles
+                allowed={[STAFF_ROLES.tenantAdmin]}
+                redirectTo={LANDINGS.platform}
+              >
+                <Suspense fallback={<RouteFallback />}>
+                  <AdminRequestsPage />
+                </Suspense>
+              </RequireRoles>
             ),
           },
           {

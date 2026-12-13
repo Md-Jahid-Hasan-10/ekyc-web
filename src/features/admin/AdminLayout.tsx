@@ -3,6 +3,7 @@ import { useTranslation } from '@/i18n';
 import { useStaffStore } from '@/stores/staffStore';
 import {
   canManageTenantSettings,
+  canMonitorTenantRequests,
   canOpenPlatform,
   canOpenReview,
   canOpenStaff,
@@ -75,6 +76,12 @@ export function AdminLayout() {
   // not cases — a bank's cases are judged by that bank's own staff.
   const reviewAllowed = canOpenReview(roles);
 
+  // THE MONITORING PAGE IS UNDER THE SAME NARROW SWITCH. It reads the bank's own review
+  // queue — every branch's cases — and the API refuses the platform administrator on
+  // that route ("A bank's cases are reviewed by that bank's own staff"). So the platform
+  // administrator is not offered the link either.
+  const monitoringAllowed = canMonitorTenantRequests(roles);
+
   // NEITHER TIER. A MAKER or a CHECKER has no admin console at all, and the honest answer
   // is the reviewer queue — which is where a sign-in would have put them anyway.
   if (!platformAllowed && !tenantAllowed) {
@@ -88,6 +95,7 @@ export function AdminLayout() {
         settingsAllowed={settingsAllowed}
         staffAllowed={staffAllowed}
         reviewAllowed={reviewAllowed}
+        monitoringAllowed={monitoringAllowed}
       />
 
       <div className="flex-1 px-4 py-6 sm:px-6 lg:px-8">

@@ -623,6 +623,69 @@ describe('the reviewer queue', () => {
     });
   });
 
+  it('BREAK: shows NO approve and NO reject button to an ADMINISTRATOR', async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      answerFor(url) ?? envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } }),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    // AN ADMINISTRATOR. They are staff, and they may open the queue — but the server
+    // refuses a decision from them with a 403, because an administrator may VIEW a
+    // request and may not DECIDE one.
+    signIn(['TENANT_ADMIN']);
+    renderQueue();
+    await connect();
+
+    await waitFor(() => {
+      expect(screen.getByText('CUST-1')).toBeTruthy();
+    });
+
+    // Open the case so the detail panel is on screen too.
+    fireEvent.click(screen.getByText('CUST-1'));
+
+    await waitFor(() => {
+      expect(screen.getByText(/may not approve or reject/i)).toBeTruthy();
+    });
+
+    // THE CONTROLS ARE ABSENT. The server's 403 is the enforcement; this is the page
+    // agreeing with it rather than offering an action the reader does not have.
+    //
+    // <p><strong>THE ASSERTIONS ARE BY TEXT, NOT BY ROLE.</strong> The reject button is
+    // disabled until a reason code is chosen, and a disabled button is out of the
+    // accessibility tree — so a {@code queryByRole} for it would return null whether the
+    // button was there or not, and the assertion would pass for the wrong reason.
+    expect(screen.queryByText('Approve')).toBeNull();
+    expect(screen.queryByText('Reject')).toBeNull();
+    expect(screen.queryByLabelText('Reason code')).toBeNull();
+    expect(screen.queryByLabelText('Comment')).toBeNull();
+  });
+
+  it('BREAK: a MAKER still sees the approve and reject buttons', async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      answerFor(url) ?? envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } }),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    signIn(['MAKER']);
+    renderQueue();
+    await connect();
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'CUST-1' })).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'CUST-1' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /approve/i })).toBeTruthy();
+    });
+    // THE REJECT BUTTON IS DISABLED UNTIL A REASON CODE IS CHOSEN, AND A DISABLED
+    // BUTTON IS OUT OF THE ACCESSIBILITY TREE — so it is found BY TEXT, which does not
+    // care whether the control is currently enabled. What matters is that it EXISTS.
+    expect(screen.getByText('Reject')).toBeTruthy();
+    expect(screen.getByText('Approve')).toBeTruthy();
+  });
+
   it('asks for NO bank credential at all — the reviewer\'s own token is enough', async () => {
     const fetchMock = vi.fn(async () =>
       envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } }),
