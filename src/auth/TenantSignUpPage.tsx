@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
 import { tenantSignUp } from '@/api/authApi';
-import { ApiError, setStaffRefreshToken, storeToken } from '@/api/client';
+import { ApiError, setStaffEmail, setStaffRefreshToken, storeToken } from '@/api/client';
 import { useTranslation } from '@/i18n';
 import { AuthCard } from '@/layout/AppShell';
 import { useStaffStore } from '@/stores/staffStore';
@@ -78,6 +78,10 @@ export function TenantSignUpPage() {
       // actually REVOKE. An administrator without one would have a session they could
       // not sign out of.
       setStaffRefreshToken(response.refreshToken ?? null);
+
+      // The address is stored durably too — the server's refresh response does not repeat
+      // it, and a session restored after a reload needs it.
+      setStaffEmail(response.email ?? values.email);
 
       // THE ROLE DECIDES THE DESTINATION, and the server is the one that says it — the
       // request has no role field, so there is nothing for the client to argue with.

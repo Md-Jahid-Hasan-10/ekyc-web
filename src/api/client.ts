@@ -3,6 +3,11 @@ import {
   getSessionToken,
   setSessionToken,
 } from '@/stores/sessionStore';
+import {
+  clearStoredRefreshToken,
+  writeStoredEmail,
+  writeStoredRefreshToken,
+} from '@/stores/staffSessionStorage';
 
 /**
  * The HTTP client.
@@ -174,11 +179,16 @@ let staffAccessToken: string | null = null;
  * minutes — long enough for a person who walked away from a shared branch machine to still
  * be signed in.
  *
- * <p><strong>WHY IT IS IN MEMORY AND NOT ON DISK.</strong> The same reason the access token
- * is: a token on a shared machine's disk is a token on a shared machine's disk. The cost
- * is that a refresh loses it, and the reviewer signs in again — which is the honest
- * outcome, and is strictly better than a token that outlives the browser tab on a machine
- * the reviewer shares with a colleague.
+ * <p><strong>AND WHY IT IS ALSO WRITTEN TO STORAGE.</strong> A refresh token that lives only
+ * in memory is a refresh token that a page reload destroys — and that is exactly the
+ * "refreshing the browser logs me out" bug this session was asked to fix. The memory copy
+ * remains the fast path; {@link staffSessionStorage} is the durable one, and the two are
+ * written together by {@link setStaffRefreshToken}. The access token is deliberately NOT
+ * persisted: it is short-lived, the server cannot revoke it, and a new one can always be
+ * minted from the refresh token.
+ *
+ * <p><strong>THE CUSTOMER'S SESSION TOKEN IS A DIFFERENT CREDENTIAL AND A DIFFERENT RULE.</strong>
+ * It is the customer's PII and it stays in memory only — see {@code sessionStore}.
  */
 let staffRefreshToken: string | null = null;
 
@@ -192,9 +202,32 @@ export function getStaffAccessToken(): string | null {
   return staffAccessToken;
 }
 
-/** Records the staff refresh token. */
+/**
+ * Records the signed-in staff user's address, durably.
+ *
+ * <p><strong>WHY THE ADDRESS IS STORED AT ALL.</strong> The server's refresh response
+ * carries the new tokens and the roles, but not the address — and the address is what the
+ * staff store holds so the shell can show who is signed in. The refresh route does not
+ * repeat it, so the client keeps its own copy from sign-in. It is a display value, not a
+ * secret.
+ */
+export function setStaffEmail(email: string | null): void {
+  writeStoredEmail(email);
+}
+
+/**
+ * Records the staff refresh token, in memory AND in durable storage.
+ *
+ * <p><strong>BOTH WRITES HAPPEN, AND THE DURABLE ONE IS WHAT SURVIVES A RELOAD.</strong>
+ * The memory copy is the fast path every request reads; the stored copy is what lets the
+ * app mint a new access token after the browser has thrown the memory away.
+ *
+ * <p>Passing {@code null} clears both, so there is exactly one way to end a session and it
+ * cannot leave a half-persisted credential behind.
+ */
 export function setStaffRefreshToken(token: string | null): void {
   staffRefreshToken = token;
+  writeStoredRefreshToken(token);
 }
 
 /** The staff refresh token, or null. */
@@ -476,10 +509,23 @@ export async function apiRequest<T>(options: RequestOptions): Promise<T> {
         clearSessionToken();
       } else if (auth === 'staff') {
         staffAccessToken = null;
-        // THE REFRESH TOKEN GOES WITH IT. The access token was refused, so the pair it
-        // belongs to is dead; leaving the refresh token behind would leave a live
-        // credential the user has been told is over.
-        staffRefreshToken = null;
+        // THE REFRESH TOKEN SURVIVES A 401 — AND THAT IS THE POINT OF THIS CHANGE.
+        //
+        // A 401 on a STAFF request means the ACCESS token was refused. The access
+        // token lives for fifteen minutes, so the overwhelmingly common cause is that
+        // it simply expired while the reviewer was reading a case. The refresh token
+        // is a different credential, a seven-day one, and it is exactly what the app
+        // uses to mint a replacement access token.
+        //
+        // Wiping it here — which is what this code used to do — meant that an expired
+        // access token DESTROYED the seven-day session as well. The reviewer was
+        // signed out, not refreshed, and had to type their password again. That is
+        // the "refreshing the browser logs me out" bug, arriving by a different road.
+        //
+        // So the refresh token stays, and {@link restoreStaffSession} is what turns a
+        // refused access token into a fresh one. The refresh token is only destroyed
+        // when the REFRESH itself is refused — that is the server saying this session
+        // is genuinely over.
       }
       // AND ONLY FOR A REQUEST THAT CARRIED A TOKEN.
       //
@@ -560,9 +606,15 @@ export function storeToken(kind: 'session' | 'staff', token: string): void {
 
 /**
  * Clears both tokens.
+ *
+ * <p><strong>THIS IS THE EXPLICIT SIGN-OUT PATH, AND IT REMOVES THE STORED REFRESH TOKEN
+ * TOO.</strong> A sign-out that cleared the memory copy but left the durable one behind
+ * would sign the user out of the tab and straight back in on the next reload — which is
+ * not a sign-out at all.
  */
 export function clearTokens(): void {
   clearSessionToken();
   staffAccessToken = null;
   staffRefreshToken = null;
+  clearStoredRefreshToken();
 }

@@ -15,11 +15,13 @@ import { expect, test } from '@playwright/test';
  * committed suite keeps its value as the client-side regression net; this one is the seam
  * check, run against the server as it actually is.
  *
- * <p><strong>WHY THE NAVIGATION IS A CLICK AND NOT A {@code page.goto}.</strong> The
- * staff token lives in MEMORY, so a full page load throws it away and the app sends the
- * administrator back to the sign-in page. That is the app behaving as designed — a token
- * on disk is a token on a shared machine's disk — so the proof navigates the way a person
- * does, by clicking the link, rather than by reloading the page.
+ * <p><strong>WHY THE NAVIGATION IS A CLICK AND NOT A {@code page.goto}.</strong> A full
+ * page load throws away the in-memory ACCESS token, and the app has to trade the durable
+ * REFRESH token for a new one before it knows who is signed in. The click navigates
+ * within the SPA, so the access token survives — and the proof stays about what it is
+ * about, which is the hiring surface rather than the session restore.
+ *
+ * <p>The session restore has its own proof: {@code e2e/session-persistence.live.spec.ts}.
  *
  * <p><strong>WHY THE BULK TEST ASSERTS ON THE REQUEST AND NOT ONLY ON THE RESULT.</strong>
  * The bulk endpoint exists to turn a hundred round trips into one. A page that quietly
@@ -39,8 +41,15 @@ const adminPassword = process.env.LIVE_BANK_ADMIN_PASSWORD ?? 'DemoPass!2026';
 async function signInAndOpenStaff(page: import('@playwright/test').Page): Promise<void> {
   await page.goto('/auth/login');
 
-  await page.getByLabel(/ইমেইল|email/i).first().fill(adminEmail as string);
-  await page.getByLabel(/পাসওয়ার্ড|password/i).first().fill(adminPassword);
+  // THE FIELDS ARE FOUND BY THEIR ID, AND WAITED FOR. A Bangla label can be spelled
+  // with a different sequence of code points than the one you type — and a locator that
+  // matches nothing times out inside a helper, where the assertion never sees it. The
+  // id is language-independent and cannot drift.
+  await page.locator('#email').waitFor({ state: 'visible', timeout: 15_000 });
+  await page.locator('#password').waitFor({ state: 'visible', timeout: 15_000 });
+
+  await page.locator('#email').fill(adminEmail as string);
+  await page.locator('#password').fill(adminPassword);
   await page.getByRole('button', { name: /লগ ইন|Sign in/i }).first().click();
 
   // THE LANDING PAGE. A TENANT_ADMIN lands on their own console.

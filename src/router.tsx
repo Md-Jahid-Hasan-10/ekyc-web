@@ -3,7 +3,7 @@ import { Navigate, createBrowserRouter, type RouteObject } from 'react-router-do
 import { hasSessionToken } from '@/stores/sessionStore';
 import { useStaffStore } from '@/stores/staffStore';
 import { landingFor } from '@/auth/landingFor';
-import { UnauthorizedHandler } from '@/App';
+import { UnauthorizedHandler, StaffSessionRestorer } from '@/App';
 
 /**
  * The route table.
@@ -126,6 +126,20 @@ export const routes: RouteObject[] = [
           the entire app. See the note on UnauthorizedHandler.
         */}
         <UnauthorizedHandler />
+        {/*
+          THE SESSION RESTORER IS MOUNTED HERE FOR THE SAME REASON, AND IT MATTERS MORE.
+
+          The staff access token lives in memory, so a reload leaves the app with no
+          token at all. This component asks the server whether the STORED refresh token
+          is still good, and if it is, the store is updated with the roles and the app
+          re-renders signed in — so a reviewer who presses F5 keeps their session
+          instead of being sent to the login page.
+
+          It has to be inside the router so that it lives for as long as the app does,
+          and so that the restore happens on every route — including a direct load of a
+          deep link like /admin/tenant, which is exactly the case a refresh creates.
+        */}
+        <StaffSessionRestorer />
         <AppShell />
       </>
     ),

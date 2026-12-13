@@ -37,6 +37,19 @@ export function AdminLayout() {
   const location = useLocation();
   const roles = useStaffStore((state) => state.roles);
   const signedIn = useStaffStore((state) => state.signedIn);
+  const restoring = useStaffStore((state) => state.restoring);
+
+  // THE GUARD WAITS WHILE THE SESSION IS BEING RESTORED.
+  //
+  // The access token lives in memory, so immediately after a reload the store says
+  // "not signed in" — and a guard that acted on that would bounce the user to the login
+  // page before the refresh token had been exchanged for a new access token. That is the
+  // "a refresh logs me out" bug. So while the restore is in flight the guard renders
+  // nothing: the answer is not known yet, and redirecting on an unknown answer is how a
+  // signed-in user gets thrown out.
+  if (restoring) {
+    return null;
+  }
 
   if (!signedIn) {
     return <Navigate to="/auth/login" replace state={{ from: location.pathname }} />;

@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
 import { login } from '@/api/authApi';
 import { ApiError } from '@/api/client';
-import { setStaffRefreshToken, storeToken } from '@/api/client';
+import { setStaffEmail, setStaffRefreshToken, storeToken } from '@/api/client';
 import { useTranslation } from '@/i18n';
 import { AuthCard } from '@/layout/AppShell';
 import { landingFor, LANDINGS } from '@/auth/landingFor';
@@ -61,6 +61,11 @@ export function LoginPage() {
       // actually REVOKE. A sign-out that clears the browser but leaves the refresh token
       // alive is a sign-out that does not sign out.
       setStaffRefreshToken(response.refreshToken ?? null);
+
+      // The address is stored durably too, because the server's REFRESH response does not
+      // repeat it — and a session restored after a reload needs it to show who is signed
+      // in. It is a display value, not a secret.
+      setStaffEmail(response.email ?? values.email);
 
       // The identity is held in the store so the shell can draw the right navigation
       // without decoding the token. The ROLES are not a secret — the token is, and it

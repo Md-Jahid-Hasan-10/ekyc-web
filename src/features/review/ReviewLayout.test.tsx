@@ -62,6 +62,14 @@ describe('the reviewer layout', () => {
   });
 
   it('sends a signed-out visitor to the login page instead of the queue', async () => {
+    // THE RESTORE HAS FINISHED, AND IT FOUND NOTHING. In the real app the restorer
+    // always runs and always clears the flag — a visitor with no stored token is
+    // "restored: false", which clears the flag and leaves the guard with a known
+    // answer. The test states that end state directly.
+    act(() => {
+      useStaffStore.setState({ signedIn: false, restoring: false });
+    });
+
     renderLayout();
 
     // THE REDIRECT IS WAITED FOR, NOT ASSUMED. React Router's Navigate resolves on an
@@ -82,5 +90,62 @@ describe('the reviewer layout', () => {
 
     expect(screen.getByText('the queue')).toBeTruthy();
     expect(screen.queryByText('the login page')).toBeNull();
+  });
+
+  it('BREAK: WAITS while the session is being restored instead of redirecting', async () => {
+    // THE STATE IMMEDIATELY AFTER A RELOAD. The access token lives in memory, so it is
+    // gone; the refresh token is on disk and is about to be exchanged for a new access
+    // token. The store says "not signed in" — but that is not a ANSWER yet, it is a
+    // QUESTION, and the question has not been answered yet.
+    //
+    // A guard that redirects on this state throws the user out on every refresh, which
+    // is the bug the `restoring` flag exists to remove.
+    act(() => {
+      useStaffStore.setState({ signedIn: false, restoring: true });
+    });
+
+    renderLayout();
+
+    // THE WAIT IS NOT A BLANK SCREEN THAT NEVER ENDS — the queue is NOT shown either,
+    // because the answer is not known. But the LOGIN PAGE IS NOT SHOWN, because the
+    // user is signed in and merely not yet known to be.
+    await waitFor(() => {
+      expect(screen.queryByText('the login page')).toBeNull();
+    });
+    expect(screen.queryByText('the queue')).toBeNull();
+  });
+
+  it('BREAK: admits the user once the restore finishes and the session is good', async () => {
+    act(() => {
+      useStaffStore.setState({ signedIn: false, restoring: true });
+    });
+
+    renderLayout();
+
+    // THE RESTORE LANDS. The store now knows who this is.
+    act(() => {
+      useStaffStore.getState().signIn({ email: 'maker@demobank.bd', roles: ['MAKER'] });
+    });
+
+    expect(screen.getByText('the queue')).toBeTruthy();
+    expect(screen.queryByText('the login page')).toBeNull();
+  });
+
+  it('BREAK: sends the user to the login page when the restore finishes and the session is NOT good', async () => {
+    act(() => {
+      useStaffStore.setState({ signedIn: false, restoring: true });
+    });
+
+    renderLayout();
+
+    // THE RESTORE FAILED. The flag is cleared, and the guard now acts on a known
+    // answer — so it redirects, and it redirects exactly once.
+    act(() => {
+      useStaffStore.getState().finishRestoring();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('the login page')).toBeTruthy();
+    });
   });
 });

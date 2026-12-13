@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate, Link } from 'react-router-dom';
 import { setPassword } from '@/api/authApi';
-import { ApiError, setStaffRefreshToken, storeToken } from '@/api/client';
+import { ApiError, setStaffEmail, setStaffRefreshToken, storeToken } from '@/api/client';
 import { useTranslation } from '@/i18n';
 import { AuthCard } from '@/layout/AppShell';
 import { useStaffStore } from '@/stores/staffStore';
@@ -68,6 +68,10 @@ export function PasswordSetPage() {
       // actually REVOKE. An invitee who never got one would have a session they could
       // not sign out of.
       setStaffRefreshToken(response.refreshToken ?? null);
+
+      // The address is stored durably too — the server's refresh response does not repeat
+      // it, and a session restored after a reload needs it.
+      setStaffEmail(response.email ?? '');
 
       // THE ROLE DECIDES THE DESTINATION. The admin console has two tiers and the
       // reviewer queue is a third, and the same map serves both this page and the login

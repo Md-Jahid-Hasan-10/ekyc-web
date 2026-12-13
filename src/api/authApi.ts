@@ -98,6 +98,26 @@ export interface PasswordChangeResponse {
 }
 
 /**
+ * The response to a refresh.
+ *
+ * <p><strong>THE REFRESH TOKEN COMES BACK AGAIN, AND IT IS NOT THE SAME ONE.</strong> The
+ * server rotates it: the presented token is revoked and a new one is issued in the same
+ * transaction. So a client that refreshed and then kept the OLD token would find it
+ * revoked on the next refresh — and, because the server treats a revoked token being
+ * presented as a theft signal, it would revoke the whole family.
+ */
+export interface RefreshResponse {
+  /** The new staff access token. */
+  accessToken: string;
+  /** The new refresh token. The old one is now revoked. */
+  refreshToken: string;
+  /** The access token's lifetime, in seconds. */
+  expiresInSeconds: number;
+  /** The roles the user holds now. */
+  roles: string[];
+}
+
+/**
  * Signs a staff user in.
  *
  * <p><strong>EMAIL AND PASSWORD ONLY — THE TENANT IS NOT A FIELD.</strong>
@@ -208,6 +228,43 @@ export async function changePassword(
     // The staff token IS attached here — the user is signed in, they are changing their
     // own password.
     auth: 'staff',
+  });
+}
+
+/**
+ * Exchanges a refresh token for a new pair of tokens.
+ *
+ * <p><strong>THIS IS THE CALL THAT MAKES THE SESSION SURVIVE A RELOAD.</strong> The access
+ * token lives in memory and is gone after a refresh; the refresh token is held durably. So
+ * on a reload the client calls this with the stored refresh token and gets a fresh access
+ * token — and the user's session is intact without them typing a password.
+ *
+ * <p><strong>THE REFRESH TOKEN IS ROTATED, SO THE RESPONSE MUST BE STORED.</strong> The
+ * server revokes the presented token and issues a new one in the same transaction. A client
+ * that called this and kept the old token would present a revoked token next time — and a
+ * revoked token presented to the server is the theft signal, which revokes the whole
+ * family. So {@link RefreshResponse.refreshToken} is not optional, and it must be written
+ * over the old one the moment the call returns.
+ *
+ * <p><strong>AND THE UNAUTHORIZED HANDLER IS SUPPRESSED.</strong> A failed refresh means the
+ * session is genuinely over, and the caller decides what to do about it. If the global 401
+ * handler also fired, it would navigate away while the caller was already handling the
+ * failure — and for a customer-facing path, a refresh failure is not a "your session expired,
+ * go to the resume page" event.
+ */
+export async function refresh(
+  refreshToken: string,
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body' | 'auth'>> = {},
+): Promise<RefreshResponse> {
+  return apiRequest<RefreshResponse>({
+    ...options,
+    path: '/api/v1/auth/refresh',
+    method: 'POST',
+    body: { refreshToken },
+    auth: 'none',
+    // A refused refresh must NOT raise the global 401 handler. The caller decides what a
+    // failed refresh means, and the handler would navigate out from under it.
+    skipUnauthorizedHandler: true,
   });
 }
 

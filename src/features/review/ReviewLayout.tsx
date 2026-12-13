@@ -25,6 +25,15 @@ export function ReviewLayout() {
   const { t } = useTranslation();
   const location = useLocation();
   const signedIn = useStaffStore((state) => state.signedIn);
+  const restoring = useStaffStore((state) => state.restoring);
+
+  // THE GUARD WAITS WHILE THE SESSION IS BEING RESTORED. The access token lives in
+  // memory, so right after a reload the store says "not signed in" — and redirecting on
+  // that would throw a signed-in reviewer out on every refresh, before the refresh token
+  // had a chance to be exchanged. See the same guard in the admin layout.
+  if (restoring) {
+    return null;
+  }
 
   if (!signedIn) {
     return <Navigate to="/auth/login" replace state={{ from: location.pathname }} />;
