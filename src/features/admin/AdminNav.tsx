@@ -14,15 +14,27 @@ import { useStaffStore } from '@/stores/staffStore';
  * administrator may open the tenant console — they manage every bank — but they may NOT
  * change what ONE bank's customers are asked for. So the two links are separate switches
  * and not one "the tenant console is available" switch.
+ *
+ * <p><strong>AND THE STAFF LIST IS NARROWER THAN BOTH.</strong> Hiring and removing a
+ * bank's people is that bank's own decision. The platform administrator may READ a bank's
+ * staff through the platform console; they may not change them, so the Staff link is the
+ * tenant administrator's alone.
+ *
+ * <p><strong>AND THE REVIEW QUEUE IS NO WIDER THAN THE REVIEWERS.</strong> The platform
+ * administrator's job is banks, not cases. A bank's cases are judged by that bank's own
+ * staff — a maker, a checker, or the bank's administrator — so the Review queue link
+ * belongs to those three and not to the platform tier.
  */
 export function AdminNav({
   platformAllowed,
-  tenantAllowed,
   settingsAllowed,
+  staffAllowed,
+  reviewAllowed,
 }: {
   platformAllowed: boolean;
-  tenantAllowed: boolean;
   settingsAllowed: boolean;
+  staffAllowed: boolean;
+  reviewAllowed: boolean;
 }) {
   const { t } = useTranslation();
   const email = useStaffStore((state) => state.email);
@@ -50,8 +62,14 @@ export function AdminNav({
           </li>
         ) : null}
 
-        {tenantAllowed ? (
+        {staffAllowed ? (
           <li>
+            {/*
+              THE STAFF LIST IS THE TENANT ADMINISTRATOR'S OWN, AND NOT THE PLATFORM
+              ADMINISTRATOR'S. The platform admin manages every bank, but a bank's people
+              are that bank's decision — and the API refuses the platform administrator on
+              the route too, so the navigation must not offer it either.
+            */}
             <NavLink
               to="/admin/tenant/staff"
               className={({ isActive }) =>
@@ -130,20 +148,28 @@ export function AdminNav({
           </li>
         ) : null}
 
-        <li>
-          <NavLink
-            to="/review"
-            className={({ isActive }) =>
-              `block rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                isActive
-                  ? 'bg-brand-50 text-brand-800'
-                  : 'text-ink-700 hover:bg-ink-100'
-              }`
-            }
-          >
-            {t('admin.nav.review')}
-          </NavLink>
-        </li>
+        {reviewAllowed ? (
+          <li>
+            {/*
+              THE REVIEW QUEUE IS FOR THE PEOPLE WHO REVIEW. A platform administrator
+              manages banks; a bank's cases are judged by that bank's own staff, and the
+              API refuses the platform administrator on the route — so the navigation must
+              not offer it either.
+            */}
+            <NavLink
+              to="/review"
+              className={({ isActive }) =>
+                `block rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  isActive
+                    ? 'bg-brand-50 text-brand-800'
+                    : 'text-ink-700 hover:bg-ink-100'
+                }`
+              }
+            >
+              {t('admin.nav.review')}
+            </NavLink>
+          </li>
+        ) : null}
       </ul>
 
       {email ? (

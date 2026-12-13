@@ -3,6 +3,7 @@ import {
   canManageTenantSettings,
   canOpenPlatform,
   canOpenReview,
+  canOpenStaff,
   canOpenTenant,
   landingFor,
   LANDINGS,
@@ -104,16 +105,48 @@ describe('who may change the tenant\'s own settings', () => {
 });
 
 describe('who may open the reviewer queue', () => {
-  it('lets every role in', () => {
-    // A platform admin and a tenant admin are staff too, and an admin who is asked to
-    // look at a case should be able to.
-    expect(canOpenReview([STAFF_ROLES.platformAdmin])).toBe(true);
+  it('lets the reviewers and the tenant admin in', () => {
+    // The queue holds a bank's cases, and a bank's cases are judged by that bank's own
+    // staff: the maker, the checker, and the bank's administrator.
     expect(canOpenReview([STAFF_ROLES.tenantAdmin])).toBe(true);
     expect(canOpenReview([STAFF_ROLES.maker])).toBe(true);
     expect(canOpenReview([STAFF_ROLES.checker])).toBe(true);
   });
 
+  it('refuses the PLATFORM ADMIN', () => {
+    // THE BREAK: the platform administrator being let in here. The platform admin
+    // manages every bank, but a bank's cases are that bank's own decision — and the API
+    // refuses the platform administrator on this route. So this predicate has to be
+    // NARROWER than "every role", or the console would offer a link the server refuses.
+    expect(canOpenReview([STAFF_ROLES.platformAdmin])).toBe(false);
+  });
+
   it('refuses a user with no role at all', () => {
     expect(canOpenReview([])).toBe(false);
+  });
+});
+
+describe('who may open the tenant\'s staff list', () => {
+  it('lets the TENANT ADMIN in', () => {
+    expect(canOpenStaff([STAFF_ROLES.tenantAdmin])).toBe(true);
+  });
+
+  it('refuses the PLATFORM ADMIN', () => {
+    // Hiring and removing a bank's people is that bank's own decision. The platform
+    // administrator may READ a bank's staff through the platform console; they may not
+    // change them, and the API refuses the platform administrator on the route.
+    expect(canOpenStaff([STAFF_ROLES.platformAdmin])).toBe(false);
+  });
+
+  it('refuses a maker, a checker and a user with no role', () => {
+    expect(canOpenStaff([STAFF_ROLES.maker])).toBe(false);
+    expect(canOpenStaff([STAFF_ROLES.checker])).toBe(false);
+    expect(canOpenStaff([])).toBe(false);
+  });
+
+  it('is NARROWER than the tenant console, on purpose', () => {
+    // The platform admin may open the tenant console but not the staff list inside it.
+    expect(canOpenTenant([STAFF_ROLES.platformAdmin])).toBe(true);
+    expect(canOpenStaff([STAFF_ROLES.platformAdmin])).toBe(false);
   });
 });

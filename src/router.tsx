@@ -2,7 +2,8 @@ import { lazy, Suspense } from 'react';
 import { Navigate, createBrowserRouter, type RouteObject } from 'react-router-dom';
 import { hasSessionToken } from '@/stores/sessionStore';
 import { useStaffStore } from '@/stores/staffStore';
-import { landingFor } from '@/auth/landingFor';
+import { landingFor, LANDINGS, STAFF_ROLES } from '@/auth/landingFor';
+import { RequireRoles } from '@/auth/RoleGuard';
 import { UnauthorizedHandler, StaffSessionRestorer } from '@/App';
 
 /**
@@ -233,10 +234,18 @@ export const routes: RouteObject[] = [
       },
       {
         path: 'review/*',
+        // THE REVIEW QUEUE IS THE REVIEWERS'. A platform administrator manages banks,
+        // not cases — a bank's cases are judged by that bank's own staff. So the route
+        // is gated, not just the navigation link: typing the URL must not open it.
         element: (
-          <Suspense fallback={<RouteFallback />}>
-            <ReviewLayout />
-          </Suspense>
+          <RequireRoles
+            allowed={[STAFF_ROLES.maker, STAFF_ROLES.checker, STAFF_ROLES.tenantAdmin]}
+            redirectTo={LANDINGS.platform}
+          >
+            <Suspense fallback={<RouteFallback />}>
+              <ReviewLayout />
+            </Suspense>
+          </RequireRoles>
         ),
         children: [
           {
@@ -299,11 +308,19 @@ export const routes: RouteObject[] = [
           },
           {
             // The alias. Same page, same guard, same layout.
+            //
+            // <p><strong>AND THE STAFF LIST IS THE TENANT ADMINISTRATOR'S ALONE.</strong>
+            // The platform administrator may open the tenant CONSOLE — they manage every
+            // bank — but the STAFF LIST is that bank's own hiring, and the API refuses the
+            // platform administrator on the route. So the route is gated: typing the URL
+            // must not open it, exactly as the navigation does not offer it.
             path: 'tenant/staff',
             element: (
-              <Suspense fallback={<RouteFallback />}>
-                <TenantStaffPage />
-              </Suspense>
+              <RequireRoles allowed={[STAFF_ROLES.tenantAdmin]} redirectTo={LANDINGS.platform}>
+                <Suspense fallback={<RouteFallback />}>
+                  <TenantStaffPage />
+                </Suspense>
+              </RequireRoles>
             ),
           },
           {

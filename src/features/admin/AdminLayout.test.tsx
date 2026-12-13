@@ -104,6 +104,25 @@ describe('the admin console layout', () => {
     });
   });
 
+  it('admits a platform administrator, and shows them ONLY "All banks"', () => {
+    // The platform administrator's console is the tenant directory — every bank. What
+    // they must NOT be offered is one bank's staff list or one bank's review queue.
+    act(() => {
+      useStaffStore.getState().signIn({ email: 'platform@ekyc.local', roles: ['PLATFORM_ADMIN'] });
+    });
+
+    renderLayout();
+
+    expect(screen.getByText('the tenant console')).toBeTruthy();
+    expect(screen.queryByText('the login page')).toBeNull();
+
+    // THE BREAK: "Staff" or "Review queue" appearing for the platform administrator.
+    const labels = screen
+      .getAllByRole('link')
+      .map((link) => link.textContent?.trim() ?? '');
+    expect(labels).toEqual(['All banks']);
+  });
+
   it('BREAK: WAITS while the session is being restored instead of redirecting', async () => {
     // THE STATE IMMEDIATELY AFTER A RELOAD. The answer is not known yet.
     act(() => {

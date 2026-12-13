@@ -86,14 +86,47 @@ export function canOpenTenant(roles: string[]): boolean {
 /**
  * Whether the roles may open the reviewer queue.
  *
- * <p><strong>EVERY ROLE MAY.</strong> A platform admin and a tenant admin are staff too,
- * and an admin who is asked to look at a case should be able to.
+ * <p><strong>THE REVIEWERS AND THE TENANT ADMINISTRATOR, AND NOT THE PLATFORM
+ * ADMINISTRATOR.</strong> The queue holds a bank's cases, and a bank's cases are judged by
+ * that bank's own staff. A platform administrator manages every bank — they onboard a
+ * tenant and they see every tenant's staff through the platform console — but they are not
+ * one of the bank's reviewers, and the tenant's own staff are the ones who decide.
+ *
+ * <p>This is a separate predicate rather than a wider one, and the API refuses the platform
+ * administrator on the route too. The two have to agree: a link the console shows and a
+ * route the server refuses is a broken promise, and a link the console hides and a route
+ * the server allows is a page nobody should reach.
  *
  * @param roles the roles the user holds
  * @returns true when they may
  */
 export function canOpenReview(roles: string[]): boolean {
-  return roles.length > 0;
+  return (
+    roles.includes(STAFF_ROLES.maker) ||
+    roles.includes(STAFF_ROLES.checker) ||
+    roles.includes(STAFF_ROLES.tenantAdmin)
+  );
+}
+
+/**
+ * Whether the roles may open the tenant's staff list.
+ *
+ * <p><strong>THE TENANT ADMINISTRATOR ALONE, AND NOT THE PLATFORM ADMINISTRATOR.</strong>
+ *
+ * <p>{@link canOpenTenant} lets the platform administrator into the tenant console as well,
+ * because onboarding a bank and then not being able to configure it would be strange. But
+ * the STAFF LIST is a different surface in a different direction: hiring and removing a
+ * bank's people is that bank's own decision, and a platform administrator who could do it
+ * could change who vets that bank's customers without the bank knowing.
+ *
+ * <p>The platform administrator can still SEE a bank's staff — that is the platform
+ * console's whole point, and it is a read. What they cannot do is change them.
+ *
+ * @param roles the roles the user holds
+ * @returns true when they may
+ */
+export function canOpenStaff(roles: string[]): boolean {
+  return roles.includes(STAFF_ROLES.tenantAdmin);
 }
 
 /**

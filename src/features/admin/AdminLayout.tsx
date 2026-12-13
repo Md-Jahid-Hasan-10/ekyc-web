@@ -4,6 +4,8 @@ import { useStaffStore } from '@/stores/staffStore';
 import {
   canManageTenantSettings,
   canOpenPlatform,
+  canOpenReview,
+  canOpenStaff,
   canOpenTenant,
   STAFF_ROLES,
 } from '@/auth/landingFor';
@@ -64,6 +66,15 @@ export function AdminLayout() {
   // platform administrator on the route, so the navigation must not offer it either.
   const settingsAllowed = canManageTenantSettings(roles);
 
+  // THE STAFF LIST IS NARROWER AGAIN. Hiring and removing a bank's people is that bank's
+  // own decision. The platform administrator may READ a bank's staff through the platform
+  // console; they may not change them.
+  const staffAllowed = canOpenStaff(roles);
+
+  // AND THE REVIEW QUEUE IS FOR THE REVIEWERS. A platform administrator's job is banks,
+  // not cases — a bank's cases are judged by that bank's own staff.
+  const reviewAllowed = canOpenReview(roles);
+
   // NEITHER TIER. A MAKER or a CHECKER has no admin console at all, and the honest answer
   // is the reviewer queue — which is where a sign-in would have put them anyway.
   if (!platformAllowed && !tenantAllowed) {
@@ -74,8 +85,9 @@ export function AdminLayout() {
     <div className="flex min-h-[calc(100dvh-4rem)] flex-col lg:flex-row">
       <AdminNav
         platformAllowed={platformAllowed}
-        tenantAllowed={tenantAllowed}
         settingsAllowed={settingsAllowed}
+        staffAllowed={staffAllowed}
+        reviewAllowed={reviewAllowed}
       />
 
       <div className="flex-1 px-4 py-6 sm:px-6 lg:px-8">

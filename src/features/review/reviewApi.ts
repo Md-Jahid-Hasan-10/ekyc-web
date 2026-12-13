@@ -248,8 +248,14 @@ export function queuesForRoles(roles: string[]): string[] {
     }
   }
 
-  // THE ADMINS SEE BOTH QUEUES.
-  if (roles.includes('TENANT_ADMIN') || roles.includes('PLATFORM_ADMIN')) {
+  // THE TENANT ADMINISTRATOR SEES BOTH QUEUES. A tenant admin may act on a case on
+  // behalf of a deactivated reviewer, so their list is the union of the two queues.
+  //
+  // NOT THE PLATFORM ADMINISTRATOR. The platform tier manages banks, not cases — a
+  // bank's cases are judged by that bank's own staff — and the route itself refuses a
+  // platform administrator, so granting them a queue here would be granting a queue to
+  // somebody who can never open it.
+  if (roles.includes('TENANT_ADMIN')) {
     for (const queue of REVIEW_QUEUE_STATUSES) {
       if (!statuses.includes(queue)) {
         statuses.push(queue);
