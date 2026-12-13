@@ -82,7 +82,46 @@ const AN_ADMIN = {
   createdAt: '2026-12-01T10:00:00Z',
   lastLoginAt: '2026-12-02T09:00:00Z',
   roles: ['TENANT_ADMIN'],
+  branchCode: null,
 };
+
+/**
+ * The bank's branches, as the branch route serves them.
+ *
+ * <p><strong>TWO OPEN BRANCHES AND ONE CLOSED.</strong> The closed one is here on
+ * purpose: a branch the bank no longer takes customers at must not be offered for
+ * hiring, and a test that only ever seeded open branches could not tell the difference
+ * between "the filter works" and "there was nothing to filter".
+ */
+const BRANCHES = [
+  {
+    code: 'BRANCH-001',
+    name: 'ঢাকা বিভাগীয় শাখা',
+    nameEn: 'Dhaka Division Branch',
+    district: 'ঢাকা',
+    status: 'ACTIVE',
+    createdAt: '2026-12-01T10:00:00Z',
+    updatedAt: '2026-12-01T10:00:00Z',
+  },
+  {
+    code: 'BRANCH-002',
+    name: 'চট্টগ্রাম বিভাগীয় শাখা',
+    nameEn: 'Chattogram Division Branch',
+    district: 'চট্টগ্রাম',
+    status: 'ACTIVE',
+    createdAt: '2026-12-01T10:00:00Z',
+    updatedAt: '2026-12-01T10:00:00Z',
+  },
+  {
+    code: 'BRANCH-999',
+    name: 'বন্ধ শাখা',
+    nameEn: 'Closed Branch',
+    district: null,
+    status: 'INACTIVE',
+    createdAt: '2026-12-01T10:00:00Z',
+    updatedAt: '2026-12-01T10:00:00Z',
+  },
+];
 
 /**
  * Renders the page with a staff list.
@@ -102,8 +141,13 @@ async function connect(): Promise<void> {
 
 /**
  * Opens the bulk editor and adds a row.
+ *
+ * <p><strong>THE BRANCH IS PICKED TOO, WHEN THE ROLE NEEDS ONE.</strong> A maker or a
+ * checker row carries a branch, and the API refuses a maker row that names none — so a
+ * test that filled in the address and the role and nothing else would be testing a
+ * request the server rejects.
  */
-function addBulkRow(email: string, role: string): void {
+function addBulkRow(email: string, role: string, branchCode = 'BRANCH-001'): void {
   const emails = screen.getAllByLabelText(/Email address/i);
   const emailField = emails[emails.length - 1] as HTMLInputElement;
   fireEvent.change(emailField, { target: { value: email } });
@@ -111,13 +155,30 @@ function addBulkRow(email: string, role: string): void {
   const roles = screen.getAllByLabelText(/^Role/i);
   const roleField = roles[roles.length - 1] as HTMLSelectElement;
   fireEvent.change(roleField, { target: { value: role } });
+
+  if (role === 'MAKER' || role === 'CHECKER') {
+    const branches = screen.getAllByLabelText(/^Branch/i);
+    const branchField = branches[branches.length - 1] as HTMLSelectElement;
+    fireEvent.change(branchField, { target: { value: branchCode } });
+  }
 }
 
 describe('the tenant staff page', () => {
   beforeEach(() => {
     setStaffAccessToken('staff-jwt');
 
-    globalThis.fetch = vi.fn(async () => envelope([AN_ADMIN])) as unknown as typeof fetch;
+    // THE DEFAULT STUB ANSWERS BOTH ROUTES THE PAGE CALLS.
+    //
+    // The staff list AND the branch list. A stub that answered everything with the
+    // staff list would hand the page a list of "branches" that are staff members, and
+    // the branch dropdown would be empty for a reason that had nothing to do with the
+    // code under test.
+    globalThis.fetch = vi.fn(async (url: string) => {
+      if (String(url).includes('/client/branches')) {
+        return envelope(BRANCHES);
+      }
+      return envelope([AN_ADMIN]);
+    }) as unknown as typeof fetch;
   });
 
   afterEach(() => {
@@ -164,8 +225,191 @@ describe('the tenant staff page', () => {
     expect(options).not.toContain('PLATFORM_ADMIN');
   });
 
+  // ---------------------------------------------------------------------------
+  //  The branch a maker or a checker is hired at
+  // ---------------------------------------------------------------------------
+
+  it('asks which branch a MAKER is hired at', async () => {
+    renderPage();
+    await connect();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Invite a staff member' }));
+
+    const branchSelect = screen.getByLabelText(/^Branch/i) as HTMLSelectElement;
+    const options = Array.from(branchSelect.options).map((option) => option.value);
+
+    // THE BREAK: the branch dropdown missing, or empty. Then the admin cannot say which
+    // branch the maker works at — and the API refuses a maker with no branch, so the
+    // console would let the admin fill in a form the server rejects.
+    expect(options).toContain('BRANCH-001');
+    expect(options).toContain('BRANCH-002');
+  });
+
+  it('does NOT offer a CLOSED branch for hiring', async () => {
+    renderPage();
+    await connect();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Invite a staff member' }));
+
+    const branchSelect = screen.getByLabelText(/^Branch/i) as HTMLSelectElement;
+    const options = Array.from(branchSelect.options).map((option) => option.value);
+
+    // THE BREAK: a closed branch being offered. A closed branch takes no customers, so a
+    // maker hired there would have an empty queue forever — and the API refuses it too, so
+    // the console would be offering something the server rejects.
+    expect(options).not.toContain('BRANCH-999');
+  });
+
+  it('does NOT ask for a branch when the role is TENANT_ADMIN', async () => {
+    renderPage();
+    await connect();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Invite a staff member' }));
+
+    const roleSelect = screen.getByLabelText(/^Role/i) as HTMLSelectElement;
+    fireEvent.change(roleSelect, { target: { value: 'TENANT_ADMIN' } });
+
+    // THE BREAK: the branch dropdown still being there for an administrator. An
+    // administrator administers EVERY branch, so a branch on them is a lie — and the API
+    // refuses it.
+    expect(screen.queryByLabelText(/^Branch/i)).toBeNull();
+  });
+
+  it('sends the branch with a single invitation', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes('/client/branches')) {
+        return envelope(BRANCHES);
+      }
+      if (String(url).includes('/staff/invitations')) {
+        return envelope({
+          email: 'maker@bank.test',
+          role: 'MAKER',
+          token: 'token-maker',
+          expiresAt: '2026-12-08T10:00:00Z',
+        });
+      }
+      return envelope([AN_ADMIN]);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Invite a staff member' }));
+
+    fireEvent.change(screen.getByLabelText(/Email address/i), {
+      target: { value: 'maker@bank.test' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Branch/i), {
+      target: { value: 'BRANCH-002' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Invite a staff member', hidden: false }));
+
+    await waitFor(() => {
+      const inviteCalls = callsOf(fetchMock).filter(
+        (call) =>
+          call.url.includes('/staff/invitations') &&
+          !call.url.includes('/bulk'),
+      );
+      expect(inviteCalls.length).toBe(1);
+    });
+
+    const inviteCall = callsOf(fetchMock).find(
+      (call) => call.url.includes('/staff/invitations') && !call.url.includes('/bulk'),
+    );
+    const body = bodyOf(inviteCall ?? {});
+
+    // THE BRANCH GOES WITH THE INVITATION. A branch the admin chose and the platform
+    // forgot is a maker assigned to nobody.
+    expect(body.branchCode).toBe('BRANCH-002');
+    expect(body.role).toBe('MAKER');
+  });
+
+  it('sends NO branch when the role is TENANT_ADMIN', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes('/client/branches')) {
+        return envelope(BRANCHES);
+      }
+      if (String(url).includes('/staff/invitations')) {
+        return envelope({
+          email: 'admin2@bank.test',
+          role: 'TENANT_ADMIN',
+          token: 'token-admin',
+          expiresAt: '2026-12-08T10:00:00Z',
+        });
+      }
+      return envelope([AN_ADMIN]);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Invite a staff member' }));
+
+    fireEvent.change(screen.getByLabelText(/Email address/i), {
+      target: { value: 'admin2@bank.test' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Role/i), {
+      target: { value: 'TENANT_ADMIN' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Invite a staff member', hidden: false }));
+
+    await waitFor(() => {
+      const inviteCalls = callsOf(fetchMock).filter(
+        (call) =>
+          call.url.includes('/staff/invitations') &&
+          !call.url.includes('/bulk'),
+      );
+      expect(inviteCalls.length).toBe(1);
+    });
+
+    const inviteCall = callsOf(fetchMock).find(
+      (call) => call.url.includes('/staff/invitations') && !call.url.includes('/bulk'),
+    );
+    const body = bodyOf(inviteCall ?? {});
+
+    // THE BREAK: a branch being sent for an administrator. The API refuses it, and an
+    // administrator belongs to every branch rather than to one.
+    expect(body.branchCode).toBeNull();
+  });
+
+  it('shows each member\'s branch in the staff list', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes('/client/branches')) {
+        return envelope(BRANCHES);
+      }
+      return envelope([
+        {
+          ...AN_ADMIN,
+          id: 'user-2',
+          email: 'maker@bank.test',
+          roles: ['MAKER'],
+          branchCode: 'BRANCH-002',
+        },
+      ]);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() =>
+      expect(document.body.textContent ?? '').toContain('maker@bank.test'),
+    );
+
+    // THE BREAK: the staff list not carrying the branch. An administrator who cannot see
+    // the assignment cannot maintain it — and the branch is what routes the cases.
+    expect(document.body.textContent ?? '').toContain('BRANCH-002');
+  });
+
   it('sends one request carrying every row of the batch', async () => {
     const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes('/client/branches')) {
+        return envelope(BRANCHES);
+      }
       if (String(url).includes('/staff/invitations/bulk')) {
         return envelope({
           issued: [
@@ -212,14 +456,20 @@ describe('the tenant staff page', () => {
     );
     const body = bodyOf(bulkCall ?? {});
 
+    // AND EACH ROW CARRIES ITS OWN BRANCH. A department is not hired at one place, and
+    // the API refuses a maker row that names none — so a row without a branch would be a
+    // row the server rejects.
     expect(body.invitations).toEqual([
-      { email: 'one@bank.test', role: 'MAKER' },
-      { email: 'two@bank.test', role: 'CHECKER' },
+      { email: 'one@bank.test', role: 'MAKER', branchCode: 'BRANCH-001' },
+      { email: 'two@bank.test', role: 'CHECKER', branchCode: 'BRANCH-001' },
     ]);
   });
 
   it('shows each person their OWN invitation token', async () => {
     const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes('/client/branches')) {
+        return envelope(BRANCHES);
+      }
       if (String(url).includes('/staff/invitations/bulk')) {
         return envelope({
           issued: [
@@ -266,6 +516,9 @@ describe('the tenant staff page', () => {
 
   it('reports the rows that did not go through, without hiding the ones that did', async () => {
     const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes('/client/branches')) {
+        return envelope(BRANCHES);
+      }
       if (String(url).includes('/staff/invitations/bulk')) {
         return envelope({
           issued: [
@@ -314,6 +567,9 @@ describe('the tenant staff page', () => {
   it('shows the last-administrator refusal in Bangla, not the server\'s English sentence', async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       const target = String(url);
+      if (target.includes('/client/branches')) {
+        return envelope(BRANCHES);
+      }
       if (target.includes('/deactivate')) {
         return refusal(
           'client.last_tenant_admin',
@@ -348,6 +604,9 @@ describe('the tenant staff page', () => {
 
   it('keeps the staff list after a refused removal, so the admin sees who is still there', async () => {
     const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes('/client/branches')) {
+        return envelope(BRANCHES);
+      }
       if (String(url).includes('/deactivate')) {
         return refusal(
           'client.last_tenant_admin',
@@ -377,6 +636,9 @@ describe('the tenant staff page', () => {
 
   it('removes a staff member when the server allows it', async () => {
     const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes('/client/branches')) {
+        return envelope(BRANCHES);
+      }
       if (String(url).includes('/deactivate')) {
         return envelope({});
       }
@@ -404,7 +666,9 @@ describe('the tenant staff page', () => {
   });
 
   it('sends the staff token, and never a bank API key', async () => {
-    const fetchMock = vi.fn(async () => envelope([AN_ADMIN]));
+    const fetchMock = vi.fn(async (url: string) =>
+      String(url).includes('/client/branches') ? envelope(BRANCHES) : envelope([AN_ADMIN]),
+    );
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
     renderPage();

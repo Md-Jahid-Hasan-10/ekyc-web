@@ -9,6 +9,7 @@ import {
   type BulkInvitations,
   type StaffMember,
 } from '@/features/admin/adminApi';
+import { listBranches } from '@/features/admin/branchesApi';
 import { ErrorNotice } from '@/components/ErrorNotice';
 import { ApiError } from '@/api/client';
 
@@ -31,6 +32,12 @@ import { ApiError } from '@/api/client';
  * <p><strong>AND THE ROLE MAY BE TENANT_ADMIN.</strong> That is not an accident of the
  * dropdown — it is the only way a bank ever gets a second administrator, and a second
  * administrator is what makes the first one removable.
+ *
+ * <p><strong>A MAKER OR A CHECKER IS HIRED AT A BRANCH, AND THE CONSOLE ASKS WHICH.</strong>
+ * The platform enforces this on the server — the API refuses a maker with no branch, and
+ * refuses one hired at a branch the bank does not offer — so this page's dropdown is the
+ * console's way of asking, not the thing that decides. A closed branch is not offered,
+ * because a closed branch that keeps taking customers is a compliance problem.
  */
 
 /**
@@ -51,6 +58,7 @@ interface BulkRow {
   key: string;
   email: string;
   role: string;
+  branchCode: string;
 }
 
 /**
@@ -69,11 +77,32 @@ const LAST_ADMIN_CODE = 'client.last_tenant_admin';
 let bulkRowCounter = 0;
 
 /**
+ * The roles that are HIRED AT A BRANCH.
+ *
+ * <p><strong>THE SAME RULE THE API ENFORCES, IN ONE PLACE.</strong> A maker and a
+ * checker work a queue, and a queue with no branch is a queue nobody can be routed to. An
+ * administrator administers the whole bank, so a branch on them would be a lie. The API
+ * refuses both mistakes; this list is what lets the console ASK for the branch in the
+ * first place, and it is the same predicate the server uses.
+ */
+const BRANCHED_ROLES = ['MAKER', 'CHECKER'] as const;
+
+/**
+ * Whether a role must name a branch.
+ *
+ * @param role the role being hired
+ * @returns true when the role must be assigned to a branch
+ */
+function roleNeedsBranch(role: string): boolean {
+  return (BRANCHED_ROLES as readonly string[]).includes(role);
+}
+
+/**
  * Makes a fresh, empty bulk row.
  */
 function newBulkRow(): BulkRow {
   bulkRowCounter += 1;
-  return { key: `bulk-${bulkRowCounter}`, email: '', role: 'MAKER' };
+  return { key: `bulk-${bulkRowCounter}`, email: '', role: 'MAKER', branchCode: '' };
 }
 
 export function TenantStaffPage() {
@@ -83,6 +112,7 @@ export function TenantStaffPage() {
   const [showForm, setShowForm] = useState(false);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('MAKER');
+  const [branchCode, setBranchCode] = useState('');
   const [inviteToken, setInviteToken] = useState<string | null>(null);
 
   const [showBulk, setShowBulk] = useState(false);
@@ -94,12 +124,32 @@ export function TenantStaffPage() {
     queryFn: () => listOwnStaff(),
   });
 
+  // THE BRANCHES THE ADMIN MAY HIRE AT.
+  //
+  // ONLY THE OPEN ONES ARE OFFERED. A closed branch is one the bank no longer takes
+  // customers at, and a maker hired there would have an empty queue forever. The API
+  // refuses it as well — the dropdown is the console's way of not asking.
+  const branches = useQuery({
+    queryKey: ['tenant', 'branches'],
+    queryFn: () => listBranches(),
+  });
+
+  const openBranches = (branches.data ?? []).filter((branch) => branch.status === 'ACTIVE');
+
   const invite = useMutation({
-    mutationFn: () => inviteStaff({ email: email.trim(), role }),
+    mutationFn: () =>
+      inviteStaff({
+        email: email.trim(),
+        role,
+        // THE BRANCH GOES ONLY FOR A ROLE THAT NEEDS ONE. An administrator is sent no
+        // branch at all, because the API refuses one.
+        branchCode: roleNeedsBranch(role) ? branchCode : null,
+      }),
     onSuccess: (result) => {
       setInviteToken(result.token);
       setShowForm(false);
       setEmail('');
+      setBranchCode('');
       void queryClient.invalidateQueries({ queryKey: ['tenant', 'staff'] });
     },
   });
@@ -110,6 +160,9 @@ export function TenantStaffPage() {
         invitations: bulkRows.map((row) => ({
           email: row.email.trim(),
           role: row.role,
+          // EACH ROW CARRIES ITS OWN BRANCH. A department is not hired at one place, and
+          // the API refuses a maker row that names none.
+          branchCode: roleNeedsBranch(row.role) ? row.branchCode : null,
         })),
       }),
     onSuccess: (result) => {
@@ -121,6 +174,10 @@ export function TenantStaffPage() {
           key: `bulk-${failure.email}-${failure.role}-${failure.reason}`,
           email: failure.email,
           role: failure.role,
+          // THE BRANCH IS KEPT, so the admin can correct the ROW and not the ADDRESS.
+          // A failed row comes back with the reason it failed, and a maker row that
+          // failed for want of a branch is fixed by picking one — not by retyping.
+          branchCode: '',
         })),
       );
       setShowBulk(result.failures.length === 0 ? false : true);
@@ -266,6 +323,32 @@ export function TenantStaffPage() {
               <p className="field__note">{t('admin.staff.roleAdminNote')}</p>
             </div>
 
+            {roleNeedsBranch(role) ? (
+              <div className="field">
+                <label className="field__label" htmlFor="staff-branch">
+                  {t('admin.staff.branch')}
+                </label>
+                <select
+                  id="staff-branch"
+                  className="field__control"
+                  required
+                  value={branchCode}
+                  onChange={(event) => setBranchCode(event.target.value)}
+                >
+                  <option value="">{t('admin.staff.branchChoose')}</option>
+                  {openBranches.map((branch) => (
+                    <option key={branch.code} value={branch.code}>
+                      {branch.name} ({branch.code})
+                    </option>
+                  ))}
+                </select>
+                <p className="field__note">{t('admin.staff.branchNote')}</p>
+                {openBranches.length === 0 ? (
+                  <p className="field__note">{t('admin.staff.branchNoneOpen')}</p>
+                ) : null}
+              </div>
+            ) : null}
+
             {invite.error ? (
               <ErrorNotice error={invite.error} title={t('admin.staff.inviteFailed')} />
             ) : null}
@@ -353,6 +436,37 @@ export function TenantStaffPage() {
                   </select>
                 </div>
 
+                {roleNeedsBranch(row.role) ? (
+                  <div className="field w-56">
+                    <label className="field__label" htmlFor={`bulk-branch-${row.key}`}>
+                      {t('admin.staff.branch')}
+                    </label>
+                    <select
+                      id={`bulk-branch-${row.key}`}
+                      className="field__control"
+                      required
+                      value={row.branchCode}
+                      onChange={(event) => {
+                        const next = event.target.value;
+                        setBulkRows((current) =>
+                          current.map((candidate) =>
+                            candidate.key === row.key
+                              ? { ...candidate, branchCode: next }
+                              : candidate,
+                          ),
+                        );
+                      }}
+                    >
+                      <option value="">{t('admin.staff.branchChoose')}</option>
+                      {openBranches.map((branch) => (
+                        <option key={branch.code} value={branch.code}>
+                          {branch.name} ({branch.code})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
+
                 <button
                   type="button"
                   className="btn btn--secondary btn--sm"
@@ -428,6 +542,7 @@ export function TenantStaffPage() {
             <tr>
               <th scope="col">{t('admin.staff.email')}</th>
               <th scope="col">{t('admin.staff.role')}</th>
+              <th scope="col">{t('admin.staff.branch')}</th>
               <th scope="col">{t('admin.staff.status')}</th>
               <th scope="col">{t('admin.staff.lastLogin')}</th>
               <th scope="col">
@@ -451,6 +566,16 @@ export function TenantStaffPage() {
                       ))
                     )}
                   </div>
+                </td>
+                <td>
+                  {member.branchCode ? (
+                    <span className="text-ink-700">{member.branchCode}</span>
+                  ) : (
+                    // THE NULL IS SHOWN, NOT BLANKED. An administrator belongs to no
+                    // branch, and an admin who cannot see the difference between "no
+                    // branch" and "not loaded" cannot maintain the assignment.
+                    <span className="text-ink-400">—</span>
+                  )}
                 </td>
                 <td>
                   <span
@@ -480,7 +605,7 @@ export function TenantStaffPage() {
             ))}
             {rows.length === 0 && !staff.isLoading ? (
               <tr>
-                <td colSpan={5} className="text-center text-ink-500">
+                <td colSpan={6} className="text-center text-ink-500">
                   {t('admin.staff.empty')}
                 </td>
               </tr>

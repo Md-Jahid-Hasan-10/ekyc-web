@@ -53,6 +53,16 @@ export interface StaffMember {
   lastLoginAt: string | null;
   /** The roles they hold. */
   roles: string[];
+  /**
+   * The branch they are assigned to, or null.
+   *
+   * <p><strong>NULL IS A FACT, NOT AN ABSENCE.</strong> An administrator administers the
+   * whole bank, so they belong to no branch; a maker or a checker belongs to exactly one,
+   * and the platform refuses to create one that belongs to none. So the null means "this
+   * person is not assigned to a branch", and the console shows it rather than inventing a
+   * value.
+   */
+  branchCode: string | null;
 }
 
 /**
@@ -103,6 +113,16 @@ export interface InviteStaffRequest {
   email: string;
   /** The role the invitee will hold — MAKER or CHECKER. */
   role: string;
+  /**
+   * The branch they are hired at, or null.
+   *
+   * <p><strong>REQUIRED FOR A MAKER OR A CHECKER, AND FORBIDDEN FOR AN ADMINISTRATOR.</strong>
+   * A maker or a checker works a queue, and a queue with no branch is a queue nobody can be
+   * routed to; an administrator administers every branch, so a branch on them would be a
+   * lie. The platform enforces this on the server — this field is the console's way of
+   * asking, not the thing that decides.
+   */
+  branchCode?: string | null;
 }
 
 /**
@@ -113,6 +133,14 @@ export interface BulkInvitationEntry {
   email: string;
   /** The role the invitee will hold — MAKER, CHECKER or TENANT_ADMIN. */
   role: string;
+  /**
+   * The branch they are hired at, or null.
+   *
+   * <p><strong>THE SAME RULE, PER ROW.</strong> A department is not hired at one place, so
+   * each row carries its own branch — and one row's branch is no more binding on the next
+   * row than one row's typo is on the rest of the batch.
+   */
+  branchCode?: string | null;
 }
 
 /**
