@@ -18,21 +18,24 @@ import { AppShell } from './AppShell';
  *       holds a staff credential, and the shell's chrome is deliberately spare — every
  *       element in the frame is an element the customer might read by mistake, and a
  *       pixel of header is a pixel the document camera does not get.</li>
- *   <li><strong>A SIGNED-IN STAFF USER ALWAYS DOES.</strong> A reviewer who cannot end
- *       their own session cannot hand a shared branch machine on to the next person.</li>
+ *   <li><strong>A SIGNED-IN STAFF USER ALWAYS DOES, ON A STAFF ROUTE.</strong> A reviewer
+ *       who cannot end their own session cannot hand a shared branch machine on to the
+ *       next person.</li>
  * </ul>
  */
 
 /**
  * Renders the shell with a page inside it.
+ *
+ * @param path the pathname to render at
  */
-function renderShell() {
+function renderShell(path = '/') {
   return render(
     <I18nProvider initialLocale="en">
-      <MemoryRouter initialEntries={['/']}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route element={<AppShell />}>
-            <Route index element={<p>the page</p>} />
+            <Route path="*" element={<p>the page</p>} />
           </Route>
         </Routes>
       </MemoryRouter>
@@ -72,15 +75,53 @@ describe('the shell', () => {
     expect(screen.getByText('the page')).toBeTruthy();
   });
 
-  it('shows the sign-out button to a signed-in staff user', () => {
+  it('shows the sign-out button to a signed-in staff user on a staff route', () => {
     // THE SIGN-IN IS INSIDE act(), because the store's update re-renders the shell, and
     // a state update outside act() warns about work the assertion did not wait for.
     act(() => {
       useStaffStore.getState().signIn({ email: 'maker@demobank.bd', roles: ['MAKER'] });
     });
 
-    renderShell();
+    renderShell('/review');
 
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+  });
+
+  /**
+   * THE DEFECT THIS HOLDS DOWN.
+   *
+   * <p>The staff sign-in SURVIVES A NAVIGATION — the access token is a module-level
+   * variable and the staff store is plain in-memory state, and neither is cleared by
+   * moving into the customer's journey. So a reviewer who opened a customer's handoff
+   * link on the same browser arrived at the customer's flow with {@code signedIn} still
+   * true, and the customer's header drew a <strong>Sign out</strong> button whose only
+   * job is to revoke the REVIEWER's refresh token. Measured on 13 Dec 2026.
+   *
+   * <p>So the button's gate is the SURFACE, not just the sign-in state.
+   */
+  it('shows NO sign-out button on the CUSTOMER journey, even to a signed-in staff user', () => {
+    act(() => {
+      useStaffStore.getState().signIn({ email: 'maker@demobank.bd', roles: ['MAKER'] });
+    });
+
+    // THE HANDOFF, AND THE JOURNEY ITSELF. Both are the customer's.
+    renderShell('/flow/6f1a0e2b-0000-4000-8000-000000000001');
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+
+    // THE RESUME PAGE. The customer's too.
+    renderShell('/resume');
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+  });
+
+  /**
+   * AND THE SAME ON THE ADMIN CONSOLES, WHICH ARE STAFF ROUTES.
+   */
+  it('shows the sign-out button on the admin consoles', () => {
+    act(() => {
+      useStaffStore.getState().signIn({ email: 'admin@demobank.bd', roles: ['TENANT_ADMIN'] });
+    });
+
+    renderShell('/admin/tenant');
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 });

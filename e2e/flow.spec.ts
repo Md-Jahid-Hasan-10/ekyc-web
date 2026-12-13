@@ -481,16 +481,20 @@ test.describe('the customer journey', () => {
 
     // And the customer is told it worked.
     //
-    // THE THANK-YOU CARRIES THE STATUS.
+    // THE THANK-YOU CARRIES NO STATUS.
     //
-    // The customer is told what happens next ("the bank will contact you") AND where
-    // their application stands, because those are two different questions and a
-    // thank-you that answers only the first leaves the second unanswered. The status
-    // is the server's own name for the state — the customer may quote it back to the
-    // bank — so it is not translated into a friendlier phrase.
+    // It used to read "Thank you. The bank will contact you. Its status is
+    // PENDING_MAKER." The status is the BANK'S internal workflow — which of its own
+    // staff currently hold the application — and the customer asked to open an
+    // account, not to watch the bank's queue. So the customer is told what happens
+    // next and nothing else.
     await expect(
-      page.getByText('ধন্যবাদ। ব্যাংক আপনার সাথে যোগাযোগ করবে। বর্তমান অবস্থা: PENDING_MAKER।'),
+      page.getByText('ধন্যবাদ। ব্যাংক আপনার সাথে যোগাযোগ করবে।'),
     ).toBeVisible();
+
+    // AND THE STATUS IS NOT ON THE SCREEN. This is the assertion that fails if the
+    // status is put back.
+    await expect(page.getByText(/PENDING_MAKER/)).toHaveCount(0);
   });
 
   test('the client posts every step to the generic step endpoint', async ({ page }) => {

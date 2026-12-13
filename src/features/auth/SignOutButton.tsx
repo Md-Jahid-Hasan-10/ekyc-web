@@ -16,7 +16,11 @@ import { useStaffStore } from '@/stores/staffStore';
  * <p><strong>WHY THE BUTTON IS NOT IN THE CUSTOMER'S HEADER.</strong> A customer never
  * holds a staff credential, and the shell's chrome is deliberately minimal: every pixel
  * of it is a pixel the customer's document camera does not get. So the button appears only
- * when a staff user is actually signed in, and a customer never sees it at all.
+ * when a staff user is actually signed in AND is on a staff route — see
+ * {@code routeAudience}. Both conditions are needed: the staff sign-in survives a
+ * navigation, so a reviewer who opened a customer's handoff link on the same browser
+ * would otherwise carry this button into the customer's journey, where pressing it would
+ * revoke the reviewer's own session.
  *
  * <p><strong>WHY THE SERVER IS TOLD, AND WHY THE BROWSER IS CLEANED REGARDLESS.</strong>
  * The server's sign-out route revokes the REFRESH token — the only credential it can

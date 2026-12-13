@@ -736,15 +736,6 @@ export const en: MessageTree = {
       continue: 'Resume application',
       continueHint:
         'Enter the mobile number you used. We will send a code, and you can pick your application up where you left it.',
-      /*
-        THE MESSAGE FOR AN APPLICATION THE BANK ALREADY HOLDS.
-
-        <p>The customer came back to continue an application that has already been
-        submitted. It cannot be reopened — the bank has it — so the screen says so and
-        gives the status, rather than showing an error that would read as a failure.
-      */
-      alreadySubmitted:
-        'Your application is already with the bank, so it cannot be changed. Its status is {status}.',
     },
     stepUnknown: 'This step is not available yet. Please contact the branch.',
     /*
@@ -1009,14 +1000,15 @@ export const en: MessageTree = {
         question the customer has not yet thought to ask: did this work, and do I have to
         do anything?
 
-        <p><strong>AND WHY IT CARRIES THE STATUS.</strong> A thank-you with no status
-        leaves the customer asking "and what happens now?" — the status is the second half
-        of the answer, and the server sends it. The status is the platform's own name for
-        the application's state, because inventing a friendlier one would be a second
-        vocabulary for a fact the customer may quote back to the bank.
+        <p><strong>AND WHY IT CARRIES NO STATUS.</strong> It used to read "Thank you. The
+        bank will contact you. Its status is PENDING_MAKER." The status is the BANK'S
+        internal workflow — which of its own staff currently hold the application — and the
+        customer asked to open an account, not to watch the bank's queue. Naming a staff
+        role teaches the customer the bank's vocabulary for something that is none of
+        their business, and makes the bank's own staffing observable to the people it
+        verifies. "The bank will contact you" is the whole of what the customer needs.
       */
       success: 'Thank you. The bank will contact you.',
-      successWithStatus: 'Thank you. The bank will contact you. Its status is {status}.',
     },
   },
 

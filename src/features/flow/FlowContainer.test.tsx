@@ -197,7 +197,7 @@ describe('FlowContainer', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText('ধন্যবাদ। ব্যাংক আপনার সাথে যোগাযোগ করবে। বর্তমান অবস্থা: PENDING_MAKER।'),
+        screen.getByText('ধন্যবাদ। ব্যাংক আপনার সাথে যোগাযোগ করবে।'),
       ).toBeInTheDocument();
     });
 
@@ -206,11 +206,16 @@ describe('FlowContainer', () => {
     expect(
       screen.queryByRole('button', { name: 'জমা দিন' }),
     ).not.toBeInTheDocument();
+
+    // THE STATUS IS NOT SHOWN TO THE CUSTOMER. It is the bank's internal workflow —
+    // which of its own staff hold the application — and the customer has no business
+    // knowing it. This assertion is the one that fails if the status is put back.
+    expect(document.body.textContent ?? '').not.toContain('PENDING_MAKER');
   });
 
-  it('shows the thank-you and the STATUS for an ACCEPTED application', async () => {
-    // The application was decided while the customer was away. The thank-you must carry
-    // the CURRENT status, not the status the session was left in.
+  it('shows the thank-you and NO STATUS for an ACCEPTED application', async () => {
+    // The application was decided while the customer was away. The thank-you must show,
+    // and it must NOT say which staff role had it.
     vi.spyOn(verifyApi, 'getSessionState').mockResolvedValue({
       ...sessionState(null),
       status: 'ACCEPTED',
@@ -228,9 +233,13 @@ describe('FlowContainer', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText('ধন্যবাদ। ব্যাংক আপনার সাথে যোগাযোগ করবে। বর্তমান অবস্থা: ACCEPTED।'),
+        screen.getByText('ধন্যবাদ। ব্যাংক আপনার সাথে যোগাযোগ করবে।'),
       ).toBeInTheDocument();
     });
+
+    // THE VERDICT IS ALSO NOT THE CUSTOMER'S TO SEE HERE. "ACCEPTED" is the bank's
+    // decision on the application; the customer is told the bank will contact them.
+    expect(document.body.textContent ?? '').not.toContain('ACCEPTED');
   });
 });
 

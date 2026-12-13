@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from '@/i18n';
 import { LanguageSwitcher } from '@/i18n/LanguageSwitcher';
 import { SignOutButton } from '@/features/auth/SignOutButton';
+import { isStaffRoute } from '@/auth/routeAudience';
 import { useStaffStore } from '@/stores/staffStore';
 
 /**
@@ -26,10 +27,24 @@ import { useStaffStore } from '@/stores/staffStore';
  */
 export function AppShell() {
   const { t } = useTranslation();
-  // THE SIGN-OUT BUTTON IS FOR STAFF ONLY. A customer never holds a staff credential, so
-  // a customer never sees it — and the shell's chrome stays as spare as it can be for
-  // the phone-based journey.
+  const location = useLocation();
+  // THE SIGN-OUT BUTTON IS FOR STAFF ONLY, AND ONLY ON A STAFF ROUTE.
+  //
+  // <p><strong>WHY THE ROUTE IS PART OF THE TEST AND NOT JUST THE SIGN-IN STATE.</strong>
+  // The staff access token lives in a module-level variable and the staff store is plain
+  // in-memory state, and NEITHER IS CLEARED BY A NAVIGATION. So a staff user who is signed
+  // in and then opens a customer's handoff link on the same browser arrives at the
+  // customer's journey with {@code signedIn} still true — and the customer's header drew a
+  // "Sign out" button, whose only job is to revoke the REVIEWER's refresh token. Measured
+  // on 13 Dec 2026: the customer's document-camera screen carried a button that would have
+  // thrown the reviewer out of their console.
+  //
+  // <p>The customer holds a session token and the staff hold a staff credential, so the
+  // SURFACE decides. {@link isStaffRoute} names the reviewer's queue and the two admin
+  // consoles; the customer's flow and resume routes are not on it, and a route in neither
+  // list gets no staff chrome either.
   const signedIn = useStaffStore((state) => state.signedIn);
+  const onStaffRoute = isStaffRoute(location.pathname);
 
   return (
     /*
@@ -70,7 +85,7 @@ export function AppShell() {
             <span className="truncate text-xs text-ink-500">{t('app.tagline')}</span>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {signedIn ? <SignOutButton /> : null}
+            {signedIn && onStaffRoute ? <SignOutButton /> : null}
             <LanguageSwitcher />
           </div>
         </div>

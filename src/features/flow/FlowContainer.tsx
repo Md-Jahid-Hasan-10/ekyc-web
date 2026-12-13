@@ -294,24 +294,25 @@ export function FlowContainer() {
     // Already submitted — the confirmation. Nothing more to do, and no button that
     // could submit a second time.
     //
-    // THE STATUS IS SHOWN BESIDE THE THANK-YOU.
+    // THE STATUS IS NOT SHOWN, AND THAT IS THE POINT.
     //
-    // "Thank you. The bank will contact you." answers the customer's question about
-    // what happens next. The STATUS answers the question they have not yet thought to
-    // ask: did this work, and where does it stand? It is the server's own name for the
-    // application's state, because the customer may quote it back to the bank — so it is
-    // not translated into a friendlier phrase.
+    // This used to read "Thank you. The bank will contact you. Its status is
+    // PENDING_MAKER." The status is the bank's INTERNAL workflow — who is looking at the
+    // application, and which of the bank's own staff still have it. The customer asked to
+    // open a bank account, not to watch the bank's queue. Telling them "it is waiting
+    // for the maker" teaches them the bank's internal vocabulary, hands them a term they
+    // will quote back at a branch counter, and makes the bank's own staffing an
+    // observable part of the customer's experience.
+    //
+    // The thank-you answers the only question the customer actually has: did this work,
+    // and what happens now. "The bank will contact you" is the answer, and it is true
+    // whether the bank is at the maker stage, the checker stage, or has already decided.
     if (isSubmitted) {
-      const submittedStatus = session?.status ?? null;
       return (
         <div className="mx-auto w-full max-w-lg">
           <div className="notice notice--success" role="status" aria-live="polite">
             <div>
-              <p className="notice__title">
-                {submittedStatus === null
-                  ? t('flow.submit.success')
-                  : t('flow.submit.successWithStatus', { status: submittedStatus })}
-              </p>
+              <p className="notice__title">{t('flow.submit.success')}</p>
             </div>
           </div>
         </div>

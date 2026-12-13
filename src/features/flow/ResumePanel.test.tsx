@@ -53,7 +53,7 @@ afterEach(() => {
 });
 
 describe('the resume panel', () => {
-  it('shows the thank-you and the STATUS when the application was already submitted', async () => {
+  it('shows the thank-you and NO STATUS when the application was already submitted', async () => {
     vi.spyOn(verifyApi, 'requestContinuationCode').mockResolvedValue({
       expiresAt: '2026-12-11T12:00:00Z',
       ttlSeconds: 300,
@@ -77,16 +77,15 @@ describe('the resume panel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Resume application' }));
 
     await waitFor(() => {
-      expect(document.body.textContent ?? '').toContain('PENDING_MAKER');
+      expect(document.body.textContent ?? '').toContain(
+        'Thank you. The bank will contact you.',
+      );
     });
 
     // THE CONFIRMATION, NOT A FAILURE.
-    expect(document.body.textContent ?? '').toContain(
-      'already with the bank',
-    );
     expect(document.querySelector('.notice--success')).not.toBeNull();
 
-    // AND IT IS THE SAME COPY AS THE POST-SUBMIT THANK-YOU, WITH THE STATUS ON IT.
+    // AND IT IS THE SAME COPY AS THE POST-SUBMIT THANK-YOU, WITH NO STATUS ON IT.
     //
     // A customer who submits and then comes back must see the SAME screen, not a similar
     // one: the application is in the same state, so the message is the same message —
@@ -95,12 +94,14 @@ describe('the resume panel', () => {
     expect(document.body.textContent ?? '').toContain(
       'Thank you. The bank will contact you.',
     );
-    expect(document.body.textContent ?? '').toContain(
-      'Thank you. The bank will contact you. Its status is PENDING_MAKER.',
-    );
+
+    // THE STATUS IS NOT SHOWN TO THE CUSTOMER. It is the bank's internal workflow —
+    // which of its own staff hold the application — and the customer has no business
+    // knowing it. This assertion is the one that fails if the status is put back.
+    expect(document.body.textContent ?? '').not.toContain('PENDING_MAKER');
   });
 
-  it('shows the thank-you for an ACCEPTED application too', async () => {
+  it('shows the thank-you and NO STATUS for an ACCEPTED application too', async () => {
     vi.spyOn(verifyApi, 'requestContinuationCode').mockResolvedValue({
       expiresAt: '2026-12-11T12:00:00Z',
       ttlSeconds: 300,
@@ -123,8 +124,13 @@ describe('the resume panel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Resume application' }));
 
     await waitFor(() => {
-      expect(document.body.textContent ?? '').toContain('ACCEPTED');
+      expect(document.body.textContent ?? '').toContain(
+        'Thank you. The bank will contact you.',
+      );
     });
+
+    // THE VERDICT IS ALSO NOT THE CUSTOMER'S TO SEE HERE.
+    expect(document.body.textContent ?? '').not.toContain('ACCEPTED');
   });
 
   /**
@@ -202,7 +208,9 @@ describe('the resume panel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Resume application' }));
 
     await waitFor(() => {
-      expect(document.body.textContent ?? '').toContain('PENDING_MAKER');
+      expect(document.body.textContent ?? '').toContain(
+        'Thank you. The bank will contact you.',
+      );
     });
 
     // THE JOURNEY IS NOT REOPENED — the customer is NOT taken back into the steps.

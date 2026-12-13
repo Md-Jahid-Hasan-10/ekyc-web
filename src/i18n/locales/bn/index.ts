@@ -718,15 +718,6 @@ export const bn: MessageTree = {
       continue: 'আবেদন চালিয়ে যান',
       continueHint:
         'আগে ব্যবহৃত মোবাইল নম্বরটি দিন। আমরা একটি কোড পাঠাব, তারপর আপনি যেখানে ছিলেন সেখান থেকেই আবেদনটি চালিয়ে যেতে পারবেন।',
-      /*
-        THE MESSAGE FOR AN APPLICATION THE BANK ALREADY HOLDS.
-
-        <p>The customer came back to continue an application that has already been
-        submitted. It cannot be reopened — the bank has it — so the screen says so and
-        gives the status, rather than showing an error that would read as a failure.
-      */
-      alreadySubmitted:
-        'আপনার আবেদনটি ইতিমধ্যে ব্যাংকের কাছে আছে, তাই এটি পরিবর্তন করা যাবে না। এর অবস্থা: {status}।',
     },
     stepUnknown: 'এই ধাপটি এখনো উপলব্ধ নয়। শাখায় যোগাযোগ করুন।',
     /*
@@ -968,10 +959,10 @@ export const bn: MessageTree = {
       /*
         THE THANK-YOU.
 
-        <p>ধন্যবাদ — এখানেই শেষ। আবেদন জমা হয়ে গেছে এবং এর অবস্থা দেখানো হলো।
+        <p>ধন্যবাদ — এখানেই শেষ। আবেদন জমা হয়ে গেছে। অবস্থা দেখানো হয় না: অবস্থাটি ব্যাংকের
+        অভ্যন্তরীণ কাজ, এবং গ্রাহকের জানার বিষয় নয়।
       */
       success: 'ধন্যবাদ। ব্যাংক আপনার সাথে যোগাযোগ করবে।',
-      successWithStatus: 'ধন্যবাদ। ব্যাংক আপনার সাথে যোগাযোগ করবে। বর্তমান অবস্থা: {status}।',
     },
   },
 
