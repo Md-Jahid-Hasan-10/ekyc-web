@@ -393,6 +393,7 @@ export const en: MessageTree = {
       review: 'Review queue',
       kycSteps: 'KYC steps',
       riskMatrix: 'Risk matrix',
+      branches: 'Branches',
     },
 
     tenants: {
@@ -526,6 +527,62 @@ export const en: MessageTree = {
         SERVICE_ENROLLMENT:
           'The customer chooses the services on the account and accepts the terms.',
       },
+    },
+
+    /*
+     * THE TENANT ADMINISTRATOR'S BRANCHES.
+     *
+     * <p><strong>THE PAGE EXPLAINS THE RULES IN THE ADMIN'S OWN WORDS.</strong> The
+     * server's sentences are in English, and this page is not — so the refusal that
+     * matters gets its own sentence here.
+     */
+    branches: {
+      heading: 'Branches',
+      intro:
+        'These are the places your bank takes customers at. Only the open ones are offered to a customer choosing where to apply.',
+      add: 'Add a branch',
+      edit: 'Edit',
+      code: 'Branch code',
+      name: 'Name',
+      nameEn: 'Name in English',
+      district: 'District',
+      status: 'Status',
+      actions: 'Actions',
+      open: 'Open',
+      closed: 'Closed',
+      close: 'Close',
+      reopen: 'Re-open',
+      save: 'Save the branch',
+      cancel: 'Cancel',
+      empty: 'This bank has no branches yet.',
+      loadFailed: 'The branches could not be loaded.',
+      saveFailed: 'The branch could not be saved.',
+      actionFailed: 'The branch could not be changed.',
+      /*
+       * THE REFUSAL THAT HAS ITS OWN SENTENCE.
+       *
+       * A branch with staff assigned to it may not be closed — the maker on it would
+       * have nothing to work on. The admin has to know that, not just that something
+       * went wrong.
+       */
+      inUse:
+        'This branch still has staff assigned to it. Move them to another branch before closing it.',
+      /*
+       * WHAT CLOSING DOES, AND WHAT IT DOES NOT.
+       */
+      closedTitle: 'The branch was closed',
+      closedBody:
+        'Customers are no longer offered this branch. The branch itself is kept, because the applications already filed under it still name it.',
+      /*
+       * WHY THE CODE CANNOT BE EDITED.
+       *
+       * The code is what the customer submits and what every application carries, so
+       * changing it would orphan the applications that name it.
+       */
+      codeLocked:
+        'The code cannot be changed once the branch exists — the applications already filed under it are named by it.',
+      formIntro:
+        'The code is what the customer chooses the branch by, so it must be short and readable.',
     },
 
     /*
