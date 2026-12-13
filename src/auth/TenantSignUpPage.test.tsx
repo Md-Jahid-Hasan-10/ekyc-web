@@ -35,7 +35,7 @@ afterEach(() => {
 function renderTenantSignUpPage() {
   return render(
     <MemoryRouter initialEntries={['/auth/tenant-signup']}>
-      <I18nProvider>
+      <I18nProvider initialLocale="bn">
         <Routes>
           <Route path="/auth/tenant-signup" element={<TenantSignUpPage />} />
           <Route path="/review" element={<p>রিভিউ কিউ</p>} />

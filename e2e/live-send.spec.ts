@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { switchToBangla } from './locale';
 
 /**
  * THE LIVE SEND-CODE JOURNEY.
@@ -82,6 +83,7 @@ test.describe('the live send-code journey', () => {
     });
 
     await page.goto(await createHandoffUrl());
+    await switchToBangla(page);
 
     // The customer lands on the phone step.
     const phoneField = page.getByLabel('মোবাইল নম্বর', { exact: true });
@@ -113,6 +115,7 @@ test.describe('the live send-code journey', () => {
 
   test('the customer verifies the code and advances to the next step', async ({ page }) => {
     await page.goto(await createHandoffUrl());
+    await switchToBangla(page);
 
     const phoneField = page.getByLabel('মোবাইল নম্বর', { exact: true });
     await expect(phoneField).toBeVisible({ timeout: 20_000 });

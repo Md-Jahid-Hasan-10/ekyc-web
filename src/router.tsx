@@ -243,9 +243,15 @@ export const routes: RouteObject[] = [
         // THE REVIEW QUEUE IS THE REVIEWERS'. A platform administrator manages banks,
         // not cases — a bank's cases are judged by that bank's own staff. So the route
         // is gated, not just the navigation link: typing the URL must not open it.
+        //
+        // AND NOT THE TENANT ADMINISTRATOR'S EITHER. The queue is the reviewer's working
+        // page — the place a case is picked up and decided — and the API refuses an
+        // administrator on the decision endpoint, so an administrator has no decision to
+        // make there. Their view of the bank's cases is the Requests console
+        // (`/admin/requests`), which reads the same records and offers no decision.
         element: (
           <RequireRoles
-            allowed={[STAFF_ROLES.maker, STAFF_ROLES.checker, STAFF_ROLES.tenantAdmin]}
+            allowed={[STAFF_ROLES.maker, STAFF_ROLES.checker]}
             redirectTo={LANDINGS.platform}
           >
             <Suspense fallback={<RouteFallback />}>

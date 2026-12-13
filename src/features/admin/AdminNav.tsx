@@ -20,10 +20,12 @@ import { useStaffStore } from '@/stores/staffStore';
  * staff through the platform console; they may not change them, so the Staff link is the
  * tenant administrator's alone.
  *
- * <p><strong>AND THE REVIEW QUEUE IS NO WIDER THAN THE REVIEWERS.</strong> The platform
- * administrator's job is banks, not cases. A bank's cases are judged by that bank's own
- * staff — a maker, a checker, or the bank's administrator — so the Review queue link
- * belongs to those three and not to the platform tier.
+ * <p><strong>AND THE REVIEW QUEUE IS NO WIDER THAN THE REVIEWERS.</strong> The queue is the
+ * reviewer's WORKING page — the place a case is picked up and decided — so the Review
+ * queue link belongs to the maker and the checker and to nobody else. Neither tier of
+ * administrator is a reviewer: the platform administrator's job is banks, and the tenant
+ * administrator's view of the bank's cases is the Requests console below, which reads the
+ * same records and carries no decision control.
  */
 export function AdminNav({
   platformAllowed,
@@ -153,10 +155,11 @@ export function AdminNav({
         {reviewAllowed ? (
           <li>
             {/*
-              THE REVIEW QUEUE IS FOR THE PEOPLE WHO REVIEW. A platform administrator
-              manages banks; a bank's cases are judged by that bank's own staff, and the
-              API refuses the platform administrator on the route — so the navigation must
-              not offer it either.
+              THE REVIEW QUEUE IS FOR THE PEOPLE WHO REVIEW. A bank's cases are judged by
+              that bank's own reviewers, and the API refuses an administrator on the
+              decision endpoint — so the navigation must not offer a page the
+              administrator cannot act in either. Their view of the same records is the
+              Requests console below.
             */}
             <NavLink
               to="/review"

@@ -135,12 +135,19 @@ describe('who may open the admin\'s read-only monitoring', () => {
 });
 
 describe('who may open the reviewer queue', () => {
-  it('lets the reviewers and the tenant admin in', () => {
-    // The queue holds a bank's cases, and a bank's cases are judged by that bank's own
-    // staff: the maker, the checker, and the bank's administrator.
-    expect(canOpenReview([STAFF_ROLES.tenantAdmin])).toBe(true);
+  it('lets the reviewers in', () => {
+    // The queue is the reviewer's WORKING page — the place a case is picked up and
+    // decided — so it belongs to the maker and the checker.
     expect(canOpenReview([STAFF_ROLES.maker])).toBe(true);
     expect(canOpenReview([STAFF_ROLES.checker])).toBe(true);
+  });
+
+  it('refuses the TENANT ADMIN', () => {
+    // THE BREAK: the tenant administrator being let into the reviewer's working page.
+    // The API refuses an administrator on the decision endpoint, so an administrator has
+    // no decision to make there; their view of the bank's cases is the Requests page,
+    // which reads the same records and carries no decision control.
+    expect(canOpenReview([STAFF_ROLES.tenantAdmin])).toBe(false);
   });
 
   it('refuses the PLATFORM ADMIN', () => {

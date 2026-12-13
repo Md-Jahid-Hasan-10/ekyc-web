@@ -34,7 +34,7 @@ import { getStaffAccessToken, getStaffRefreshToken, setStaffAccessToken } from '
 function renderPasswordSetPage() {
   return render(
     <MemoryRouter initialEntries={['/auth/password-set']}>
-      <I18nProvider>
+      <I18nProvider initialLocale="bn">
         <Routes>
           <Route path="/auth/password-set" element={<PasswordSetPage />} />
           <Route path="/review" element={<p>রিভিউ কিউ</p>} />

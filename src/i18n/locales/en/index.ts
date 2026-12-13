@@ -19,7 +19,6 @@ import type { MessageTree } from '../types';
 export const en: MessageTree = {
   app: {
     title: 'eKYC Verification',
-    tagline: 'Secure, simple, in your language',
     loading: 'Please wait...',
     retry: 'Try again',
     cancel: 'Cancel',

@@ -33,8 +33,17 @@ export type MessageTree = {
 /** The locale codes this app ships. */
 export type Locale = 'bn' | 'en';
 
-/** The locale the app starts in. Bangla, always. */
-export const DEFAULT_LOCALE: Locale = 'bn';
+/**
+ * The locale the app starts in. English.
+ *
+ * <p><strong>WHY ENGLISH AND NOT BANGLA.</strong> The customers this app serves read
+ * Bangla, and the Bangla catalogue is complete — but the app opens in English because
+ * English is the language the BANK's own people read it in, and the first screen a user
+ * sees is the screen that teaches them what the app is. A staff member signing in, or a
+ * customer handed the bank's link by a branch officer, lands on a header they can read
+ * without a translation. Bangla is one tap away in the switcher, and it stays there.
+ */
+export const DEFAULT_LOCALE: Locale = 'en';
 
 /** Every locale this app ships, in the order the switcher shows them. */
 export const LOCALES: readonly Locale[] = ['bn', 'en'] as const;

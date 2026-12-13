@@ -72,8 +72,10 @@ export function AdminLayout() {
   // console; they may not change them.
   const staffAllowed = canOpenStaff(roles);
 
-  // AND THE REVIEW QUEUE IS FOR THE REVIEWERS. A platform administrator's job is banks,
-  // not cases — a bank's cases are judged by that bank's own staff.
+  // AND THE REVIEW QUEUE IS FOR THE REVIEWERS. The queue is the reviewer's working
+  // page — the place a case is picked up and decided — and an administrator has no
+  // decision to make there. The tenant administrator's view of the same records is the
+  // monitoring console below.
   const reviewAllowed = canOpenReview(roles);
 
   // THE MONITORING PAGE IS UNDER THE SAME NARROW SWITCH. It reads the bank's own review

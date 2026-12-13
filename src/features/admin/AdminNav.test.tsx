@@ -80,17 +80,25 @@ describe('the sidebar for a TENANT ADMIN', () => {
     renderNav(['TENANT_ADMIN']);
 
     // The tenant administrator's own console: the staff list, the settings that are
-    // the bank's decision, the review queue — which they may work when a reviewer is
-    // deactivated — and the read-only monitoring console. NOT "All banks" — that link is
-    // the PLATFORM tier's, and a tenant administrator is one bank.
+    // the bank's decision, and the read-only monitoring console. NOT "All banks" — that
+    // link is the PLATFORM tier's, and a tenant administrator is one bank.
     expect(navLabels()).toEqual([
       'Staff',
       'KYC steps',
       'Risk matrix',
       'Branches',
-      'Review queue',
       'Requests',
     ]);
+  });
+
+  it('offers NO review queue — the reviewer\'s working page is the reviewer\'s', () => {
+    renderNav(['TENANT_ADMIN']);
+
+    // THE BREAK: the review queue appearing in the administrator's console. The queue is
+    // where a case is picked up and decided, and the API refuses an administrator on the
+    // decision endpoint — so the link would lead to a page the administrator cannot act
+    // in. Their view of the same records is the Requests console.
+    expect(screen.queryByRole('link', { name: 'Review queue' })).toBeNull();
   });
 
   it('offers the monitoring console, which stays INSIDE the console', () => {

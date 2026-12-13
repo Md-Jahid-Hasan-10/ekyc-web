@@ -43,7 +43,7 @@ const PASSED: StepSubmissionResponse = {
 /** Renders the step inside the providers it needs. */
 function renderStep(onPassed: () => void = vi.fn()) {
   return render(
-    <I18nProvider>
+    <I18nProvider initialLocale="bn">
       <BranchSelectionStep
         stepType="BRANCH_DETAILS"
         index={2}

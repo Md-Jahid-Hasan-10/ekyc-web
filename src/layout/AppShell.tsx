@@ -9,11 +9,14 @@ import { useStaffStore } from '@/stores/staffStore';
 /**
  * The layout shell.
  *
- * <p><strong>Bangla-first typography.</strong> The customers this app serves read Bangla, so
- * the font stack leads with a Bangla face and the document declares {@code lang="bn"}. The
- * fallback chain is chosen for the handsets common in Bangladesh: Noto Sans Bengali first
- * (it is the most complete Bangla face), then Solaiman (the other widely-installed Bangla
- * font on Android), then the generic sans.
+ * <p><strong>A FONT STACK THAT SERVES BOTH CATALOGUES.</strong> The customers this app
+ * serves read Bangla and the app opens in English, so the font stack leads with a Bangla
+ * face and falls through to a Latin one for English glyphs — which is why the chain ends
+ * {@code 'Noto Sans Bengali', 'Solaiman', 'Noto Sans', sans-serif} rather than naming one
+ * face. The fallback chain is chosen for the handsets common in Bangladesh: Noto Sans
+ * Bengali first (it is the most complete Bangla face), then Solaiman (the other
+ * widely-installed Bangla font on Android), then a generic sans. The document declares
+ * {@code lang="en"} because that is the locale the app opens in.
  *
  * <p><strong>Why the shell is minimal.</strong> Every pixel of chrome is a pixel the
  * customer's document camera does not get, and every element in the frame is an element the
@@ -22,7 +25,7 @@ import { useStaffStore } from '@/stores/staffStore';
  *
  * <p><strong>WHY THE HEADER IS STICKY.</strong> On the customer's phone the journey is a
  * long scroll. A header that scrolls away takes the language switcher with it, and a
- * customer who wants to switch to English mid-journey has to scroll back up to find it.
+ * customer who wants to switch to Bangla mid-journey has to scroll back up to find it.
  * The header is short, so the cost of pinning it is one line of screen.
  */
 export function AppShell() {
@@ -81,8 +84,23 @@ export function AppShell() {
       <header className="sticky top-0 z-20 border-b border-ink-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3">
           <div className="flex min-w-0 flex-col">
+            {/*
+              THE HEADER CARRIES THE PRODUCT NAME AND NOTHING ELSE.
+
+              <p><strong>WHY THE TAGLINE IS GONE.</strong> It used to read "Secure, simple,
+              in your language", under the product name. It made a promise the screen
+              could not keep — the language switcher is a small select in the corner, and
+              a customer who never noticed it was reading a Bangla app under an English
+              promise. And it was the second line of a header that sits on every screen
+              the customer will ever see, including the document camera's, where every
+              pixel is a pixel the camera does not get.
+
+              <p><strong>SO THE HEADER IS THE PRODUCT NAME AND THE CONTROLS.</strong> The
+              language switcher is still there — it is one tap away for the customer who
+              wants Bangla — and the sign-out button is still there for the staff on a
+              staff route. That is the whole of what this bar needs to carry.
+            */}
             <span className="truncate text-base font-bold text-ink-900">{t('app.title')}</span>
-            <span className="truncate text-xs text-ink-500">{t('app.tagline')}</span>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {signedIn && onStaffRoute ? <SignOutButton /> : null}

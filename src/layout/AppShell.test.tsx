@@ -124,4 +124,25 @@ describe('the shell', () => {
     renderShell('/admin/tenant');
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
+
+  it('carries the product name and NOTHING ELSE in the header', () => {
+    // THE BREAK: the tagline coming back. It used to read "Secure, simple, in your
+    // language" — a promise the screen could not keep, because the language switcher is a
+    // small select in the corner and a customer who never noticed it was reading a Bangla
+    // app under an English promise. And it was the second line of a header that sits on
+    // every screen the customer ever sees, including the document camera's.
+    renderShell();
+
+    expect(screen.getByText('eKYC Verification')).toBeTruthy();
+    expect(screen.queryByText('Secure, simple, in your language')).toBeNull();
+  });
+
+  it('still offers the language switcher, so Bangla is one tap away', () => {
+    // THE OTHER DIRECTION. Dropping the tagline must not drop the switcher: the
+    // customers this app serves read Bangla, and the default moving to English does not
+    // remove the Bangla catalogue — it only changes which one the app opens in.
+    renderShell();
+
+    expect(screen.getByRole('combobox')).toBeTruthy();
+  });
 });

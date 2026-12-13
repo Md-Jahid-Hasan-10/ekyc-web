@@ -24,7 +24,7 @@ afterEach(() => {
 /** Renders the step inside the providers it needs. */
 function renderStep(onSubmitted: () => void = vi.fn()) {
   return render(
-    <I18nProvider>
+    <I18nProvider initialLocale="bn">
       <SubmitStep onSubmitted={onSubmitted} />
     </I18nProvider>,
   );

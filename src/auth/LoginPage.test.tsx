@@ -36,7 +36,7 @@ afterEach(() => {
 function renderLoginPage() {
   return render(
     <MemoryRouter initialEntries={['/auth/login']}>
-      <I18nProvider>
+      <I18nProvider initialLocale="bn">
         <Routes>
           <Route path="/auth/login" element={<LoginPage />} />
           <Route path="/review" element={<p>রিভিউ কিউ</p>} />

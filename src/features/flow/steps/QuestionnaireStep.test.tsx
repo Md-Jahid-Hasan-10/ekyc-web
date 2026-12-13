@@ -47,7 +47,7 @@ const PASSED: StepSubmissionResponse = {
 /** Renders the step inside the providers it needs. */
 function renderStep() {
   return render(
-    <I18nProvider>
+    <I18nProvider initialLocale="bn">
       <QuestionnaireStep
         stepType="QUESTIONNAIRE"
         index={3}
@@ -614,7 +614,7 @@ describe('the questionnaire step', () => {
     arrangeQuestionnaire({ questions: [TEXT_QUESTION] });
 
     render(
-      <I18nProvider>
+      <I18nProvider initialLocale="bn">
         <QuestionnaireStep
           stepType="QUESTIONNAIRE"
           index={3}
@@ -642,7 +642,7 @@ describe('the questionnaire step', () => {
     arrangeQuestionnaire({ questions: [TEXT_QUESTION] });
 
     render(
-      <I18nProvider>
+      <I18nProvider initialLocale="bn">
         <QuestionnaireStep
           stepType="QUESTIONNAIRE"
           index={3}

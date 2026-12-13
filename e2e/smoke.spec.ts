@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { switchToBangla } from './locale';
 
 /**
  * The Playwright smoke suite.
@@ -9,9 +10,13 @@ import { expect, test } from '@playwright/test';
  * the one thing only a browser can tell us is whether the bundle boots at all.
  *
  * <p>So this file asserts that the app serves, that the Bangla title renders (the
- * customer's language is the default, and a locale regression that ships English to
- * Bangladeshi customers would pass every other test in the repo), and that the
- * security headers are present.
+ * customer's language, and a locale regression that breaks the Bangla catalogue would
+ * pass every other test in the repo), and that the security headers are present.
+ *
+ * <p><strong>AND WHY THE BANGLA SPECS SWITCH THE LOCALE RATHER THAN ASSUME IT.</strong> The
+ * app opens in English. These specs are here to prove the BANGLA catalogue works, so they
+ * ask for Bangla the way a customer does — through the switcher — and then assert. A
+ * spec that relied on the default would be proving the default instead.
  */
 
 /** The health endpoint. */
@@ -22,18 +27,27 @@ test('the health endpoint answers', async ({ request }) => {
   expect((await response.text()).trim()).toBe('ok');
 });
 
-/** The app boots and the Bangla title renders. */
-test('the app boots into the Bangla login page', async ({ page }) => {
+/** The app boots and the English login page renders. */
+test('the app boots into the English login page', async ({ page }) => {
   await page.goto('/');
 
   // The root redirects to the login page when there is no session, so the login
   // heading is what a first-time visitor sees.
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+});
+
+/** The app boots, and the Bangla catalogue is reachable through the switcher. */
+test('the app boots into the Bangla login page', async ({ page }) => {
+  await page.goto('/');
+  await switchToBangla(page);
+
   await expect(page.getByRole('heading', { name: 'লগ ইন করুন' })).toBeVisible();
 });
 
 /** The page is reachable by a direct URL, not only through the redirect. */
 test('the login page is reachable directly', async ({ page }) => {
   await page.goto('/auth/login');
+  await switchToBangla(page);
 
   await expect(page.getByRole('heading', { name: 'লগ ইন করুন' })).toBeVisible();
   // The identifier is an EMAIL, not a username. The API resolves the tenant from the
@@ -57,7 +71,7 @@ test('the login page is reachable directly', async ({ page }) => {
 test('the footer sits at the bottom of the viewport on the login page', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/auth/login');
-  await page.waitForSelector('text=লগ ইন করুন');
+  await page.waitForSelector('text=Sign in');
 
   const footer = page.locator('footer');
   await expect(footer).toBeVisible();

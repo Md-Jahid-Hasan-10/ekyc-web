@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { switchToBangla } from './locale';
 
 /**
  * The tenant administrator's sign-up, in a browser.
@@ -122,6 +123,7 @@ test('a tenant admin signs up and lands in their console', async ({ page }) => {
 
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/auth/password-set');
+  await switchToBangla(page);
 
   // The invitation code is labelled as a CODE on screen, but the field the API
   // expects is the TOKEN — the request body's spelling is what matters.
@@ -236,6 +238,7 @@ test('a bank administrator signs up with an address and a password — no code',
 
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/auth/tenant-signup');
+  await switchToBangla(page);
 
   // THERE IS NO CODE FIELD TO FILL. That is the point of the page, and the absence is
   // asserted rather than assumed.
@@ -266,6 +269,7 @@ test('a bank administrator signs up with an address and a password — no code',
 
 test('the sign-in page offers a way to the sign-up page', async ({ page }) => {
   await page.goto('/auth/login');
+  await switchToBangla(page);
 
   // THE BANK ADMINISTRATOR ARRIVES HERE FIRST. The browser starts everyone at the
   // sign-in page, and an administrator has never had a password — so without this link
@@ -292,6 +296,7 @@ test('the sign-up page offers a way to the invitation page, for somebody with a 
   page,
 }) => {
   await page.goto('/auth/tenant-signup');
+  await switchToBangla(page);
 
   // A MAKER OR A CHECKER who was invited with a code has no registered address, so the
   // administrator's page refuses them — and the other door has to be visible from here.
@@ -308,6 +313,7 @@ test('the sign-up page offers a way to the invitation page, for somebody with a 
 
 test('the sign-up page offers a way back to signing in', async ({ page }) => {
   await page.goto('/auth/password-set');
+  await switchToBangla(page);
 
   // SOMEBODY WHO ALREADY HAS A PASSWORD can land here by mistake — a stale link, a
   // bookmark, a colleague's invitation email. Without a way out they are stuck.
@@ -344,6 +350,7 @@ test('a refused invitation shows the Bangla message, not the raw server text', a
   });
 
   await page.goto('/auth/password-set');
+  await switchToBangla(page);
 
   await page.getByLabel('আমন্ত্রণ কোড').fill('a-stale-code');
   await page.getByLabel('নতুন পাসওয়ার্ড', { exact: true }).fill('a-long-enough-password');

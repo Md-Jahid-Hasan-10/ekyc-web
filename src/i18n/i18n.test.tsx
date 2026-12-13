@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { I18nProvider, translate, useTranslation, type Locale, type MessageTree } from './index';
+import {
+  DEFAULT_LOCALE,
+  I18nProvider,
+  LOCALES,
+  translate,
+  useTranslation,
+  type Locale,
+  type MessageTree,
+} from './index';
 import { bn } from './locales/bn';
 import { en } from './locales/en';
 import { toBanglaDigits } from './numerals';
@@ -218,5 +226,41 @@ describe('the step counter', () => {
     renderShell('bn', 0, 3);
 
     expect(screen.getByText('ধাপ ১ এর ৩')).toBeInTheDocument();
+  });
+});
+
+describe('the default locale', () => {
+  it('is ENGLISH', () => {
+    // THE BREAK: the app opening in Bangla again. The app opens in English because the
+    // first screen a user sees is the screen that teaches them what the app is, and the
+    // bank's own people read English. Bangla is one tap away in the switcher and stays
+    // there — but it is not what the app opens in.
+    expect(DEFAULT_LOCALE).toBe('en');
+  });
+
+  it('is what the provider uses when it is not told otherwise', () => {
+    // THE SAME FACT AT THE POINT IT MATTERS. A provider with no `initialLocale` must
+    // render the DEFAULT, not a locale of its own choosing — so the constant above is
+    // not merely a declaration that nothing reads.
+    render(
+      <I18nProvider>
+        <StepShell stepType="PHONE_OTP" index={2} total={5}>
+          <p>the body</p>
+        </StepShell>
+      </I18nProvider>,
+    );
+
+    // The English wording, and Latin digits — both of which would be Bangla under the old
+    // default.
+    expect(screen.getByText('Step 3 of 5')).toBeInTheDocument();
+    expect(screen.queryByText('ধাপ ৩ এর ৫')).not.toBeInTheDocument();
+  });
+
+  it('still ships BOTH catalogues, and the switcher still offers Bangla', () => {
+    // THE OTHER DIRECTION. The default moving to English must not remove Bangla: the
+    // customers the app serves read Bangla, and the switcher is one tap away.
+    expect(LOCALES).toContain('bn');
+    expect(LOCALES).toContain('en');
+    expect(translate('bn', 'app.title')).toBe('ই-কেইসি যাচাইকরণ');
   });
 });

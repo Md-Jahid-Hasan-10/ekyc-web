@@ -124,10 +124,24 @@ function renderPage(locale: 'en' | 'bn' = 'en') {
 
 /**
  * Lets the matrix load.
+ *
+ * <p><strong>WHY IT WAITS FOR THE DATA AND NOT ONLY FOR THE REQUEST.</strong> The obvious
+ * helper waits for {@code fetch} to have been CALLED — which happens the instant the query
+ * starts, before the promise resolves and before the page has anything to render. A test
+ * that then asserts on rendered text races the render, and it loses under load: measured on
+ * 13 Dec 2026, one full-suite run in four failed on exactly that, while the same test
+ * passed in isolation every time.
+ *
+ * <p>So this waits for the page's own content to be there. The matrix is fetched by the
+ * query client and rendered from its result, so the factor's weight input only exists once
+ * the response has been parsed and painted.
  */
 async function connect(): Promise<void> {
   await waitFor(() => {
     expect(globalThis.fetch).toHaveBeenCalled();
+  });
+  await waitFor(() => {
+    expect(document.body.textContent ?? '').toContain('PROFESSION');
   });
 }
 

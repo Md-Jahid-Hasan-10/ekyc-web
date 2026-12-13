@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { matchRoutes } from 'react-router-dom';
 import { routes } from './router';
-import { LANDINGS, landingFor, STAFF_ROLES } from '@/auth/landingFor';
+import { LANDINGS, landingFor, STAFF_ROLES, canOpenReview } from '@/auth/landingFor';
 
 /**
  * THE ROUTER AND THE LANDING MAP MUST AGREE.
@@ -119,5 +119,79 @@ describe('the landing map and the router', () => {
     // outlet — a page that looks alive and shows nothing. So the route names its own
     // element.
     expectOpensAPage('/admin/tenant/risk-matrix');
+  });
+});
+
+describe('the review route is gated on the reviewers alone', () => {
+  /**
+   * The roles the review route's own guard admits.
+   *
+   * <p><strong>WHY THIS IS READ OUT OF THE REAL ROUTE TABLE.</strong> The navigation hides
+   * the review-queue link from the tenant administrator, but a URL can be typed — so the
+   * guard is what actually stops them, and the guard lives in a different file from the
+   * navigation. Reading the roles out of the route table itself means a change to the
+   * guard is caught here, and a change to the navigation alone is caught by the nav's own
+   * test.
+   *
+   * <p><strong>WHY THE WHOLE CHAIN IS WALKED.</strong> The guard is on the PARENT route
+   * ({@code review/*}), which wraps the page in a layout; the leaf is the page's own
+   * child route and carries no guard. So the roles are read from whichever route in the
+   * chain carries one.
+   */
+  function allowedRolesFor(path: string): string[] {
+    for (const entry of match(path)) {
+      const element = entry.route.element as
+        | { props?: { allowed?: string[] } }
+        | undefined;
+
+      const allowed = element?.props?.allowed;
+      if (Array.isArray(allowed)) {
+        return allowed;
+      }
+    }
+
+    return [];
+  }
+
+  it('admits the maker and the checker', () => {
+    expect(allowedRolesFor('/review')).toEqual([
+      STAFF_ROLES.maker,
+      STAFF_ROLES.checker,
+    ]);
+  });
+
+  it('refuses the TENANT ADMIN', () => {
+    // THE BREAK: the tenant administrator being admitted to the reviewer's working page.
+    // The API refuses an administrator on the decision endpoint, so an administrator has
+    // no decision to make there; their view of the bank's cases is the Requests console.
+    expect(allowedRolesFor('/review')).not.toContain(STAFF_ROLES.tenantAdmin);
+  });
+
+  it('refuses the PLATFORM ADMIN', () => {
+    expect(allowedRolesFor('/review')).not.toContain(STAFF_ROLES.platformAdmin);
+  });
+
+  it('AGREES with the navigation — the guard admits exactly who may open the review queue', () => {
+    // THE CLIENT'S TWO HALVES MUST AGREE. The sidebar decides whether to DRAW the link
+    // and the guard decides whether to SERVE the page. If they disagree, one of them is
+    // lying: a link the console shows and a route the server refuses is a broken promise,
+    // and a link the console hides and a route the guard allows is a page nobody should
+    // reach.
+    const roleSets: string[][] = [
+      [STAFF_ROLES.platformAdmin],
+      [STAFF_ROLES.tenantAdmin],
+      [STAFF_ROLES.maker],
+      [STAFF_ROLES.checker],
+      [STAFF_ROLES.maker, STAFF_ROLES.tenantAdmin],
+      [],
+    ];
+
+    for (const roles of roleSets) {
+      const guardAdmits = allowedRolesFor('/review').some((role) =>
+        roles.includes(role),
+      );
+
+      expect(guardAdmits, `roles ${JSON.stringify(roles)}`).toBe(canOpenReview(roles));
+    }
   });
 });

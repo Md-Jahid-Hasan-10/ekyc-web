@@ -102,7 +102,7 @@ afterEach(() => {
 /** Renders the step inside the providers it needs. */
 function renderStep() {
   return render(
-    <I18nProvider>
+    <I18nProvider initialLocale="bn">
       <DocumentStep {...PROPS} />
     </I18nProvider>,
   );
@@ -287,7 +287,7 @@ describe('the document step', () => {
     const onPassed = vi.fn();
 
     render(
-      <I18nProvider>
+      <I18nProvider initialLocale="bn">
         <DocumentStep {...PROPS} onPassed={onPassed} />
       </I18nProvider>,
     );

@@ -38,7 +38,6 @@ import type { MessageTree } from '../types';
 export const bn: MessageTree = {
   app: {
     title: 'ই-কেইসি যাচাইকরণ',
-    tagline: 'নিরাপদে, সহজে, আপনার ভাষায়',
     loading: 'অপেক্ষা করুন...',
     retry: 'আবার চেষ্টা করুন',
     cancel: 'বাতিল',

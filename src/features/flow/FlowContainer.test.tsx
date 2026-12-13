@@ -131,7 +131,7 @@ describe('FlowContainer', () => {
 
     render(
       <MemoryRouter initialEntries={['/flow']}>
-        <I18nProvider>
+        <I18nProvider initialLocale="bn">
           <Routes>
             <Route path="/flow" element={<FlowContainer />} />
           </Routes>
@@ -156,7 +156,7 @@ describe('FlowContainer', () => {
 
     render(
       <MemoryRouter initialEntries={['/flow']}>
-        <I18nProvider>
+        <I18nProvider initialLocale="bn">
           <Routes>
             <Route path="/flow" element={<FlowContainer />} />
           </Routes>
@@ -187,7 +187,7 @@ describe('FlowContainer', () => {
 
     render(
       <MemoryRouter initialEntries={['/flow']}>
-        <I18nProvider>
+        <I18nProvider initialLocale="bn">
           <Routes>
             <Route path="/flow" element={<FlowContainer />} />
           </Routes>
@@ -223,7 +223,7 @@ describe('FlowContainer', () => {
 
     render(
       <MemoryRouter initialEntries={['/flow']}>
-        <I18nProvider>
+        <I18nProvider initialLocale="bn">
           <Routes>
             <Route path="/flow" element={<FlowContainer />} />
           </Routes>
@@ -270,7 +270,7 @@ describe('FlowContainer — the Back button', () => {
 
     render(
       <MemoryRouter initialEntries={['/flow']}>
-        <I18nProvider>
+        <I18nProvider initialLocale="bn">
           <Routes>
             <Route path="/flow" element={<FlowContainer />} />
           </Routes>
@@ -308,7 +308,7 @@ describe('FlowContainer — the Back button', () => {
 
     render(
       <MemoryRouter initialEntries={['/flow']}>
-        <I18nProvider>
+        <I18nProvider initialLocale="bn">
           <Routes>
             <Route path="/flow" element={<FlowContainer />} />
           </Routes>
@@ -341,7 +341,7 @@ describe('FlowContainer — the Back button', () => {
 
     render(
       <MemoryRouter initialEntries={['/flow']}>
-        <I18nProvider>
+        <I18nProvider initialLocale="bn">
           <Routes>
             <Route path="/flow" element={<FlowContainer />} />
           </Routes>
@@ -370,7 +370,7 @@ describe('FlowContainer — the Back button', () => {
 
     render(
       <MemoryRouter initialEntries={['/flow']}>
-        <I18nProvider>
+        <I18nProvider initialLocale="bn">
           <Routes>
             <Route path="/flow" element={<FlowContainer />} />
           </Routes>
@@ -443,7 +443,7 @@ describe('FlowContainer — the Back button', () => {
 
     render(
       <MemoryRouter initialEntries={['/flow']}>
-        <I18nProvider>
+        <I18nProvider initialLocale="bn">
           <Routes>
             <Route path="/flow" element={<FlowContainer />} />
           </Routes>

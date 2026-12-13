@@ -77,7 +77,7 @@ const PROPS = {
 /** Renders a step inside the providers it needs. */
 function renderStep() {
   return render(
-    <I18nProvider>
+    <I18nProvider initialLocale="bn">
       <FaceMatchStep {...PROPS} />
     </I18nProvider>,
   );

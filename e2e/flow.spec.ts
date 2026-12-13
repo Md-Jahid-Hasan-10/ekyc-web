@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { switchToBangla } from './locale';
 
 /**
  * The customer journey, in a browser.
@@ -425,6 +426,7 @@ test.describe('the customer journey', () => {
 
     // The bank hands the customer a URL with a handoff code.
     await page.goto('/flow/session-e2e-1?code=handoff-code-e2e');
+    await switchToBangla(page);
 
     // The handoff is exchanged for a session, and the code is dropped from the URL.
     //
@@ -501,6 +503,7 @@ test.describe('the customer journey', () => {
     const api = await scriptApi(page);
 
     await page.goto('/flow/session-e2e-1?code=handoff-code-e2e');
+    await switchToBangla(page);
     await expect(page.getByRole('textbox', { name: 'মোবাইল নম্বর' })).toBeVisible();
 
     await page.getByRole('textbox', { name: 'মোবাইল নম্বর' }).fill('01712345678');
@@ -532,6 +535,7 @@ test.describe('the customer journey', () => {
     const api = await scriptApi(page);
 
     await page.goto('/flow/session-e2e-1?code=handoff-code-e2e');
+    await switchToBangla(page);
     await expect(page.getByRole('textbox', { name: 'মোবাইল নম্বর' })).toBeVisible();
 
     await page.getByRole('textbox', { name: 'মোবাইল নম্বর' }).fill('01712345678');
@@ -560,6 +564,7 @@ test.describe('the customer journey', () => {
     await scriptApi(page);
 
     await page.goto('/flow/session-e2e-1?code=handoff-code-e2e');
+    await switchToBangla(page);
     await expect(page).toHaveURL(/\/flow$/);
 
     // The code is single-use. It is replaced in the address bar as soon as it has been
@@ -571,6 +576,7 @@ test.describe('the customer journey', () => {
     await scriptApi(page);
 
     await page.goto('/flow/session-e2e-1?code=handoff-code-e2e');
+    await switchToBangla(page);
     await expect(page.getByRole('textbox', { name: 'মোবাইল নম্বর' })).toBeVisible();
 
     // The token is in memory only. A reload loses it, and the customer has to resume —

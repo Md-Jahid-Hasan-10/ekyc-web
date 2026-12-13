@@ -50,7 +50,7 @@ const ISSUED = {
 
 /** Renders a step inside the providers it needs. */
 function renderStep(element: React.ReactElement) {
-  return render(<I18nProvider>{element}</I18nProvider>);
+  return render(<I18nProvider initialLocale="bn">{element}</I18nProvider>);
 }
 
 /** The props every step gets. */

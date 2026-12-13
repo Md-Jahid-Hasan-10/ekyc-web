@@ -66,7 +66,7 @@ function renderReview(
   onSubmit: SubmitMock = vi.fn<(corrections: FieldCorrectionPayload[]) => void>(),
 ) {
   const result = render(
-    <I18nProvider>
+    <I18nProvider initialLocale="bn">
       <FieldReview fields={fields} onSubmit={onSubmit} />
     </I18nProvider>,
   );

@@ -86,26 +86,32 @@ export function canOpenTenant(roles: string[]): boolean {
 /**
  * Whether the roles may open the reviewer queue.
  *
- * <p><strong>THE REVIEWERS AND THE TENANT ADMINISTRATOR, AND NOT THE PLATFORM
- * ADMINISTRATOR.</strong> The queue holds a bank's cases, and a bank's cases are judged by
- * that bank's own staff. A platform administrator manages every bank — they onboard a
- * tenant and they see every tenant's staff through the platform console — but they are not
- * one of the bank's reviewers, and the tenant's own staff are the ones who decide.
+ * <p><strong>THE REVIEWERS ALONE, AND NOT THE TENANT ADMINISTRATOR.</strong> The queue is
+ * the reviewer's WORKING page — the place a case is picked up, judged and decided. A bank's
+ * cases are judged by that bank's own reviewers, and a tenant administrator is not one.
  *
- * <p>This is a separate predicate rather than a wider one, and the API refuses the platform
- * administrator on the route too. The two have to agree: a link the console shows and a
- * route the server refuses is a broken promise, and a link the console hides and a route
- * the server allows is a page nobody should reach.
+ * <p><strong>AND NOT THE PLATFORM ADMINISTRATOR, FOR THE SAME REASON ONE STEP FURTHER
+ * OUT.</strong> A platform administrator manages every bank — they onboard a tenant and
+ * they see every tenant's staff through the platform console — but they are not one of the
+ * bank's reviewers either.
+ *
+ * <p><strong>WHAT THE TENANT ADMINISTRATOR GETS INSTEAD.</strong> Their view of the bank's
+ * cases is the Requests page ({@link canMonitorTenantRequests}), which reads the SAME
+ * records over the SAME route and carries NO decision control at all. So removing the
+ * review queue from their console takes away nothing they could actually do — the API
+ * already refuses an administrator on the decision endpoint with a 403, and the reviewer's
+ * page has no approve or reject button for them to press.
+ *
+ * <p>This is a separate predicate rather than a wider one, and the route is gated to the
+ * same two roles. The two have to agree: a link the console shows and a route the server
+ * refuses is a broken promise, and a link the console hides and a route the server allows
+ * is a page nobody should reach.
  *
  * @param roles the roles the user holds
  * @returns true when they may
  */
 export function canOpenReview(roles: string[]): boolean {
-  return (
-    roles.includes(STAFF_ROLES.maker) ||
-    roles.includes(STAFF_ROLES.checker) ||
-    roles.includes(STAFF_ROLES.tenantAdmin)
-  );
+  return roles.includes(STAFF_ROLES.maker) || roles.includes(STAFF_ROLES.checker);
 }
 
 /**
