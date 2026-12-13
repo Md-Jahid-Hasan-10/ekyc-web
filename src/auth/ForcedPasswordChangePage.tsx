@@ -5,6 +5,8 @@ import { changePassword } from '@/api/authApi';
 import { ApiError } from '@/api/client';
 import { useTranslation } from '@/i18n';
 import { AuthCard } from '@/layout/AppShell';
+import { useStaffStore } from '@/stores/staffStore';
+import { landingFor } from './landingFor';
 import { PasswordStrengthMeter } from './PasswordStrength';
 
 /**
@@ -28,6 +30,7 @@ interface PasswordChangeForm {
 export function ForcedPasswordChangePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const roles = useStaffStore((state) => state.roles);
   const [serverError, setServerError] = useState<string | null>(null);
 
   const {
@@ -51,8 +54,12 @@ export function ForcedPasswordChangePage() {
       });
 
       // The flag is cleared server-side. The staff token is still valid — the server does
-      // not invalidate it — so the user goes straight to the reviewer app.
-      navigate('/review', { replace: true });
+      // not invalidate it — so the user goes straight to the console their role opens.
+      //
+      // THE ROLE DECIDES, NOT A HARD-CODED PATH. A platform administrator who changes
+      // their password must land on the platform console, not on the reviewer queue —
+      // which they are not allowed to open, and which would bounce them again.
+      navigate(landingFor(roles), { replace: true });
     } catch (caught) {
       if (caught instanceof ApiError) {
         setServerError(
