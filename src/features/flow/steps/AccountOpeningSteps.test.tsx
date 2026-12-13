@@ -415,6 +415,152 @@ describe('the customer information step', () => {
     const payload = JSON.stringify((submit.mock.calls[0] as unknown[])[1] ?? {});
     expect(payload).toContain('Dhaka');
   });
+
+  it('offers the risk answers as DROPDOWNS, in the order the bank chose', () => {
+    // THE THREE QUESTIONS THE BANK'S CUSTOMERS ANSWER ARE DROPDOWNS. The customer's
+    // answer is one of the bank's own answers, so the list is the bank's and the order
+    // is the bank's.
+    arrangeStep('CUSTOMER_INFORMATION', {
+      fields: [
+        {
+          name: 'profession',
+          label: 'Profession',
+          type: 'DROPDOWN',
+          required: true,
+          options: [
+            { value: 'SALARIED_PRIVATE', label: 'Salaried (private)' },
+            { value: 'BUSINESS_OWNER', label: 'Business owner' },
+            { value: 'FARMER', label: 'Farmer' },
+          ],
+        },
+        {
+          name: 'monthlyIncome',
+          label: 'Monthly income',
+          type: 'DROPDOWN',
+          required: true,
+          options: [
+            { value: 'BELOW_25K', label: 'Below 25,000' },
+            { value: 'BETWEEN_25K_50K', label: '25,000 to 50,000' },
+          ],
+        },
+        {
+          name: 'sourceOfFunds',
+          label: 'Source of funds',
+          type: 'DROPDOWN',
+          required: true,
+          options: [{ value: 'SALARY', label: 'Salary' }],
+        },
+      ],
+    });
+
+    renderStep(CustomerInformationStep, 'CUSTOMER_INFORMATION');
+
+    const profession = screen.getByLabelText(/^Profession/) as HTMLSelectElement;
+    expect(profession.tagName).toBe('SELECT');
+
+    // THE BANK'S ANSWERS, IN THE BANK'S ORDER. Nothing else is offered — the customer
+    // cannot type a profession the bank does not offer.
+    const values = Array.from(profession.options).map((option) => option.value);
+    expect(values).toEqual(['', 'SALARIED_PRIVATE', 'BUSINESS_OWNER', 'FARMER']);
+
+    // AND THE EMPTY OPTION SAYS "CHOOSE ONE". A select with no empty option opens on
+    // the FIRST option, and a customer who did not mean to choose anything would
+    // submit the first answer in the bank's list without reading it.
+    expect(profession.options[0]?.textContent ?? '').toBe('Please choose one');
+  });
+
+  it('never shows the customer the points, the weights or the score', () => {
+    // THE CUSTOMER MUST NEVER SEE THE BANK'S SCORING. The options the server sends
+    // carry a value and a label and nothing else — so the client's job is to render
+    // exactly what it is given and add nothing of its own.
+    arrangeStep('CUSTOMER_INFORMATION', {
+      fields: [
+        {
+          name: 'profession',
+          label: 'Profession',
+          type: 'DROPDOWN',
+          required: true,
+          options: [
+            { value: 'SALARIED_PRIVATE', label: 'Salaried (private)', points: 1 },
+            { value: 'POLITICIAN', label: 'Politician / senior public official', points: 5 },
+          ],
+        },
+      ],
+    });
+
+    renderStep(CustomerInformationStep, 'CUSTOMER_INFORMATION');
+
+    const text = document.body.textContent ?? '';
+    expect(text).not.toContain('points');
+    expect(text).not.toContain('weight');
+    expect(text).not.toContain('risk');
+    expect(text).not.toContain('score');
+  });
+
+  it('submits the option the customer chose', async () => {
+    arrangeStep('CUSTOMER_INFORMATION', {
+      fields: [
+        {
+          name: 'profession',
+          label: 'Profession',
+          type: 'DROPDOWN',
+          required: true,
+          options: [
+            { value: 'SALARIED_PRIVATE', label: 'Salaried (private)' },
+            { value: 'BUSINESS_OWNER', label: 'Business owner' },
+          ],
+        },
+      ],
+    });
+
+    const submit = vi.spyOn(verifyApi, 'submitStep').mockResolvedValue({
+      ...PASSED,
+      stepType: 'CUSTOMER_INFORMATION',
+    });
+
+    renderStep(CustomerInformationStep, 'CUSTOMER_INFORMATION');
+
+    await userEvent.selectOptions(screen.getByLabelText(/^Profession/), 'BUSINESS_OWNER');
+    await userEvent.click(continueButton());
+
+    await waitFor(() => {
+      expect(submit).toHaveBeenCalled();
+    });
+
+    // THE OPTION'S CODE IS WHAT GOES TO THE SERVER — not its label. The server
+    // validates the code against the bank's own list.
+    const body = (submit.mock.calls[0] as unknown[])[1] as {
+      result: Record<string, unknown>;
+    };
+    expect(body.result['profession']).toBe('BUSINESS_OWNER');
+  });
+
+  it('refuses to submit a dropdown that was left empty', async () => {
+    arrangeStep('CUSTOMER_INFORMATION', {
+      fields: [
+        {
+          name: 'profession',
+          label: 'Profession',
+          type: 'DROPDOWN',
+          required: true,
+          options: [{ value: 'SALARIED_PRIVATE', label: 'Salaried (private)' }],
+        },
+      ],
+    });
+
+    const submit = vi.spyOn(verifyApi, 'submitStep').mockResolvedValue({
+      ...PASSED,
+      stepType: 'CUSTOMER_INFORMATION',
+    });
+
+    renderStep(CustomerInformationStep, 'CUSTOMER_INFORMATION');
+
+    await userEvent.click(continueButton());
+
+    await waitFor(() => {
+      expect(submit).not.toHaveBeenCalled();
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------
