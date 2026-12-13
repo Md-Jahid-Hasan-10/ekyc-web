@@ -1,10 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  getSessionState,
-  resumeSession,
-  type ResumeResponse,
-  type SessionStateResponse,
-} from '@/api/verifyApi';
+import { getSessionState, type SessionStateResponse } from '@/api/verifyApi';
 import { applySessionState } from '@/api/flowSync';
 import { ApiError, CLIENT_ERROR_CODES } from '@/api/client';
 
@@ -12,8 +7,15 @@ import { ApiError, CLIENT_ERROR_CODES } from '@/api/client';
  * The session hook.
  *
  * <p><strong>What it owns.</strong> The session's authoritative state lives on the SERVER.
- * This hook fetches it, keeps the local stores in step with it, and exposes the two things
- * a customer can do to recover from an interruption: {@link refresh} and {@link resume}.
+ * This hook fetches it and keeps the local stores in step with it.
+ *
+ * <p><strong>WHY THERE IS NO RESUME HERE ANYMORE.</strong> The hook used to expose a
+ * {@code resume} that took a phone number or an OTP. Measured against the running API,
+ * neither worked: the client sent {@code {phone}} / {@code {otp}} to
+ * {@code POST /verify/v1/resume} and the server wants {@code {phoneNumber}}, so every
+ * call answered 400. The one resume path that does work — the phone number plus the code
+ * that picks a journey back up — lives in {@code useContinueJourney}, and it calls the
+ * routes the server actually has.
  *
  * <p><strong>Why the flow store is updated from here and not from the components.</strong>
  * The step list is the server's, and it changes whenever a step completes. If each step
@@ -30,15 +32,6 @@ export interface UseSessionResult {
   error: ApiError | null;
   /** Reloads the session state. */
   refresh: () => Promise<void>;
-  /**
-   * Resumes an interrupted session.
-   *
-   * <p>Either by phone number — the server sends a resume link — or by OTP, which resumes
-   * the session directly.
-   */
-  resume: (input: { phone?: string; otp?: string }) => Promise<ResumeResponse>;
-  /** Whether a resume is in flight. */
-  isResuming: boolean;
   /** Whether the session has expired and the customer must resume. */
   isExpired: boolean;
   /** Whether the session is gone and the customer must resume. */
@@ -52,7 +45,6 @@ export function useSession(sessionId?: string): UseSessionResult {
   const [session, setSession] = useState<SessionStateResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<ApiError | null>(null);
-  const [isResuming, setIsResuming] = useState(false);
 
   /**
    * Whether a load is already in flight.
@@ -104,36 +96,6 @@ export function useSession(sessionId?: string): UseSessionResult {
     void refresh();
   }, [refresh, sessionId]);
 
-  const resume = useCallback(
-    async (input: { phone?: string; otp?: string }) => {
-      if (inFlight.current) {
-        throw new ApiError(
-          CLIENT_ERROR_CODES.malformed,
-          'a resume is already in progress',
-          {},
-          '',
-          null,
-        );
-      }
-      inFlight.current = true;
-      setIsResuming(true);
-      try {
-        const result = await resumeSession(input);
-        // An OTP resume returns a session token. A phone resume returns a link that the
-        // customer follows — and the token arrives when they come back. So the state is
-        // only refetched when the resume actually produced a session.
-        if (result.otpSent) {
-          await refresh();
-        }
-        return result;
-      } finally {
-        inFlight.current = false;
-        setIsResuming(false);
-      }
-    },
-    [refresh],
-  );
-
   const isExpired = session?.status === 'EXPIRED' || error?.is('SESSION_EXPIRED') === true;
   const needsResume =
     isExpired ||
@@ -145,8 +107,6 @@ export function useSession(sessionId?: string): UseSessionResult {
     isLoading,
     error,
     refresh,
-    resume,
-    isResuming,
     isExpired,
     needsResume,
   };

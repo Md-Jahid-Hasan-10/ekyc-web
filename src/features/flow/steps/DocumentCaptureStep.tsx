@@ -69,6 +69,7 @@ export function DocumentCaptureStep({
     error: cameraError,
     assessment,
     capture,
+    start,
     stop,
     setVideoElement,
   } = useCaptureQuality({ facingMode: 'environment' });
@@ -107,11 +108,17 @@ export function DocumentCaptureStep({
    * photo, so the image, its metadata and its assessment all belong to a photo they
    * do not want. Leaving the image in place would mean the next shot's metadata
    * described the previous one.
+   *
+   * <p><strong>WHY THE CAMERA IS ASKED FOR AGAIN.</strong> The camera was stopped when
+   * the shot was taken, and the hook opens it only when it mounts — so a retake that did
+   * not ask for the camera would leave the customer on a screen with a permanently
+   * disabled shutter button, unable to finish the step at all.
    */
   const retake = useCallback(() => {
     clearCapture();
     setHasShot(false);
-  }, [clearCapture]);
+    void start();
+  }, [clearCapture, start]);
 
   /**
    * Sends the document to the server and takes the fields it read.

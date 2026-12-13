@@ -83,7 +83,30 @@ export interface CaptureMetadata {
 }
 
 /**
+ * One side's capture.
+ */
+export interface SideCapture {
+  /** The image, as a Blob. Never persisted. */
+  image: Blob;
+  /** The metadata about the image. */
+  metadata: CaptureMetadata;
+  /** The quality assessment of the image. */
+  quality: CaptureQuality | null;
+}
+
+/**
  * The capture state.
+ *
+ * <p><strong>WHY THERE ARE TWO SETS OF SLOTS.</strong> A step that photographs ONE thing
+ * — the document, the liveness frame — uses the single image at the top of this store,
+ * and the single-image API is what every existing step was written against. A step that
+ * photographs TWO things — the front and the back of the identity card — needs one slot
+ * per side, and it needs them INDEPENDENTLY: a customer who accepts the front and then
+ * rejects the back must not lose the front.
+ *
+ * <p>So the store has both: the single slots for the steps that photograph one thing, and
+ * a map of side to capture for the steps that photograph more than one. The two never
+ * overlap, and clearing one does not clear the other.
  */
 interface CaptureStore {
   /** The current image, as a Blob. Never persisted. */
@@ -92,6 +115,14 @@ interface CaptureStore {
   metadata: CaptureMetadata | null;
   /** The quality assessment of the current image. */
   quality: CaptureQuality | null;
+
+  /**
+   * The captures of a multi-sided step, by side.
+   *
+   * <p>The key is the side — 'FRONT', 'BACK' — and the value is the image, its metadata
+   * and its quality assessment.
+   */
+  sides: Record<string, SideCapture>;
 
   /** Records a new capture. Replaces any previous one. */
   setCapture: (image: Blob, metadata: CaptureMetadata, quality?: CaptureQuality) => void;
@@ -104,12 +135,33 @@ interface CaptureStore {
    * upload is the moment the server takes responsibility for it.
    */
   clearCapture: () => void;
+
+  /**
+   * Records a capture for one side of a multi-sided step.
+   *
+   * <p>Replaces only THAT side's capture. The other side's photograph is untouched,
+   * because the customer accepted it.
+   */
+  setSideCapture: (side: string, image: Blob, metadata: CaptureMetadata,
+    quality?: CaptureQuality) => void;
+  /**
+   * Clears one side's capture.
+   *
+   * <p>Only that side. The other side's photograph survives a retake of this one — which
+   * is the whole point of a retake.
+   */
+  clearSideCapture: (side: string) => void;
+  /**
+   * Clears every side's capture.
+   */
+  clearSideCaptures: () => void;
 }
 
 export const useCaptureStore = create<CaptureStore>((set) => ({
   image: null,
   metadata: null,
   quality: null,
+  sides: {},
 
   setCapture: (image, metadata, quality) =>
     set({ image, metadata, quality: quality ?? null }),
@@ -117,4 +169,21 @@ export const useCaptureStore = create<CaptureStore>((set) => ({
   setQuality: (quality) => set((state) => ({ ...state, quality })),
 
   clearCapture: () => set({ image: null, metadata: null, quality: null }),
+
+  setSideCapture: (side, image, metadata, quality) =>
+    set((state) => ({
+      sides: {
+        ...state.sides,
+        [side]: { image, metadata, quality: quality ?? null },
+      },
+    })),
+
+  clearSideCapture: (side) =>
+    set((state) => {
+      const sides = { ...state.sides };
+      delete sides[side];
+      return { sides };
+    }),
+
+  clearSideCaptures: () => set({ sides: {} }),
 }));

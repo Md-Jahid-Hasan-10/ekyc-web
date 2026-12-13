@@ -277,6 +277,30 @@ export const en: MessageTree = {
       nidStatusBypassed: 'Bypassed',
       nidStatusUnknown: 'Not checked',
       /*
+        THE PHOTOGRAPHS.
+
+        <p>The card's two sides and the selfie. The button is the label of the
+        photograph, and the photograph appears when the reviewer asks for it — a case
+        list must not pull down three images per row.
+      */
+      photographs: 'Photographs',
+      nidFront: 'Front of identity card',
+      nidBack: 'Back of identity card',
+      selfie: 'Selfie',
+      imageFailed: 'The photograph could not be loaded.',
+      /*
+        THE SELFIE'S STATUS.
+
+        <p>Same rule as the card's: an absent result is "not checked", not "bypassed" —
+        the selfie step may simply never have run.
+      */
+      faceResult: 'Face verification',
+      faceStatus: 'Face check',
+      faceStatusMatched: 'Matched',
+      faceStatusNotMatched: 'Not matched',
+      faceStatusBypassed: 'Bypassed',
+      faceStatusUnknown: 'Not checked',
+      /*
         THE ACCOUNT-OPENING FACTS.
 
         <p>Each one is its own block because each one is a different shape and each one
@@ -584,7 +608,9 @@ export const en: MessageTree = {
           'We send a verification code to the customer’s mobile number and read back the answer.',
         BRANCH_DETAILS: 'The customer chooses the branch their application is filed under.',
         NID_VERIFICATION:
-          'The customer photographs their national identity card, and we read the details off it.',
+          'The customer photographs both sides of their national identity card, and we read the details off it.',
+        FACE_VERIFICATION:
+          'The customer takes a selfie, which the reviewer compares against the identity card.',
         CUSTOMER_INFORMATION:
           'The customer gives their name, their parents’ names, their date of birth and their address.',
         ACCOUNT_TYPE: 'The customer chooses what kind of account they are opening.',
@@ -661,6 +687,34 @@ export const en: MessageTree = {
      * instructions around them — what a weight is, what the bands are for, and what
      * happens to the cases that already have a score.
      */
+    riskOptions: {
+      intro:
+        'These are the answers your customers may give. Your customers pick one of these, and each one is worth a number of points. A higher number means more risk.',
+      optionsFor: 'The answers for {factor}',
+      columnAnswer: 'Answer',
+      columnCode: 'Code',
+      columnLabel: 'Label',
+      columnPoints: 'Points',
+      columnOrder: 'Order',
+      columnState: 'State',
+      addHeading: 'Add an answer',
+      add: 'Add this answer',
+      deactivate: 'Stop offering this',
+      inactive: 'Not offered',
+      moveUp: 'Move {option} up',
+      moveDown: 'Move {option} down',
+      savePoints: 'Save points',
+      loadFailed: 'The answers could not be loaded.',
+      changeFailed: 'The change could not be made.',
+      refusalDuplicateLabel:
+        'Another answer on this question already uses that text. Each answer must have its own text.',
+      refusalInvalidPoints: 'The points must be between 0 and 100.',
+      refusalNoActiveOption:
+        'This question must keep at least one answer that your customers can choose.',
+      refusalUnknownOption: 'That answer no longer exists.',
+      refusalNotAFactor:
+        'Only the questions your customers answer themselves can have their answers changed here.',
+    },
     riskMatrix: {
       heading: 'Risk matrix',
       intro:
@@ -722,8 +776,6 @@ export const en: MessageTree = {
   flow: {
     title: 'Verification journey',
     welcome: 'Let us verify your identity',
-    resume: 'Continue your verification',
-    resumeSent: 'We have sent a link to your mobile number. Tap the link to continue.',
     /*
       THE CONTINUATION KEYS.
 
@@ -757,6 +809,7 @@ export const en: MessageTree = {
       FACE_MATCH: 'Face match',
       QUESTIONNAIRE: 'Questionnaire',
       NID_VERIFICATION: 'National identity card verification',
+      FACE_VERIFICATION: 'Face verification',
       PROOF_OF_ADDRESS: 'Proof of address',
       E_SIGNATURE: 'Signature',
       EMAIL_OTP: 'Email verification',
@@ -840,6 +893,7 @@ export const en: MessageTree = {
       next: 'Continue',
       yes: 'Yes',
       no: 'No',
+      chooseOne: 'Please choose one',
       required: 'This must be filled in.',
       invalid: 'This is not in the right form. Please check it.',
       termsRequired: 'You must accept the terms and conditions to continue.',
@@ -890,15 +944,24 @@ export const en: MessageTree = {
       },
     },
     nid: {
-      uploadTitle: 'Take a photo of your national identity card',
+      uploadTitle: 'Take photos of your national identity card',
       uploadDescription: 'Take a photo of the front of your national identity card.',
+      bothSidesDescription:
+        'We need both sides of your card — the front and the back. Take them one at a time.',
+      frontLabel: 'Front of your identity card',
+      backLabel: 'Back of your identity card',
+      takeSide: 'Take the {side}',
       takePhoto: 'Take the photo',
       cameraLabel: 'Your national identity card',
       frameGuide: 'Keep the whole card inside the frame',
       retake: 'Take again',
       usePhoto: 'Use this photo',
-      photoTaken:
-        'The photo has been taken. Send it and we will check the card for you.',
+      photoTaken: 'The photo has been taken.',
+      uploaded: 'The photo has been received.',
+      bothSidesNeeded: 'Please photograph both sides of your card.',
+      cancelSide: 'Go back',
+      submit: 'Send the photos',
+      uploadFailed: 'The photo could not be sent. Please try again.',
       qualityFailed: 'The photo quality was not good enough. Please take it again.',
       devBypass:
         'No camera? Continue without a photo (for testing). We will still check the card.',
@@ -961,6 +1024,22 @@ export const en: MessageTree = {
       failed: 'The verification failed. Please take it again, or contact the branch.',
       notMatched:
         'We could not complete the verification. A bank representative will contact you.',
+      selfieGuide: 'Look straight at the camera',
+      retake: 'Take again',
+      uploaded: 'Your photo has been received.',
+      uploadFailed: 'The photo could not be sent. Please try again.',
+      submitSelfie: 'Send the photo',
+      devBypass:
+        'No camera? Continue without a photo (for testing). We will still check the photo.',
+      whyFaceVerification:
+        'We ask this to confirm that you are really you. Your photo is compared with the photo on your identity card, so that nobody else can use your identity.',
+      faceVerificationDescription:
+        'Take a photo of yourself, looking at the camera. Make sure your face is inside the frame.',
+      uploadInstead: 'Upload a photo instead',
+      uploadInsteadHint:
+        'If your camera is not working, choose a photo of your face from this device.',
+      uploadTooLarge: 'That photo is too large. Choose a smaller one.',
+      uploadNotAnImage: 'That file is not a photo. Choose a JPG or PNG image.',
     },
     questionnaire: {
       title: 'Answer a few questions',

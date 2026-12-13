@@ -69,6 +69,18 @@ export interface UseCaptureQualityResult {
    * is what the capture step reads to decide whether to accept it.
    */
   capture: () => Promise<void>;
+  /**
+   * Starts the camera, if it is not already running.
+   *
+   * <p><strong>WHY A STEP NEEDS TO ASK FOR THE CAMERA AGAIN.</strong> The camera is
+   * stopped when the shot is taken — the customer is done with it, and leaving the
+   * stream running keeps the camera light on through the next screen. But a RETAKE puts
+   * the customer back in front of the camera, and nothing restarts it: the camera
+   * starts once, when the hook mounts. So a step that offers a retake has to ask for
+   * the camera again, or the customer gets a screen with a disabled button and no way
+   * forward.
+   */
+  start: () => Promise<void>;
   /** Stops the camera. */
   stop: () => void;
   /**
@@ -95,6 +107,20 @@ export interface UseCaptureQualityOptions {
   facingMode?: 'user' | 'environment';
   /** The thresholds to assess against. Defaults to the shared ones. */
   thresholds?: CaptureQualityThresholds;
+  /**
+   * Which slot the capture is recorded in.
+   *
+   * <p><strong>WHY A STEP THAT PHOTOGRAPHS TWO THINGS CANNOT USE THIS HOOK TWICE.</strong>
+   * The hook opens the camera ON MOUNT. Two instances of it would open two camera
+   * streams at once — and a browser grants one stream per camera, so the second call
+   * either fails or replaces the first, and the customer is left looking at a camera that
+   * is showing the wrong side of their card.
+   *
+   * <p>So the step opens ONE camera and takes both sides with it, and the side it is
+   * capturing into is named here. When this is absent the capture goes into the store's
+   * single image slot, which is what every one-sided step wants.
+   */
+  side?: string;
 }
 
 /**
@@ -103,7 +129,7 @@ export interface UseCaptureQualityOptions {
 export function useCaptureQuality(
   options: UseCaptureQualityOptions = {},
 ): UseCaptureQualityResult {
-  const { facingMode = 'environment', thresholds = QUALITY_THRESHOLDS } = options;
+  const { facingMode = 'environment', thresholds = QUALITY_THRESHOLDS, side } = options;
 
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [isStarting, setIsStarting] = useState(false);
@@ -119,6 +145,7 @@ export function useCaptureQuality(
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const setCapture = useCaptureStore((state) => state.setCapture);
+  const setSideCapture = useCaptureStore((state) => state.setSideCapture);
 
   /**
    * Stops every track of the stream.
@@ -137,11 +164,19 @@ export function useCaptureQuality(
     setStream(null);
   }, []);
 
-  // The camera is started once, when the hook mounts, and stopped when it unmounts.
-  useEffect(() => {
-    let cancelled = false;
-
-    const start = async () => {
+  /**
+   * Opens the camera and remembers the stream.
+   *
+   * <p><strong>WHY IT IS A CALLBACK AND NOT ONLY AN EFFECT.</strong> The camera has to
+   * be opened twice in a step that offers a retake: once when the step mounts, and
+   * again when the customer asks for another photograph. An effect that runs on mount
+   * only would leave the customer with a dead camera after the first shot.
+   *
+   * @param cancelled tells the callback the caller has gone away, so a stream that
+   *        arrives late is stopped rather than left running with nothing using it
+   */
+  const startCamera = useCallback(
+    async (isCancelled: () => boolean): Promise<void> => {
       setIsStarting(true);
       setError(null);
 
@@ -155,9 +190,9 @@ export function useCaptureQuality(
           audio: false,
         });
 
-        // The effect was cleaned up while the permission prompt was open. The stream
-        // still has to be stopped, or the camera light stays on with nothing using it.
-        if (cancelled) {
+        // The caller went away while the permission prompt was open. The stream still
+        // has to be stopped, or the camera light stays on with nothing using it.
+        if (isCancelled()) {
           for (const track of acquired.getTracks()) {
             track.stop();
           }
@@ -167,17 +202,38 @@ export function useCaptureQuality(
         streamRef.current = acquired;
         setStream(acquired);
       } catch (cause) {
-        if (!cancelled) {
+        if (!isCancelled()) {
           setError(cause instanceof Error ? cause : new Error(String(cause)));
         }
       } finally {
-        if (!cancelled) {
+        if (!isCancelled()) {
           setIsStarting(false);
         }
       }
-    };
+    },
+    [facingMode],
+  );
 
-    void start();
+  /**
+   * Starts the camera, if it is not already running.
+   *
+   * <p><strong>WHY IT DOES NOT START A SECOND CAMERA.</strong> A step that calls this
+   * while the camera is already running would ask the browser for a second stream, and
+   * a browser grants one stream per camera — so the second call either fails or
+   * replaces the first, and the customer ends up photographing the wrong thing.
+   */
+  const start = useCallback(async (): Promise<void> => {
+    if (streamRef.current !== null) {
+      return;
+    }
+    await startCamera(() => false);
+  }, [startCamera]);
+
+  // The camera is started once, when the hook mounts, and stopped when it unmounts.
+  useEffect(() => {
+    let cancelled = false;
+
+    void startCamera(() => cancelled);
 
     return () => {
       cancelled = true;
@@ -189,7 +245,7 @@ export function useCaptureQuality(
       }
       streamRef.current = null;
     };
-  }, [facingMode]);
+  }, [startCamera]);
 
   /**
    * Attaches the stream to the video element.
@@ -273,18 +329,26 @@ export function useCaptureQuality(
 
     const blob = await rgbaToBlob(outcome.image);
 
-    setCapture(
-      blob,
-      {
-        facingMode,
-        timestamp: new Date().toISOString(),
-        width: outcome.image.width,
-        height: outcome.image.height,
-        device: navigator.userAgent,
-      },
-      toStoreQuality(outcome.assessment, outcome.cropped),
-    );
-  }, [facingMode, grabFrame, setCapture, thresholds]);
+    const metadata = {
+      facingMode,
+      timestamp: new Date().toISOString(),
+      width: outcome.image.width,
+      height: outcome.image.height,
+      device: navigator.userAgent,
+    };
+    const quality = toStoreQuality(outcome.assessment, outcome.cropped);
+
+    if (side !== undefined) {
+      // A NAMED SIDE GOES INTO ITS OWN SLOT.
+      //
+      // The step that photographs the front and the back of a card keeps the two apart,
+      // so a retake of the back does not throw the accepted front away.
+      setSideCapture(side, blob, metadata, quality);
+      return;
+    }
+
+    setCapture(blob, metadata, quality);
+  }, [facingMode, grabFrame, setCapture, setSideCapture, side, thresholds]);
 
   return {
     stream,
@@ -294,6 +358,7 @@ export function useCaptureQuality(
     isAssessing,
     assessFrame,
     capture,
+    start,
     stop,
     setVideoElement,
   };

@@ -8,6 +8,7 @@ import { CustomerInformationStep } from './steps/CustomerInformationStep';
 import { DocumentStep } from './steps/DocumentStep';
 import { EmailOtpStep } from './steps/EmailOtpStep';
 import { FaceMatchStep } from './steps/FaceMatchStep';
+import { FaceVerificationStep } from './steps/FaceVerificationStep';
 import { LivenessStep } from './steps/LivenessStep';
 import { NidVerificationStep } from './steps/NidVerificationStep';
 import { NomineeInformationStep } from './steps/NomineeInformationStep';
@@ -83,6 +84,7 @@ export type KnownStepType =
   | 'FACE_MATCH'
   | 'QUESTIONNAIRE'
   | 'NID_VERIFICATION'
+  | 'FACE_VERIFICATION'
   | 'EMAIL_OTP'
   | 'BRANCH_DETAILS'
   | 'CUSTOMER_INFORMATION'
@@ -106,6 +108,7 @@ export const STEP_REGISTRY: Record<KnownStepType, StepComponent> = {
   FACE_MATCH: FaceMatchStep,
   QUESTIONNAIRE: QuestionnaireStep,
   NID_VERIFICATION: NidVerificationStep,
+  FACE_VERIFICATION: FaceVerificationStep,
   EMAIL_OTP: EmailOtpStep,
   BRANCH_DETAILS: BranchSelectionStep,
   CUSTOMER_INFORMATION: CustomerInformationStep,

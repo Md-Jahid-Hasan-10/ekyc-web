@@ -269,6 +269,19 @@ export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   /** The request body. Serialised as JSON. */
   body?: unknown;
+  /**
+   * A body that is sent AS-IS rather than serialised.
+   *
+   * <p><strong>WHY THIS EXISTS, AND WHY IT IS NOT THE ONLY WAY.</strong> A photograph is
+   * a {@code FormData}, and the browser has to set the {@code Content-Type} itself — the
+   * boundary is part of the header. So a caller that wants to upload a photograph cannot
+   * use {@link body}, which stringifies and labels the request {@code application/json}.
+   *
+   * <p>So exactly one of {@code body} and {@code rawBody} may be given. When
+   * {@code rawBody} is present, no {@code Content-Type} is set — the browser sets it,
+   * with its boundary, and a hand-written one would not match.
+   */
+  rawBody?: BodyInit;
   /** Which token to attach. Defaults to 'none'. */
   auth?: AuthContext;
   /** The request's path, relative to the API root, e.g. {@code /api/v1/sessions}. */
@@ -425,6 +438,7 @@ export async function apiRequest<T>(options: RequestOptions): Promise<T> {
   const {
     method = 'GET',
     body,
+    rawBody,
     auth = 'none',
     path,
     query,
@@ -441,6 +455,11 @@ export async function apiRequest<T>(options: RequestOptions): Promise<T> {
     'X-Correlation-Id': correlationId,
     ...extraHeaders,
   };
+
+  if (body !== undefined && rawBody !== undefined) {
+    // TWO BODIES IS A CALLER BUG, AND SENDING ONE OF THEM SILENTLY WOULD HIDE IT.
+    throw new Error('A request may carry a body or a rawBody, not both.');
+  }
 
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
@@ -480,6 +499,16 @@ export async function apiRequest<T>(options: RequestOptions): Promise<T> {
 
   if (body !== undefined) {
     init.body = JSON.stringify(body);
+  }
+
+  if (rawBody !== undefined) {
+    // THE CONTENT-TYPE IS NOT SET HERE, AND THAT IS DELIBERATE.
+    //
+    // A FormData body carries its own boundary, and the boundary is part of the
+    // Content-Type header — so the browser has to write the header itself. A
+    // hand-written 'multipart/form-data' without a boundary would be unparseable by
+    // the server, and that failure is much harder to read than this comment.
+    init.body = rawBody;
   }
 
   let attempt = 0;
@@ -587,6 +616,93 @@ export async function apiRequest<T>(options: RequestOptions): Promise<T> {
 
     return envelope.data;
   }
+}
+
+/**
+ * Makes an API call and returns the RESPONSE BODY AS BYTES.
+ *
+ * <p><strong>WHY THIS EXISTS, AND WHY IT IS NOT A FLAG ON {@link apiRequest}.strong> The
+ * one route in the platform that answers with the bytes themselves is the photograph
+ * route — an identity card and a selfie. The response is not an envelope: it is a JPEG or
+ * a PNG, with its own {@code Content-Type}. So it cannot go through the envelope
+ * unwrapper, and the unwrapper would throw a "malformed response" error on a perfectly
+ * good photograph.
+ *
+ * <p><strong>AND WHY THE ERROR PATH STILL READS AN ENVELOPE.</strong> A failure is still
+ * an envelope — the platform's errors all are — so a refusal comes back as an
+ * {@link ApiError} with the same code and message every other call would give.
+ *
+ * @throws {ApiError} when the API returned an error envelope
+ * @throws {NetworkError} when the request never reached the server
+ * @throws {TimeoutError} when the request took too long
+ */
+export async function apiRequestBytes(options: RequestOptions): Promise<Blob> {
+  const {
+    method = 'GET',
+    auth = 'none',
+    path,
+    query,
+    headers: extraHeaders,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+  } = options;
+
+  const correlationId = options.correlationId ?? newCorrelationId();
+  const url = buildUrl(path, query);
+
+  const headers: Record<string, string> = {
+    'X-Correlation-Id': correlationId,
+    ...extraHeaders,
+  };
+
+  const token = tokenFor(auth);
+  if (token !== null) {
+    if (auth === 'staff') {
+      headers['Authorization'] = `Bearer ${token}`;
+    } else {
+      headers['X-Session-Token'] = token;
+    }
+  }
+
+  const init: RequestInit = {
+    method,
+    headers,
+    credentials: 'omit',
+  };
+
+  const response = await fetchWithTimeout(url, init, timeoutMs);
+
+  const echoedCorrelationId = response.headers.get('X-Correlation-Id');
+
+  if (!response.ok) {
+    // A REFUSAL IS AN ENVELOPE, EVEN ON A BYTES ROUTE. So the error is read the same way
+    // every other error is read, and the caller gets the same ApiError shape.
+    let envelope: ApiEnvelope<never> | null = null;
+    try {
+      envelope = (await response.json()) as ApiEnvelope<never>;
+    } catch {
+      envelope = null;
+    }
+
+    if (envelope?.error !== undefined && envelope.error !== null) {
+      throw new ApiError(
+        envelope.error.code,
+        envelope.error.message,
+        envelope.error.details ?? {},
+        echoedCorrelationId ?? envelope.requestId ?? correlationId,
+        response.status,
+      );
+    }
+
+    throw new ApiError(
+      CLIENT_ERROR_CODES.malformed,
+      'the server returned a response that was not a valid envelope',
+      {},
+      echoedCorrelationId ?? correlationId,
+      response.status,
+    );
+  }
+
+  return await response.blob();
 }
 
 /**

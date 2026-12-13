@@ -41,7 +41,8 @@ export type FieldKind =
   | 'NUMBER'
   | 'EMAIL'
   | 'BOOLEAN'
-  | 'SINGLE_SELECT';
+  | 'SINGLE_SELECT'
+  | 'DROPDOWN';
 
 /**
  * One option of a select field.
@@ -67,6 +68,15 @@ export interface ConfiguredField {
   kind: FieldKind;
   /** The options, for a select field. */
   options: FieldOption[];
+  /**
+   * The text on the dropdown's empty option.
+   *
+   * <p><strong>THE EMPTY OPTION IS NOT OPTIONAL IN A DROPDOWN.</strong> A select with no
+   * empty option opens on the FIRST option, and a customer who did not mean to choose
+   * anything would submit the first answer in the bank's list without reading it. So the
+   * empty option says "choose one" and is selected until the customer does.
+   */
+  placeholderLabel: string;
   /**
    * The name of the field this one is prefilled from, in the NID result.
    *
@@ -112,6 +122,7 @@ const FIELD_KINDS: Record<string, FieldKind> = {
   BOOLEAN: 'BOOLEAN',
   SINGLE_SELECT: 'SINGLE_SELECT',
   SINGLE_CHOICE: 'SINGLE_SELECT',
+  DROPDOWN: 'DROPDOWN',
 };
 
 /**
@@ -160,6 +171,7 @@ function readField(raw: unknown, locale: Locale): ConfiguredField | null {
     required: record['required'] === true,
     kind,
     options,
+    placeholderLabel: readString(record, 'placeholderLabel') ?? '',
     prefilledFrom: readString(record, 'prefilledFrom'),
   };
 }

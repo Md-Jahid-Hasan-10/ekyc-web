@@ -54,6 +54,7 @@ const A_RECORD: ReviewRecord = {
     '[{"fullName":"Karim Rahman","relationship":"Father","dateOfBirth":"1960-01-01","nidOrBirthCertificateNo":"1234567891","address":"Dhaka","sharePercentage":100,"guardianName":"","guardianRelationship":""}]',
   serviceEnrollment:
     '{"internetBanking":true,"mobileBanking":true,"debitCard":true,"smsBanking":false,"eStatement":true,"termsAccepted":true}',
+  faceResult: null,
   decision: null,
   trail: [],
   submittedAt: '2026-12-01T10:00:00Z',

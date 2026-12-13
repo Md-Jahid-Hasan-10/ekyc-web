@@ -42,6 +42,7 @@ const SERVER_STEP_TYPES: readonly string[] = [
   'E_SIGNATURE',
   'EMAIL_OTP',
   'BRANCH_DETAILS',
+  'FACE_VERIFICATION',
   'CUSTOMER_INFORMATION',
   'ACCOUNT_TYPE',
   'ACCOUNT_INFORMATION',
@@ -61,6 +62,7 @@ const IMPLEMENTED_STEP_TYPES: readonly string[] = [
   'NID_VERIFICATION',
   'EMAIL_OTP',
   'BRANCH_DETAILS',
+  'FACE_VERIFICATION',
   'CUSTOMER_INFORMATION',
   'ACCOUNT_TYPE',
   'ACCOUNT_INFORMATION',
@@ -75,7 +77,7 @@ describe('step registry — coverage of the server\'s step types', () => {
     }
   });
 
-  it('implements the thirteen step types V1 supports', () => {
+  it('implements the fourteen step types V1 supports', () => {
     for (const stepType of IMPLEMENTED_STEP_TYPES) {
       expect(isRegisteredStepType(stepType)).toBe(true);
       expect(isStubbedStepType(stepType)).toBe(false);
@@ -93,7 +95,7 @@ describe('step registry — coverage of the server\'s step types', () => {
     }
   });
 
-  it('registers exactly the thirteen implemented step types', () => {
+  it('registers exactly the fourteen implemented step types', () => {
     // If a new step is implemented, this test fails until the list above is updated —
     // which is the point. It is the check that the registry and the test agree, and
     // the test's list is the one restated from the server's contract.

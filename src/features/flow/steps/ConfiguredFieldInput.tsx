@@ -1,5 +1,6 @@
 import { Controller, useForm } from 'react-hook-form';
 
+import { useTranslation } from '@/i18n';
 import type { ConfiguredField, FormValues } from './accountSteps';
 
 /**
@@ -61,8 +62,19 @@ export function ConfiguredFieldInput({
   noLabel,
   onBooleanChange,
 }: ConfiguredFieldProps) {
+  const { t } = useTranslation();
+
   const error = errors[field.name];
   const message = serverError ?? (error?.message as string | undefined);
+
+  /**
+   * The text on the dropdown's empty option.
+   *
+   * <p><strong>THE CUSTOMER'S OWN LANGUAGE, ALWAYS.</strong> A dropdown whose empty
+   * option said "Choose one" in English would ask a Bangla-speaking customer to read
+   * English to choose an answer from a Bangla list.
+   */
+  const placeholderLabel = field.placeholderLabel || t('flow.account.chooseOne');
 
   const label = (
     <label className="field__label" htmlFor={`field-${field.name}`}>
@@ -73,7 +85,45 @@ export function ConfiguredFieldInput({
 
   return (
     <div className="field" data-field-name={field.name}>
-      {field.kind === 'SINGLE_SELECT' ? (
+      {field.kind === 'DROPDOWN' ? (
+        <>
+          {label}
+          <Controller
+            name={field.name}
+            control={control}
+            rules={{
+              required: required ? requiredMessage : false,
+              validate: (value: unknown) =>
+                required && (value === undefined || value === null || value === '')
+                  ? requiredMessage
+                  : true,
+            }}
+            render={({ field: controlled }) => (
+              <select
+                id={`field-${field.name}`}
+                name={controlled.name}
+                className="field__control"
+                aria-invalid={message !== undefined}
+                value={
+                  controlled.value === undefined || controlled.value === null
+                    ? ''
+                    : String(controlled.value)
+                }
+                onChange={(event) => controlled.onChange(event.target.value)}
+                onBlur={controlled.onBlur}
+                ref={controlled.ref}
+              >
+                <option value="">{placeholderLabel}</option>
+                {field.options.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          />
+        </>
+      ) : field.kind === 'SINGLE_SELECT' ? (
         <fieldset className="field">
           <legend className="field__label">
             {field.label}
