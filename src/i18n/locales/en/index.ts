@@ -464,6 +464,20 @@ export const en: MessageTree = {
         'This is the last administrator of the bank. Appoint another administrator before removing this one.',
       roleAdminNote:
         'A bank administrator can hire and remove staff. Appoint one before removing the last one.',
+      /*
+       * THE BRANCH A STAFF MEMBER IS HIRED AT.
+       *
+       * A maker and a checker work a queue, and a queue with no branch is a queue nobody
+       * can be routed to. So the branch is asked for, and only the branches the bank
+       * currently offers are offered — a closed branch takes no customers, so a maker
+       * hired there would have an empty queue forever.
+       */
+      branch: 'Branch',
+      branchChoose: 'Choose a branch',
+      branchNote:
+        'A maker or a checker works at one branch. The cases they review are the ones raised there.',
+      branchNoneOpen:
+        'This bank has no open branch. Open a branch before hiring a maker or a checker.',
     },
 
     /*
