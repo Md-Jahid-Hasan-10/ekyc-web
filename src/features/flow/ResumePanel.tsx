@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from '@/i18n';
 import { translateErrorCode } from '@/i18n/errorMessages';
-import { useSession } from '@/hooks/useSession';
 import { useContinueJourney } from '@/hooks/useContinueJourney';
-import { DismissibleNotice } from '@/components/DismissibleNotice';
 import { ApiError } from '@/api/client';
 
 /**
@@ -15,171 +13,34 @@ import { ApiError } from '@/api/client';
  * which throws away the work they have already done. The resume path is the answer, and
  * it works on the phone number the bank already knows.
  *
- * <p><strong>Why there are three modes.</strong> A phone number gets a resume LINK, which
- * the customer opens and continues with. An OTP resumes the session directly, without the
- * customer leaving the page. And a phone number plus an OTP picks the journey back up
- * where it was left — the "come back later" path, which is the one a customer who
- * abandoned a journey actually takes.
+ * <p><strong>WHY THERE IS ONE WAY IN, AND NOT THREE.</strong> The panel used to offer a
+ * resume LINK ("Continue your verification"), an OTP on its own ("Verification code"), and
+ * a phone number plus an OTP ("Resume application"). Measured against the running API,
+ * the first two never worked: the client sent {@code {phone}} and {@code {otp}} to
+ * {@code POST /verify/v1/resume}, and the server wants {@code {phoneNumber}} — so both
+ * answers 400 with "phoneNumber is required". The OTP path was also pointed at a route
+ * the server does not have; the server's own OTP route is
+ * {@code POST /verify/v1/resume/verify}, and nothing called it.
  *
- * <p><strong>WHY THE LINK MODE AND THE OTP MODE ARE DIFFERENT SHAPES OF REQUEST.</strong> The
- * link mode sends the number and the customer follows a link the platform sent them. The
- * code mode sends the number AND the code together, because the code is what proves the
- * number is theirs — and the platform will not say anything about a journey behind a
- * number until the customer has proved they own it.
+ * <p>So the two dead options were removed rather than repaired. The third one works, and
+ * it works for the reason the others did not: it calls the routes the server actually
+ * has ({@code /verify/v1/resume/continue/code} and {@code /verify/v1/resume/continue}),
+ * and it sends the field names the server wants.
  *
- * <p>All three are offered because a link can fail to arrive — an SMS can be delayed or
- * filtered — and a customer with no working SMS and no link cannot continue at all.
+ * <p><strong>AND THE HANDOFF LINK IS NOT THIS PANEL.</strong> The bank's handoff URL
+ * ({@code /flow/{sessionId}?code=...}) is a different route — see
+ * {@code HandoffPage} — and it is untouched by this change.
  */
 export function ResumePanel({ onResumed }: { onResumed: () => void }) {
   const { t } = useTranslation();
-  const { resume, isResuming } = useSession();
-
-  const [mode, setMode] = useState<'link' | 'otp' | 'continue'>('link');
-  const [phone, setPhone] = useState('');
-  const [otp, setOtp] = useState('');
-  const [sent, setSent] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-
-  const requestLink = async () => {
-    setMessage(null);
-    try {
-      const response = await resume({ phone });
-      if (response.linkSent) {
-        setSent(true);
-        setMessage(t('flow.resumeSent'));
-      }
-    } catch {
-      setMessage(t('common.error'));
-    }
-  };
-
-  const resumeWithOtp = async () => {
-    setMessage(null);
-    try {
-      const response = await resume({ otp });
-      if (response.otpSent) {
-        onResumed();
-      }
-    } catch {
-      setMessage(t('common.error'));
-    }
-  };
 
   return (
     <section className="mx-auto flex w-full max-w-lg flex-col gap-5" aria-labelledby="resume-title">
       <h2 id="resume-title" className="text-xl font-bold text-ink-900">
-        {t('flow.resume')}
+        {t('flow.resumeContinue.continue')}
       </h2>
 
-      {/*
-        The three modes are tabs. They are tabs because they are ways of doing the SAME
-        thing — resume the journey — and a customer who picked the wrong one needs to be
-        able to switch without losing what they typed. The role=tablist with
-        aria-selected is what tells a screen reader which one is showing.
-      */}
-      <div
-        className="flex gap-1 rounded-xl bg-ink-100 p-1"
-        role="tablist"
-        aria-label={t('flow.resume')}
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'link'}
-          className={`btn btn--sm flex-1 ${
-            mode === 'link' ? 'btn--primary' : 'btn--ghost'
-          }`}
-          onClick={() => setMode('link')}
-        >
-          {t('flow.resume')}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'otp'}
-          className={`btn btn--sm flex-1 ${
-            mode === 'otp' ? 'btn--primary' : 'btn--ghost'
-          }`}
-          onClick={() => setMode('otp')}
-        >
-          {t('flow.otp.code')}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'continue'}
-          className={`btn btn--sm flex-1 ${
-            mode === 'continue' ? 'btn--primary' : 'btn--ghost'
-          }`}
-          onClick={() => setMode('continue')}
-        >
-          {t('flow.resumeContinue.continue')}
-        </button>
-      </div>
-
-      {mode === 'link' ? (
-        <div className="field">
-          <label className="field__label" htmlFor="resumePhone">
-            {t('common.phone')}
-          </label>
-          <input
-            id="resumePhone"
-            className="field__control"
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-          />
-          <button
-            type="button"
-            className="btn btn--secondary btn--block mt-3"
-            disabled={isResuming}
-            onClick={() => void requestLink()}
-          >
-            {t('flow.otp.resend')}
-          </button>
-        </div>
-      ) : null}
-
-      {mode === 'otp' ? (
-        <div className="field">
-          <label className="field__label" htmlFor="resumeOtp">
-            {t('flow.otp.code')}
-          </label>
-          <input
-            id="resumeOtp"
-            className="field__control"
-            type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={6}
-            value={otp}
-            onChange={(event) => setOtp(event.target.value)}
-          />
-          <button
-            type="button"
-            className="btn btn--secondary btn--block mt-3"
-            disabled={isResuming}
-            onClick={() => void resumeWithOtp()}
-          >
-            {t('flow.otp.verify')}
-          </button>
-        </div>
-      ) : null}
-
-      {mode === 'continue' ? (
-        <ContinueForm onResumed={onResumed} />
-      ) : null}
-
-      {sent ? (
-        <DismissibleNotice tone="info">{message}</DismissibleNotice>
-      ) : null}
-      {message !== null && !sent ? (
-        <p className="text-sm text-danger-700" role="alert">
-          {message}
-        </p>
-      ) : null}
+      <ContinueForm onResumed={onResumed} />
     </section>
   );
 }
@@ -213,6 +74,15 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
   // string — see the note where it is set.
   const [alreadySubmitted, setAlreadySubmitted] = useState(false);
 
+  /**
+   * Sends the code to the number the customer typed.
+   *
+   * <p><strong>WHY THE CODE IS REQUESTED EXPLICITLY RATHER THAN AUTOMATICALLY.</strong> The
+   * customer typed a number and a code, and they are going to press ONE button. Asking for
+   * the code behind that button — silently, on the first press — would make the customer
+   * wait for an SMS they did not ask for, and would make the button do two things. So the
+   * code is sent by its own button, and the RESUME button is the one that resumes.
+   */
   const askForCode = async () => {
     setError(null);
     try {
@@ -293,46 +163,25 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
     );
   }
 
-  if (!codeSent) {
-    return (
-      <div className="flex flex-col gap-3">
-        <p className="text-sm text-ink-600">{t('flow.resumeContinue.continueHint')}</p>
-
-        <div className="field">
-          <label className="field__label" htmlFor="continuePhone">
-            {t('common.phone')}
-          </label>
-          <input
-            id="continuePhone"
-            className="field__control"
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-          />
-        </div>
-
-        <button
-          type="button"
-          className="btn btn--primary btn--block"
-          disabled={isRequestingCode || phone.trim() === ''}
-          onClick={() => void askForCode()}
-        >
-          {t('flow.otp.send')}
-        </button>
-
-        {error !== null ? (
-          <p className="text-sm text-danger-700" role="alert">
-            {error}
-          </p>
-        ) : null}
-      </div>
-    );
-  }
-
   return (
     <div className="flex flex-col gap-3">
+      <p className="text-sm text-ink-600">{t('flow.resumeContinue.continueHint')}</p>
+
+      <div className="field">
+        <label className="field__label" htmlFor="continuePhone">
+          {t('common.phone')}
+        </label>
+        <input
+          id="continuePhone"
+          className="field__control"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          value={phone}
+          onChange={(event) => setPhone(event.target.value)}
+        />
+      </div>
+
       <div className="field">
         <label className="field__label" htmlFor="continueCode">
           {t('flow.otp.code')}
@@ -348,6 +197,24 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
           onChange={(event) => setCode(event.target.value)}
         />
       </div>
+
+      {/*
+        THE CODE REQUEST. It is a button of its own, and it is always there — the
+        customer's code may not have arrived, or they may have cleared the screen.
+
+        <p><strong>WHY IT IS NOT THE RESUME BUTTON.</strong> The Resume button's job is to
+        pick the journey up, and it is the only button that does that. Folding the code
+        request into it would mean the button's meaning depended on whether a code
+        happened to be typed.
+      */}
+      <button
+        type="button"
+        className="btn btn--secondary btn--block"
+        disabled={isRequestingCode || phone.trim() === ''}
+        onClick={() => void askForCode()}
+      >
+        {codeSent ? t('flow.otp.resend') : t('flow.otp.send')}
+      </button>
 
       <button
         type="button"

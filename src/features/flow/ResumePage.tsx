@@ -15,13 +15,11 @@ import { ResumePanel } from './ResumePanel';
  * <p><strong>WHY IT USES THE SAME PANEL AS THE EXPIRED-SESSION CASE.</strong> There is
  * one way to resume — the phone number plus the code — and there is no reason for
  * the panel to know which route the customer arrived from. Two panels would be two
- * copies of the same three modes, and they would drift.
+ * copies of the same form, and they would drift.
  *
- * <p><strong>WHY THE CONTINUATION IS THE DEFAULT MODE HERE.</strong> On this page
- * the customer has no live session, so the "continue" mode — the one that picks an
- * existing journey up where it was left — is the mode that answers the question they
- * came with. The link and OTP modes still work: they are the paths for a customer
- * whose session the server still knows about.
+ * <p><strong>AND WHY THERE IS ONLY ONE FORM.</strong> The panel used to offer a resume
+ * link and a bare OTP as well, and neither worked against the running API. The one
+ * that does work is the phone number plus the code, so it is the only one offered.
  */
 export function ResumePage() {
   const navigate = useNavigate();

@@ -20,10 +20,17 @@ import { useFlowStore } from '@/stores/flowStore';
  * continuation with a code, and a refusal shown in red would tell a customer their
  * application had failed. It has not failed — it is sitting with the bank. So the client
  * reads the code, takes the status out of the error's details, and shows the thank-you.
+ *
+ * <p><strong>AND WHY THERE IS ONE FORM.</strong> The panel used to offer three ways in —
+ * a resume link, a bare OTP, and the phone number plus the code. Measured against the
+ * running API, the first two never worked: the client sent {@code {phone}} and
+ * {@code {otp}} where the server wanted {@code {phoneNumber}}, and every call answered
+ * 400. So they were removed, and the tests below hold the panel to the one form that
+ * works.
  */
 
 /**
- * Renders the panel, on the "continue" tab.
+ * Renders the panel.
  */
 function renderPanel(): void {
   render(
@@ -34,17 +41,11 @@ function renderPanel(): void {
 }
 
 /**
- * Puts the panel on the "come back later" tab and types the phone number.
- *
- * <p><strong>WHY THE TAB IS NAMED EXACTLY.</strong> The panel has three tabs and two of
- * them read "Continue" — the first is "Continue your verification" and the third is
- * "Resume application". A loose match on "continue" lands on the first one, which is
- * the wrong form entirely.
+ * Types the phone number and asks for the code.
  */
 async function askForACode(phone = '01700000000'): Promise<void> {
-  await userEvent.click(screen.getByRole('tab', { name: 'Resume application' }));
   await userEvent.type(screen.getByLabelText(/mobile number/i), phone);
-  await userEvent.click(screen.getByRole('button', { name: /send/i }));
+  await userEvent.click(screen.getByRole('button', { name: /^send code$/i }));
 }
 
 afterEach(() => {
@@ -246,5 +247,63 @@ describe('the resume panel', () => {
 
     // A WRONG CODE IS NOT THE THANK-YOU.
     expect(document.body.textContent ?? '').not.toContain('already with the bank');
+  });
+
+  /**
+   * THE ONE WAY IN.
+   *
+   * <p><strong>WHY THIS TEST EXISTS.</strong> The panel used to offer three ways in — a
+   * resume link ("Continue your verification"), a bare OTP ("Verification code"), and the
+   * phone number plus the code ("Resume application"). Measured against the running API
+   * on 13 Dec 2026, the first two NEVER WORKED: the client sent {@code {phone}} and
+   * {@code {otp}} to {@code POST /verify/v1/resume}, and the server wants
+   * {@code {phoneNumber}}, so every call answered 400 with "phoneNumber is required".
+   *
+   * <p>So they were removed rather than repaired, and this test holds the panel to the
+   * one form that works.
+   */
+  it('offers ONLY the "Resume application" way in', () => {
+    renderPanel();
+
+    // THE ONE WAY IN IS THERE.
+    expect(screen.getByRole('button', { name: 'Resume application' })).toBeInTheDocument();
+
+    // AND THE TWO THAT NEVER WORKED ARE GONE. There are no tabs to switch between.
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Continue your verification' })).toBeNull();
+    expect(document.body.textContent ?? '').not.toContain('Continue your verification');
+    expect(document.body.textContent ?? '').not.toContain('We have sent a link');
+  });
+
+  it('shows the mobile number, the code and the Resume button together', () => {
+    renderPanel();
+
+    // THE THREE THINGS THE CUSTOMER NEEDS, ON ONE SCREEN.
+    expect(screen.getByLabelText(/mobile number/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/code/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Resume application' })).toBeInTheDocument();
+  });
+
+  it('will not resume without a code, and will not ask for a code without a number', async () => {
+    renderPanel();
+
+    // THE NUMBER IS REQUIRED BEFORE A CODE CAN BE SENT.
+    expect(screen.getByRole('button', { name: /^send code$/i })).toBeDisabled();
+
+    // AND THE CODE IS REQUIRED BEFORE THE JOURNEY CAN BE PICKED UP.
+    expect(screen.getByRole('button', { name: 'Resume application' })).toBeDisabled();
+  });
+
+  it('asks for the code through the route the server actually has', async () => {
+    const request = vi
+      .spyOn(verifyApi, 'requestContinuationCode')
+      .mockResolvedValue({ expiresAt: '2026-12-11T12:00:00Z', ttlSeconds: 300 });
+
+    renderPanel();
+    await askForACode();
+
+    await waitFor(() => {
+      expect(request).toHaveBeenCalledWith({ phone: '01700000000' });
+    });
   });
 });
