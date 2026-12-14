@@ -150,9 +150,68 @@ export function Modal({
 
     <p>So the dialog's cancel event is cancelled and turned back into the same callback,
     and the same is done for a click on the backdrop.
+
+    <p><strong>AND WHY A NESTED DIALOG IS NOT ALLOWED TO REACH THIS ONE.</strong> The
+    lightbox is rendered inside the request detail's dialog, so the two are nested in the
+    DOM. An event raised by the lightbox bubbles up to this dialog's handlers, and this
+    dialog would then close as well — the reviewer who dismisses an enlarged face would
+    lose the case they were reading. The dialog therefore asks whether the event came
+    from a dialog nested inside it, and ignores it if it did.
   */
   function handleCancel(event: React.SyntheticEvent<HTMLDialogElement>): void {
+    // THE ESCAPE BELONGS TO A DIALOG NESTED INSIDE THIS ONE. The browser fires
+    // "cancel" for the dialog the reviewer is actually in, and it bubbles up to this
+    // one — which would close the case as well as the photograph.
+    if (cameFromNestedDialog(event.target)) {
+      return;
+    }
+
     event.preventDefault();
+    onClose();
+  }
+
+  /**
+   * Whether the event came from a dialog nested inside this one.
+   *
+   * <p><strong>WHY THIS IS ASKED RATHER THAN ASSUMED.</strong> The lightbox lives inside
+   * the request detail's dialog in the DOM. So the lightbox's own close button, its
+   * Escape key and its backdrop click all reach this dialog's handlers as they bubble up
+   * — and this dialog would close too, taking the case with it. An event that began
+   * inside a nested dialog belongs to that dialog alone.
+   *
+   * <p><strong>AND WHY EVERY NESTED DIALOG IS CHECKED, NOT JUST THE FIRST.</strong> A
+   * dialog inside a dialog inside a dialog is not a shape the app has today, but the
+   * check that answers "is there a dialog inside this one?" should not depend on how
+   * many there are — a check that only looked at the first would let the third level's
+   * events through the second.
+   *
+   * @param target the element the event started on
+   * @returns whether the event began inside a dialog nested in this one
+   */
+  function cameFromNestedDialog(target: EventTarget | null): boolean {
+    const dialog = dialogRef.current;
+    if (dialog === null || !(target instanceof Node)) {
+      return false;
+    }
+
+    const nested = Array.from(dialog.querySelectorAll("dialog"));
+
+    return nested.some((child) => target === child || child.contains(target));
+  }
+
+  /**
+   * Closes this dialog, and stops the click from reaching any dialog around it.
+   *
+   * <p><strong>WHY THE EVENT IS STOPPED HERE AND NOT ONLY CHECKED FOR FURTHER UP.</strong>
+   * The close button is a React element, so the click is a synthetic event that travels
+   * through React's tree — and the request detail's dialog is an ancestor of it in the
+   * DOM. Stopping the event at the button means the ancestor never hears about the
+   * click at all, which is stronger than the ancestor deciding to ignore it. The check
+   * in {@link cameFromNestedDialog} is the second line of defence for the events React
+   * does not own — the browser's own "cancel", and a click on the backdrop.
+   */
+  function handleClose(event: React.MouseEvent<HTMLButtonElement>): void {
+    event.stopPropagation();
     onClose();
   }
 
@@ -167,6 +226,12 @@ export function Modal({
   function handleClick(event: React.MouseEvent<HTMLDialogElement>): void {
     const dialog = dialogRef.current;
     if (dialog === null) {
+      return;
+    }
+
+    // THE CLICK BELONGS TO A DIALOG NESTED INSIDE THIS ONE. The lightbox is on top and
+    // handles its own clicks; this dialog must not answer for them.
+    if (cameFromNestedDialog(event.target)) {
       return;
     }
 
@@ -207,7 +272,7 @@ export function Modal({
         <button
           type="button"
           className="btn btn--ghost btn--sm shrink-0"
-          onClick={onClose}
+          onClick={handleClose}
         >
           {t("app.close")}
         </button>
