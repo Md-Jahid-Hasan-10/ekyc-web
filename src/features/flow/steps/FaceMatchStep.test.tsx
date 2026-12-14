@@ -6,6 +6,7 @@ import { FaceMatchStep } from './FaceMatchStep';
 import * as verifyApi from '@/api/verifyApi';
 import { ApiError } from '@/api/client';
 import { installFakeCamera, stubCanvas2d, stubVideoSize, type FakeCamera } from '@/test/fakeCamera';
+import { DARK_FACE_TONES, LOW_CONTRAST_FACE_TONES, paintFace } from '@/test/fakeCamera';
 
 /**
  * The face-match step's test.
@@ -236,5 +237,88 @@ describe('the face-match copy', () => {
     unmount();
 
     expect(camera.allStopped()).toBe(true);
+  });
+});
+
+/**
+ * The face-match step, judged as a FACE.
+ *
+ * <p><strong>WHY THIS BLOCK EXISTS.</strong> This step used to show ONE flat generic
+ * message for every capture failure, and — before that — it judged the selfie with the
+ * DOCUMENT gate, so the customer could be told "One edge of the document is outside the
+ * photo" on a selfie screen. The step now declares that it is photographing a face, and
+ * the message it shows comes from the face's own vocabulary.
+ *
+ * <p><strong>WHY THE FRAME IS A FACE AND NOT A DOCUMENT.</strong> The document painter
+ * produces a rectangle with a dark outline, and the document detector FINDS it — so a
+ * test that painted a document would pass even if this step were still wired to the
+ * document path. The face painter draws an oval, which the detector has no business
+ * finding, and which therefore exercises the face path's own behaviour.
+ *
+ * <p><strong>WHY THE LOCALE IS BANGLA.</strong> The rest of this file renders in Bangla,
+ * and Bangla is the primary locale — the one the customers actually read. A check that
+ * only ever ran in English would leave the Bangla screen untested, and the leak this
+ * block exists to catch was in both languages.
+ */
+describe('the face-match step, judged as a face', () => {
+  it('never tells the customer that a DOCUMENT edge is outside the photo', async () => {
+    const user = userEvent.setup();
+    // THE LOW-CONTRAST FACE, NOT A GOOD ONE.
+    //
+    // The point of this test is what the customer is TOLD, and a face that passes the
+    // gate produces NO message at all — so the assertion would pass for the wrong
+    // reason, proving only that the screen is empty. A face that FAILS the gate
+    // produces the message, and the message is what this test is about.
+    //
+    // <p><strong>WHY LOW-CONTRAST AND NOT BLURRY.</strong> The two vocabularies have to
+    // be told apart, and the "blurry" message cannot do it: the English is word-for-word
+    // the same for a document and for a face. The low-contrast pair can be told apart in
+    // BOTH languages — the document says "the WRITING", the face says "YOUR FACE".
+    restoreCanvas = stubCanvas2d(paintFace(LOW_CONTRAST_FACE_TONES));
+
+    renderStep();
+
+    await user.click(screen.getByRole('button', { name: 'সেলফি তুলুন' }));
+
+    // The step moves to its "shot taken" half, where the quality note is shown.
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'জমা দিন' })).toBeEnabled();
+    });
+
+    // THE FACE'S OWN MESSAGE, IN BANGLA. It says "আপনার মুখ" (your face), where the
+    // document's message for the same reason says "পরিষ্কার লেখা" (clear writing).
+    await waitFor(() => {
+      expect(document.body.textContent ?? '').toContain('আপনার মুখ');
+    });
+
+    const text = document.body.textContent ?? '';
+
+    // Not just the one English string from the bug report — the DOCUMENT vocabulary in
+    // general must not reach a face screen, in any language.
+    expect(text).not.toContain('document');
+    expect(text).not.toContain('ডকুমেন্ট');
+    expect(text).not.toContain('ছবির বাইরে');
+    expect(text).not.toContain('পরিষ্কার লেখা');
+  });
+
+  it('reports a dim face as TOO DARK, not as BLURRY', async () => {
+    const user = userEvent.setup();
+    restoreCanvas = stubCanvas2d(paintFace(DARK_FACE_TONES));
+
+    renderStep();
+
+    await user.click(screen.getByRole('button', { name: 'সেলফি তুলুন' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'জমা দিন' })).toBeEnabled();
+    });
+
+    const text = document.body.textContent ?? '';
+
+    // THE ORDERING, AT THE LEVEL THE CUSTOMER SEES IT. A dim face is also a
+    // low-variance one, so a blur-first gate would tell the customer to hold the phone
+    // still — which does not make the room brighter.
+    expect(text).toContain('অন্ধকার');
+    expect(text).not.toContain('ঝাপসা');
   });
 });

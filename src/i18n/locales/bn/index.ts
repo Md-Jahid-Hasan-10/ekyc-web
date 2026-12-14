@@ -938,6 +938,26 @@ export const bn: MessageTree = {
       qualityFailed: 'ছবিটির মান ঠিক মতো হয়নি। আবার তুলুন।',
       devBypass:
         'ক্যামেরা নেই? ছবি ছাড়াই এগিয়ে যান (পরীক্ষার জন্য)। আমরা তবুও পরিচয়পত্রটি যাচাই করব।',
+      /*
+        THE CARD'S OWN QUALITY VOCABULARY.
+
+        <p><strong>WHY THE BANGLA SAYS "কার্ড" AND NOT "পরিচয়পত্র".</strong> পরিচয়পত্র is the
+        word for the identity DOCUMENT, and it is the word this message must NOT use —
+        telling a customer that the edge of a document is outside the photo, when what they
+        are holding is a card, is the bug. কার্ড is the word a Bangla speaker actually uses
+        for a card, and it is already in this catalogue (ডেবিট কার্ড).
+
+        <p><strong>AND WHY THE PHOTOGRAPH-LEVEL ONES ARE THE SAME AS THE DOCUMENT'S.</strong>
+        "ছবিটি ঝাপসা" describes the photograph, not the thing photographed, and Bangla has no
+        distinct way to say it for a card.
+      */
+      blurry: 'ছবিটি ঝাপসা। ফোনটি স্থির রাখুন আর আবার তুলুন।',
+      glare: 'ছবিতে আলোর প্রতিফলন পড়েছে। আলো সরাসরি না পড়ে এমন জায়গায় তুলুন।',
+      tooDark: 'ছবিটি খুব অন্ধকার। আরও আলোর জায়গায় তুলুন।',
+      tooBright: 'ছবিটি খুব উজ্জ্বল। সরাসরি রোদ এড়িয়ে তুলুন।',
+      lowContrast: 'ছবিতে পরিষ্কার লেখা দেখা যাচ্ছে না। পরিষ্কার আলোর মধ্যে তুলুন।',
+      cardCutOff: 'কার্ডের একটি প্রান্ত ছবির বাইরে। ফোনটি একটু দূরে রেখে তুলুন।',
+      cardNotDetected: 'কার্ডটি খুঁজে পাওয়া যায়নি। সমতল, পরিষ্কার জায়গায় ছবি তুলুন।',
     },
     fieldReview: {
       title: 'পরিচয়পত্রের তথ্য দেখুন',
@@ -986,6 +1006,12 @@ export const bn: MessageTree = {
       takeSelfie: 'সেলফি তুলুন',
       selfieTaken: 'আপনার ছবি নেওয়া হয়েছে।',
       selfieUnclear: 'ছবিটি পরিষ্কার নয়। সুরোজ্জ্বল জায়গায় মুখটি ফ্রেমের মধ্যে রেখে আবার তুলুন।',
+      blurry: 'ছবিটি ঝাপসা। ফোনটি স্থির রাখুন আর আবার তুলুন।',
+      glare: 'ছবিতে আলোর প্রতিফলন পড়েছে। আলো থেকে একটু সরে গিয়ে আবার তুলুন।',
+      tooDark: 'ছবিটি খুব অন্ধকার। আরও আলোর জায়গায় গিয়ে আবার তুলুন।',
+      tooBright: 'ছবিটি খুব উজ্জ্বল। সরাসরি আলো থেকে একটু সরে গিয়ে আবার তুলুন।',
+      lowContrast: 'ছবিতে আপনার মুখ পরিষ্কার দেখা যাচ্ছে না। আরও আলোর জায়গায় গিয়ে আবার তুলুন।',
+      faceNotFramed: 'ফ্রেমে আপনার মুখ পরিষ্কার দেখা যাচ্ছে না। একটু পিছিয়ে গিয়ে আবার তুলুন।',
       whyFaceMatch:
         'আমরা আপনার সেলফি আপনার পরিচয়পত্রের ছবির সাথে মিলিয়ে দেখি। এটি নিশ্চিত করে যে আবেদনটি আপনারই।',
       cameraLabel: 'আপনার সেলফি',

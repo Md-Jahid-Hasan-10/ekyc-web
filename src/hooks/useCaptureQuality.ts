@@ -7,6 +7,7 @@ import {
   QUALITY_THRESHOLDS,
   type CaptureQualityThresholds,
 } from '@/capture/qualityThresholds';
+import type { CaptureSubject } from '@/capture/subject';
 import { useCaptureStore } from '@/stores/captureStore';
 
 /**
@@ -52,6 +53,24 @@ export interface UseCaptureQualityResult {
   assessment: QualityAssessment | null;
   /** Whether an assessment is in flight. */
   isAssessing: boolean;
+  /**
+   * Whether the video element is showing a frame that can be captured.
+   *
+   * <p><strong>WHY THIS IS NOT THE SAME AS {@code stream !== null}.</strong> The stream
+   * being open only means the browser gave us a camera. The element needs a moment
+   * AFTER the stream is attached to it before it has any pixels: its
+   * {@code videoWidth} is zero until then, and a capture taken in that window grabs
+   * nothing at all.
+   *
+   * <p>That window is invisible in a step that renders one video element, because the
+   * element and the stream arrive together. It is NOT invisible in a step that swaps
+   * its element — the identity-card step replaces the element when the customer
+   * switches sides — and there the customer can press the shutter in the gap and watch
+   * the photograph silently not be taken.
+   *
+   * <p>So the shutter is gated on this, and not on the stream.
+   */
+  hasFrame: boolean;
   /**
    * Assesses the frame that is currently on screen.
    *
@@ -121,6 +140,61 @@ export interface UseCaptureQualityOptions {
    * single image slot, which is what every one-sided step wants.
    */
   side?: string;
+  /**
+   * What this capture is a photograph OF — a document or a face.
+   *
+   * <p><strong>WHY IT IS NOT DERIVED FROM {@code facingMode}.</strong> The obvious shortcut is
+   * to read it off the camera: the front camera photographs a face, the back camera a
+   * document. That inference is wrong twice over. The liveness step also uses the front
+   * camera, so {@code 'user'} does not mean "document" is already false — and a selfie taken
+   * with the back camera would be classified as a document and would get the document's
+   * framing check and its landscape crop back.
+   *
+   * <p>The step knows what it is photographing, so the step says so.
+   *
+   * <p><strong>WHY IT MATTERS.</strong> A document is judged on whether it is fully inside the
+   * frame and is then rectified to a square-on card for the OCR. A face is neither: a face is
+   * not a quadrilateral, so the framing check reports it as a cut-off document, and the
+   * card-shaped crop stretches the customer's photograph.
+   */
+  subject?: CaptureSubject;
+}
+
+/**
+ * Attaches a stream to a video element, and asks the element to play.
+ *
+ * <p><strong>WHY THE ELEMENT IS PLAYED AND NOT LEFT TO {@code autoPlay}.</strong> The
+ * {@code autoPlay} attribute only covers an element that is loading. A
+ * {@code srcObject} assigned to an element that is already on screen is not a load, so
+ * the element stays paused — and a paused element has no {@code videoWidth}, so the
+ * capture grabs nothing at all. A step that renders its video element more than once
+ * (the identity-card step swaps between the camera screen and the two-sided screen)
+ * therefore ends up with a camera that shows nothing and records nothing: the customer
+ * photographs their identity card and the photograph does not stay.
+ *
+ * <p><strong>AND WHY THE FAILURE IS SWALLOWED.</strong> A browser may refuse to play
+ * until the customer has interacted with the page, and a test environment may not
+ * implement playback at all. Neither is an error the customer can do anything about,
+ * and neither is worth crashing the step over — the capture's own guard turns a
+ * zero-width element into "nothing to grab".
+ *
+ * @param element the video element
+ * @param stream the stream to show in it
+ */
+function attachStream(element: HTMLVideoElement, stream: MediaStream): void {
+  element.srcObject = stream;
+
+  try {
+    const played = element.play() as Promise<void> | undefined;
+    if (played !== undefined && typeof played.catch === 'function') {
+      void played.catch(() => {
+        // A browser that will not play yet is not an error.
+      });
+    }
+  } catch {
+    // Some environments have no playback at all. The element still has the stream,
+    // and the capture's own guard handles an element with no dimensions.
+  }
 }
 
 /**
@@ -129,13 +203,27 @@ export interface UseCaptureQualityOptions {
 export function useCaptureQuality(
   options: UseCaptureQualityOptions = {},
 ): UseCaptureQualityResult {
-  const { facingMode = 'environment', thresholds = QUALITY_THRESHOLDS, side } = options;
+  const {
+    facingMode = 'environment',
+    thresholds = QUALITY_THRESHOLDS,
+    side,
+    subject = 'DOCUMENT',
+  } = options;
 
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [assessment, setAssessment] = useState<QualityAssessment | null>(null);
   const [isAssessing, setIsAssessing] = useState(false);
+  /**
+   * Whether the video element has a frame yet.
+   *
+   * <p><strong>WHY IT IS A PIECE OF STATE AND NOT A READ OF THE ELEMENT.</strong> The
+   * element's {@code videoWidth} changes with no React event to announce it, so a
+   * component that only re-renders when its state changes would never learn that the
+   * frame arrived — and the shutter would stay disabled for ever.
+   */
+  const [hasFrame, setHasFrame] = useState(false);
 
   /** The video element the frames are grabbed from. */
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -143,6 +231,8 @@ export function useCaptureQuality(
   const streamRef = useRef<MediaStream | null>(null);
   /** The canvas the frames are drawn into. Reused — a canvas per frame would churn. */
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  /** Undoes the frame listeners on the current video element. */
+  const frameListenerCleanupRef = useRef<(() => void) | null>(null);
 
   const setCapture = useCaptureStore((state) => state.setCapture);
   const setSideCapture = useCaptureStore((state) => state.setSideCapture);
@@ -201,6 +291,18 @@ export function useCaptureQuality(
 
         streamRef.current = acquired;
         setStream(acquired);
+
+        // THE STREAM ARRIVES AFTER THE ELEMENT, USUALLY.
+        //
+        // The element is on screen from the first render, and the camera is granted
+        // later. So by the time the stream exists there is very often an element
+        // waiting for it — and a hook that only attached the stream in
+        // `setVideoElement` would leave that element without a source, showing a
+        // black rectangle for ever.
+        const element = videoRef.current;
+        if (element !== null) {
+          attachStream(element, acquired);
+        }
       } catch (cause) {
         if (!isCancelled()) {
           setError(cause instanceof Error ? cause : new Error(String(cause)));
@@ -244,6 +346,13 @@ export function useCaptureQuality(
         }
       }
       streamRef.current = null;
+
+      // THE LISTENERS GO WITH THE HOOK. A listener left on an element the hook no
+      // longer draws from is a listener that can still change state.
+      if (frameListenerCleanupRef.current !== null) {
+        frameListenerCleanupRef.current();
+        frameListenerCleanupRef.current = null;
+      }
     };
   }, [startCamera]);
 
@@ -253,13 +362,85 @@ export function useCaptureQuality(
    * <p>The element is a REF rather than something the caller renders, because the hook
    * needs the element itself to grab frames from. The caller renders the element and
    * passes it in through {@link setVideoElement}.
+   *
+   * <p><strong>AND WHY THE ELEMENT IS PLAYED EXPLICITLY.</strong> The {@code autoPlay}
+   * attribute only covers the FIRST element: a browser honours it when an element loads,
+   * and a {@code srcObject} assigned afterwards is not a load, so the element stays
+   * paused. A step that renders its video element more than once — the identity-card
+   * step swaps between the camera screen and the two-sided screen — therefore ends up
+   * with a paused element whose {@code videoWidth} is zero. The capture then grabs NO
+   * frame at all, and the customer photographs their identity card and NOTHING is
+   * recorded: the photograph silently does not stay.
+   *
+   * <p>So the element is played here, and a failed play is ignored — a browser that
+   * refuses to play (no user gesture yet) simply stays paused, which the capture's
+   * own guard already handles.
    */
   const setVideoElement = useCallback((element: HTMLVideoElement | null) => {
-    videoRef.current = element;
-    const current = streamRef.current;
-    if (element !== null && current !== null) {
-      element.srcObject = current;
+    // THE OLD ELEMENT'S LISTENERS GO FIRST.
+    //
+    // An element that is no longer on the screen must not be able to change this
+    // hook's state — and a listener that outlives its element is a leak that grows
+    // with every side the customer photographs.
+    if (frameListenerCleanupRef.current !== null) {
+      frameListenerCleanupRef.current();
+      frameListenerCleanupRef.current = null;
     }
+
+    videoRef.current = element;
+
+    // A NEW ELEMENT HAS NO FRAME YET.
+    //
+    // The old element's frame is not the new element's frame, and the shutter must not
+    // be offered until the new one has pixels — otherwise the customer photographs
+    // the back of their card into a void and nothing is recorded.
+    setHasFrame(false);
+
+    if (element === null) {
+      return;
+    }
+
+    /*
+      THE FRAME ARRIVES WITHOUT ANNOUNCING ITSELF.
+
+      There is no event for "the video has its first frame" that a React component can
+      subscribe to, but `loadedmetadata` is the event the browser fires once the
+      element knows its dimensions — and the dimensions are exactly what the capture
+      needs. So the hook listens for it.
+
+      <p><strong>AND WHY THE LISTENER IS ALSO CHECKED IMMEDIATELY.</strong> An element
+      that was already showing a frame when it was handed over — the same element,
+      re-attached — will not fire `loadedmetadata` again, so the check has to happen
+      either way.
+    */
+    const noteFrame = () => {
+      if (videoRef.current === element && element.videoWidth > 0) {
+        setHasFrame(true);
+      }
+    };
+
+    element.addEventListener('loadedmetadata', noteFrame);
+    element.addEventListener('canplay', noteFrame);
+    element.addEventListener('resize', noteFrame);
+
+    frameListenerCleanupRef.current = () => {
+      element.removeEventListener('loadedmetadata', noteFrame);
+      element.removeEventListener('canplay', noteFrame);
+      element.removeEventListener('resize', noteFrame);
+    };
+
+    // THE STREAM IS ATTACHED HERE, AND TOO LATE IS HANDLED.
+    //
+    // The element and the stream arrive independently: the element is on screen
+    // immediately, and the stream arrives when the camera is granted. So the element
+    // may well be handed over BEFORE there is a stream to attach to it — and a hook
+    // that returned early there would leave the element without a source for ever.
+    const current = streamRef.current;
+    if (current !== null) {
+      attachStream(element, current);
+    }
+
+    noteFrame();
   }, []);
 
   /**
@@ -298,11 +479,11 @@ export function useCaptureQuality(
    */
   const assess = useCallback(
     (frame: RgbaImage): QualityAssessment => {
-      const result = evaluateCapture(frame, thresholds).assessment;
+      const result = evaluateCapture(frame, thresholds, subject).assessment;
       setAssessment(result);
       return result;
     },
-    [thresholds],
+    [subject, thresholds],
   );
 
   const assessFrame = useCallback(async (): Promise<QualityAssessment | null> => {
@@ -324,7 +505,7 @@ export function useCaptureQuality(
       return;
     }
 
-    const outcome = evaluateCapture(frame, thresholds);
+    const outcome = evaluateCapture(frame, thresholds, subject);
     setAssessment(outcome.assessment);
 
     const blob = await rgbaToBlob(outcome.image);
@@ -348,7 +529,7 @@ export function useCaptureQuality(
     }
 
     setCapture(blob, metadata, quality);
-  }, [facingMode, grabFrame, setCapture, setSideCapture, side, thresholds]);
+  }, [facingMode, grabFrame, setCapture, setSideCapture, side, subject, thresholds]);
 
   return {
     stream,
@@ -356,6 +537,7 @@ export function useCaptureQuality(
     error,
     assessment,
     isAssessing,
+    hasFrame,
     assessFrame,
     capture,
     start,

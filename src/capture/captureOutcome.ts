@@ -1,10 +1,11 @@
 import { autoCrop } from './autoCrop';
 import { toGray, type RgbaImage } from './image';
-import { assessQuality, type QualityAssessment } from './quality';
+import { assessQuality, isPlausibleDocument, type QualityAssessment } from './quality';
 import {
   QUALITY_THRESHOLDS,
   type CaptureQualityThresholds,
 } from './qualityThresholds';
+import type { CaptureSubject } from './subject';
 import type { CaptureQuality } from '@/stores/captureStore';
 
 /**
@@ -58,18 +59,64 @@ export interface CaptureOutcome {
  *
  * @param frame the captured frame, in RGBA
  * @param thresholds the shared thresholds
+ * @param subject what the capture is a photograph of
  * @returns the outcome
  */
 export function evaluateCapture(
   frame: RgbaImage,
   thresholds: CaptureQualityThresholds = QUALITY_THRESHOLDS,
+  subject: CaptureSubject = 'DOCUMENT',
 ): CaptureOutcome {
-  const assessment = assessQuality(toGray(frame), thresholds);
+  const gray = toGray(frame);
+  const assessment = assessQuality(gray, thresholds, subject);
+
+  // A FACE IS NOT RECTIFIED.
+  //
+  // The auto-crop exists to flatten a document so the OCR reads it square-on, and its
+  // output size (1024 x 640) is an identity card's landscape aspect ratio. Applied to a
+  // selfie it does not flatten anything — there is no quadrilateral — but it DOES
+  // resample the customer's face into a card-shaped rectangle, which is what turned the
+  // selfie into a stretched, blurry landscape image.
+  //
+  // So the original frame IS the outcome for a face. This is the same answer the
+  // document path gives when its detection fails, and the same answer the code has
+  // always promised: "the capture falls back to the un-cropped frame, which is recorded
+  // rather than hidden."
+  if (subject === 'FACE') {
+    return { assessment, image: frame, cropped: false };
+  }
+
+  // THE CROP IS GATED ON THE DETECTION BEING PLAUSIBLE.
+  //
+  // The auto-crop rectifies whatever quadrilateral the detector returned, and the
+  // detector finds a quadrilateral in whatever it can — including the middle of a pale
+  // curtain, where it latched onto a 130 x 60 patch and the crop blew it up to
+  // 1024 x 640. An eightfold magnification of a fragment is not the customer's card; it
+  // is a washed-out rectangle, and the customer was shown it as their photograph.
+  //
+  // So the crop asks one question first: is this quadrilateral a document at all? The
+  // answer is the framing check's OWN area floor — the same ratio that already rejected
+  // the spurious detection while the crop went ahead regardless — plus the requirement
+  // that the corners are actually in the picture.
+  //
+  // <p><strong>AND WHY A CUT-OFF CARD IS STILL RECTIFIED.</strong> The plausibility check
+  // deliberately does NOT include the border-run, so a card whose edge runs off the
+  // picture — a real card, wrongly framed — still passes and is still flattened. Flattening
+  // it is what makes it legible to the OCR. The gate here is about a detection being
+  // REAL, not about it being well framed.
+  const document = assessment.metrics.document;
+
+  if (document === null || !isPlausibleDocument(document, gray, thresholds)) {
+    // THE FALLBACK IS THE ORIGINAL FRAME. The assessment still says the capture failed
+    // and why — the customer is told "one edge of the card is outside the photo" — and
+    // the preview behind the message is now their actual photograph.
+    return { assessment, image: frame, cropped: false };
+  }
 
   // The auto-crop rectifies the document, so the OCR that follows reads a square-on
   // image. It falls back to the un-cropped image when the detection fails, which is
   // recorded rather than hidden.
-  const cropped = autoCrop(frame, assessment.metrics.document, thresholds);
+  const cropped = autoCrop(frame, document, thresholds);
 
   return { assessment, image: cropped.image, cropped: cropped.cropped };
 }

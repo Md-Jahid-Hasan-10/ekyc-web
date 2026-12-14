@@ -125,6 +125,11 @@ describe('the Bangla catalogue', () => {
       'flow.document.lowContrast': 'আলো',
       'flow.document.documentCutOff': 'দূরে',
       'flow.document.documentNotDetected': 'সমতল',
+      // THE CARD'S OWN MESSAGES. The customer is photographing an identity CARD, and
+      // these two are the ones that name the thing in their hands — so they are the
+      // ones that can be told apart from the document's.
+      'flow.nid.cardCutOff': 'দূরে',
+      'flow.nid.cardNotDetected': 'সমতল',
     };
 
     for (const [key, remedy] of Object.entries(remedies)) {

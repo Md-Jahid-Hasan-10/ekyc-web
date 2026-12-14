@@ -10,6 +10,7 @@ import {
   QUALITY_THRESHOLDS,
   type CaptureQualityThresholds,
 } from './qualityThresholds';
+import type { CaptureSubject } from './subject';
 
 /**
  * The capture-quality metrics.
@@ -744,13 +745,24 @@ export function documentRegion(
  * therefore runs first — the region is needed before the glare and exposure metrics can be
  * computed — and the blur metric uses the downsampled original rather than the cropped
  * region, because the blur threshold was calibrated on a full downsampled frame.
+ *
+ * <p><strong>AND WHY A FACE SKIPS THE DETECTION.</strong> The detector looks for the outline
+ * of a rectangular document. Run on a face it does not fail cleanly — it finds a spurious
+ * quadrilateral in the eye and mouth region, and the framing check then reports the face as a
+ * cut-off document. So for a face the detector is not run at all: there is no document region,
+ * and the metrics are measured over the WHOLE FRAME, which is the region a face actually
+ * occupies.
  */
 export function computeMetrics(
   image: GrayImage,
   thresholds: CaptureQualityThresholds = QUALITY_THRESHOLDS,
+  subject: CaptureSubject = 'DOCUMENT',
 ): QualityMetrics {
-  const document = detectDocument(image, thresholds);
-  const region = documentRegion(image, document);
+  // A FACE HAS NO DOCUMENT REGION, so the detector is not run and the metrics are measured
+  // over the whole frame. The detection is also the most expensive part of the metrics, so
+  // skipping it is not only more correct — it is cheaper.
+  const document = subject === 'FACE' ? null : detectDocument(image, thresholds);
+  const region = subject === 'FACE' ? fullRegion(image) : documentRegion(image, document);
 
   const analysis = downsampleToWidth(image, thresholds.blur.analysisWidth);
   const sharpness = varianceOfLaplacian(analysis);

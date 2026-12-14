@@ -4,9 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { I18nProvider } from '@/i18n';
 import { FaceVerificationStep } from './FaceVerificationStep';
 import {
+  DARK_FACE_TONES,
   GOOD_DOCUMENT_TONES,
+  LOW_CONTRAST_FACE_TONES,
   installFakeCamera,
   paintDocument,
+  paintFace,
   stubCanvas2d,
   stubVideoSize,
   type FakeCamera,
@@ -252,5 +255,113 @@ describe('the face-verification step', () => {
       expect(document.body.textContent ?? '').toContain('not a photo');
     });
     expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('the customer SEES the photograph they just took', async () => {
+    renderStep();
+
+    await takeSelfie();
+
+    // The preview is not a nicety. A customer who cannot see the photograph they
+    // just took is being asked to accept a photograph they have never seen — and the
+    // "take again" button is a judgement they can only make if the photograph is on
+    // screen.
+    //
+    // <p><strong>WHY THE src IS ASSERTED AND NOT THE PIXELS.</strong> The canvas stub
+    // hands back a ONE-BYTE fake PNG, so there are no pixels to decode. What matters is
+    // that the element carries a blob URL — the browser's way of pointing an <img> at
+    // the customer's own bytes.
+    const preview = await screen.findByAltText('Your selfie') as HTMLImageElement;
+
+    expect(preview).toBeInTheDocument();
+    expect(preview.src).toMatch(/^blob:/);
+  });
+
+  it('the preview KEEPS the SAME url when the screen re-renders', async () => {
+    renderStep();
+
+    await takeSelfie();
+
+    const preview = await screen.findByAltText('Your selfie') as HTMLImageElement;
+    const first = preview.src;
+
+    // The step re-renders when the upload state changes. The photograph's url must
+    // not change underneath the customer — a src that changes on every render makes
+    // the photograph flicker, which is what "the photo does not stay" looks like.
+    await waitFor(() => {
+      expect(screen.getByAltText('Your selfie')).toBeInTheDocument();
+    });
+
+    expect((screen.getByAltText('Your selfie') as HTMLImageElement).src).toBe(first);
+  });
+});
+
+/**
+ * The face-verification step, judged as a FACE.
+ *
+ * <p><strong>WHY THIS BLOCK EXISTS — THE BUG IT PINS DOWN.</strong> The selfie used to go
+ * through the DOCUMENT quality gate and the DOCUMENT auto-crop. The detector found a
+ * spurious quadrilateral in the eye-and-mouth region, so the capture was reported as
+ * {@code DOCUMENT_CUT_OFF} and the customer was told "One edge of the document is
+ * outside the photo. Move the phone back a little." — document wording, on a selfie
+ * screen, about a photograph that was then stretched onto an identity card's landscape
+ * rectangle.
+ *
+ * <p><strong>WHY THE FRAME HERE IS A FACE AND NOT A DOCUMENT.</strong> The document
+ * painter produces a rectangle with a dark outline, and the document detector FINDS it.
+ * A test that painted a document and expected the face path would pass even if the
+ * step had been wired to the document path — because the document path handles a
+ * document perfectly. The face painter draws an OVAL, which the detector has no
+ * business finding.
+ */
+describe('the face-verification step, judged as a face', () => {
+  it('never tells the customer that a DOCUMENT edge is outside the photo', async () => {
+    // THE LOW-CONTRAST FACE, NOT A GOOD ONE.
+    //
+    // The point of this test is what the customer is TOLD, and a face that passes the
+    // gate produces NO message at all — so the assertion would pass for the wrong
+    // reason, proving only that the screen is empty. A face that FAILS the gate
+    // produces the message, and the message is what this test is about.
+    restoreCanvas = stubCanvas2d(paintFace(LOW_CONTRAST_FACE_TONES));
+
+    renderStep();
+
+    await takeSelfie();
+
+    // THE FACE'S OWN MESSAGE. It says "YOUR FACE", where the document's message for the
+    // same reason says "The WRITING" — so this assertion can actually tell the two
+    // vocabularies apart, which the "blurry" message cannot (the two are word-for-word
+    // identical).
+    await waitFor(() => {
+      expect(document.body.textContent ?? '').toContain('Your face is not clear');
+    });
+
+    // The whole document vocabulary is checked, not just the one string from the bug
+    // report — "the document was not found" is the other document word the face screen
+    // used to be able to show.
+    const text = document.body.textContent ?? '';
+    expect(text).not.toContain('document was not found');
+    expect(text).not.toContain('outside the photo');
+    expect(text).not.toContain('One edge of the document');
+    expect(text).not.toContain('The writing on the photo');
+  });
+
+  it('reports a dim face as TOO DARK, not as BLURRY', async () => {
+    // THE ORDERING, AT THE LEVEL THE CUSTOMER SEES IT.
+    //
+    // The blur metric is not brightness-invariant, and a face is mostly smooth skin —
+    // so a dim face is also a low-variance one, and the blur check would fire too. The
+    // blur diagnosis is the wrong one: holding the phone still does not make the room
+    // brighter.
+    restoreCanvas = stubCanvas2d(paintFace(DARK_FACE_TONES));
+
+    renderStep();
+
+    await takeSelfie();
+
+    await waitFor(() => {
+      expect(document.body.textContent ?? '').toContain('The photo is too dark');
+    });
+    expect(document.body.textContent ?? '').not.toContain('blurry');
   });
 });

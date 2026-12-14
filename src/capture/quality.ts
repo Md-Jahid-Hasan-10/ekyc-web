@@ -4,6 +4,7 @@ import {
   QUALITY_THRESHOLDS,
   type CaptureQualityThresholds,
 } from './qualityThresholds';
+import type { CaptureSubject } from './subject';
 
 /**
  * The quality assessment — the pass/fail decision.
@@ -64,25 +65,51 @@ export interface QualityAssessment {
  *
  * @param image the capture, in greyscale
  * @param thresholds the shared thresholds
+ * @param subject what the capture is a photograph of
  */
 export function assessQuality(
   image: GrayImage,
   thresholds: CaptureQualityThresholds = QUALITY_THRESHOLDS,
+  subject: CaptureSubject = 'DOCUMENT',
+): QualityAssessment {
+  // THE TWO SUBJECTS ARE ASSESSED BY TWO SEPARATE FUNCTIONS.
+  //
+  // A document and a face are different photographs, and the checks that make sense for
+  // one do not make sense for the other. The document path's body is written out in full
+  // below, unchanged, rather than being threaded through with conditionals — a conditional
+  // in the middle of the document path is exactly where a regression would hide.
+  if (subject === 'FACE') {
+    return assessFace(image, thresholds);
+  }
+
+  return assessDocument(image, thresholds);
+}
+
+/**
+ * Assesses a capture of an identity DOCUMENT.
+ *
+ * <p><strong>THE ORDER MATTERS.</strong> The blur check comes FIRST, before the framing
+ * check, and the order is not arbitrary.
+ *
+ * A blurry photo has no sharp edges, so the edge detector finds nothing, so the document is
+ * never located and the framing check has nothing to check. If framing were checked first,
+ * every blurry capture would be reported as "we could not find your document" — which is
+ * true and completely useless. The customer moved the phone; the fix is to hold it still,
+ * and "hold it still" is what a blur diagnosis says.
+ *
+ * So blur is checked first because it is the check that can explain the others.
+ *
+ * @param image the capture, in greyscale
+ * @param thresholds the shared thresholds
+ * @returns the assessment
+ */
+function assessDocument(
+  image: GrayImage,
+  thresholds: CaptureQualityThresholds,
 ): QualityAssessment {
   const metrics = computeMetrics(image, thresholds);
 
   // -- 1. BLUR --------------------------------------------------------------
-  // The blur check comes FIRST, before the framing check, and the order is not
-  // arbitrary.
-  //
-  // A blurry photo has no sharp edges, so the edge detector finds nothing, so the
-  // document is never located and the framing check has nothing to check. If framing
-  // were checked first, every blurry capture would be reported as "we could not find
-  // your document" — which is true and completely useless. The customer moved the
-  // phone; the fix is to hold it still, and "hold it still" is what a blur diagnosis
-  // says.
-  //
-  // So blur is checked first because it is the check that can explain the others.
   if (metrics.sharpness < thresholds.blur.minVariance) {
     return { passed: false, reason: 'BLURRY', metrics };
   }
@@ -144,6 +171,76 @@ export function assessQuality(
 }
 
 /**
+ * Assesses a capture of a FACE — a selfie.
+ *
+ * <p><strong>WHY THE ORDER IS DIFFERENT FROM THE DOCUMENT'S.</strong> The blur metric is the
+ * variance of the Laplacian, and a Laplacian's response to a second derivative means the
+ * variance collapses as the image gets DARKER as well as when it gets blurry. A document does
+ * not mind: its text edges survive dimming, so a dark document still measures sharp and is
+ * correctly reported as TOO_DARK. A face is mostly smooth skin, and skin does not survive
+ * dimming — a face at a mean luminance of 42 measures a sharpness of 28, which is below the
+ * shared floor of 45.
+ *
+ * <p>So with the blur check first, a customer in a dim room is told "the photo is blurry —
+ * hold the phone still", which is not what is wrong with it, and holding the phone still does
+ * not make the room brighter. The exposure check comes FIRST for a face, so the diagnosis
+ * names the thing the customer can actually fix.
+ *
+ * <p><strong>AND WHY THE FRAMING CHECK IS ABSENT.</strong> There is no document to be fully
+ * inside the frame. The check looks for a rectangular outline and asks whether all four of its
+ * corners are in the picture; run on a face it finds a spurious quadrilateral in the eye and
+ * mouth region and reports the customer's face as a cut-off document. The check is about a
+ * document, so a face does not get it.
+ *
+ * <p><strong>AND WHY THE THRESHOLDS ARE THE SHARED ONES.</strong> Measured over the whole
+ * frame — which is the region a face occupies — the shared numbers behave correctly for a
+ * selfie: a good face passes, a dim face is TOO_DARK, a blurry face is BLURRY, a flat frame is
+ * LOW_CONTRAST. The numbers therefore do not need a second set, and the file that mirrors the
+ * contracts repo's thresholds stays untouched.
+ *
+ * @param image the capture, in greyscale
+ * @param thresholds the shared thresholds
+ * @returns the assessment
+ */
+function assessFace(
+  image: GrayImage,
+  thresholds: CaptureQualityThresholds,
+): QualityAssessment {
+  const metrics = computeMetrics(image, thresholds, 'FACE');
+
+  // -- 1. EXPOSURE ----------------------------------------------------------
+  // The MEAN first, and the CONTRAST with it: a face that is too dark, or a frame with
+  // nothing in it, is the common failure, and neither is fixed by holding the phone
+  // still.
+  if (metrics.meanExposure < thresholds.exposure.minMean) {
+    return { passed: false, reason: 'TOO_DARK', metrics };
+  }
+
+  if (metrics.contrastRatio < thresholds.exposure.minContrastRatio) {
+    return { passed: false, reason: 'LOW_CONTRAST', metrics };
+  }
+
+  // -- 2. BLUR --------------------------------------------------------------
+  if (metrics.sharpness < thresholds.blur.minVariance) {
+    return { passed: false, reason: 'BLURRY', metrics };
+  }
+
+  // -- 3. GLARE -------------------------------------------------------------
+  if (metrics.glareRatio > thresholds.glare.maxRatio) {
+    return { passed: false, reason: 'GLARE', metrics };
+  }
+
+  // -- 4. BRIGHTNESS --------------------------------------------------------
+  // The bright bound is last, as in the document path: a frame that is both flat and
+  // bright is a "nothing in it" problem first.
+  if (metrics.meanExposure > thresholds.exposure.maxMean) {
+    return { passed: false, reason: 'TOO_BRIGHT', metrics };
+  }
+
+  return { passed: true, metrics };
+}
+
+/**
  * Whether the detected document is fully inside the frame.
  *
  * <p><strong>Why the CORNER check alone is not enough.</strong> A corner outside the frame is
@@ -191,6 +288,88 @@ export function isFullyInsideFrame(
   }
 
   return !runsAlongFrameBorder(corners, image, thresholds);
+}
+
+/**
+ * Whether the detected quadrilateral is PLAUSIBLY a document.
+ *
+ * <p><strong>WHY THIS IS NOT {@link isFullyInsideFrame}.</strong> The framing check asks
+ * "is this card fully inside the picture?", and a card that is cut off fails it. The CROP
+ * must still happen for a cut-off card — flattening it is exactly what makes a cut-off card
+ * legible to the OCR. So gating the crop on the framing verdict would refuse to rectify
+ * the very captures that most need rectifying.
+ *
+ * <p>So this is a NARROWER question, and it is the one the crop actually needs answered:
+ * "is this quadrilateral a document at all, or is it a fragment of the scene that happened
+ * to have four corners?"
+ *
+ * <p><strong>THE FAILURE THIS EXISTS FOR.</strong> The document detector finds a
+ * quadrilateral in whatever it can. Pointed at a pale curtain, a table edge or a shadow, it
+ * will happily find a rectangle in the middle of the picture. The auto-crop then rectifies
+ * it — and a 130 x 60 region blown up to 1024 x 640 is an eightfold magnification of a
+ * hundred and thirty pixels, which the customer is shown as "the photograph of your card".
+ * It is a pale, washed-out rectangle, and it is not their card.
+ *
+ * <p><strong>WHY THE AREA IS THE RIGHT MEASURE.</strong> A card-sized document fills a
+ * meaningful part of the frame; a fold in a curtain does not. The floor is
+ * {@code frame.minAreaRatio} — the same ratio the framing check already uses, and the same
+ * threshold that already rejected the spurious detection while the crop went ahead
+ * regardless. So this check applies a rule that was already written down and already
+ * decided; it just asks the crop to obey it.
+ *
+ * <p><strong>AND WHY THE CORNERS MUST BE IN THE PICTURE — WITHOUT THE INSET.</strong> A
+ * quadrilateral that runs off the picture is not a quadrilateral — it is a shape with two
+ * missing corners, and the perspective transform would be fitted to a guess.
+ *
+ * <p>But the margin the framing check uses ({@code frame.minCornerInset}, two pixels) is
+ * NOT applied here, and the reason is specific and measured. A cut-off card's detected
+ * corner lands **exactly on the frame's edge** — measured at x = 318 in a 320-wide frame —
+ * because the visible boundary of a cut-off card IS the boundary of the picture. Applying
+ * the two-pixel margin would reject every cut-off card and defeat the crop that makes it
+ * legible. A corner at the very last column of the picture is still a corner the detector
+ * saw; the framing check's margin is a rule about framing, not about whether a shape was
+ * found.
+ *
+ * <p><strong>AND WHY THE BORDER-RUN IS DELIBERATELY ABSENT.</strong> A cut-off card's edge
+ * DOES run along the frame's border — that is what makes it cut off. Including the
+ * border-run here would reject every cut-off card and defeat the crop.
+ *
+ * @param document the detected quadrilateral
+ * @param image the capture, in greyscale
+ * @param thresholds the shared thresholds
+ * @returns whether the quadrilateral is plausible as a document
+ */
+export function isPlausibleDocument(
+  document: NonNullable<QualityMetrics['document']>,
+  image: GrayImage,
+  thresholds: CaptureQualityThresholds = QUALITY_THRESHOLDS,
+): boolean {
+  const corners = [document.topLeft, document.topRight, document.bottomRight, document.bottomLeft];
+
+  // THE CORNERS MUST BE IN THE PICTURE. A corner outside the frame is a corner the
+  // detector could not actually see.
+  for (const corner of corners) {
+    if (
+      corner.x < 0 ||
+      corner.y < 0 ||
+      corner.x > image.width - 1 ||
+      corner.y > image.height - 1
+    ) {
+      return false;
+    }
+  }
+
+  // AND THE QUADRILATERAL MUST COVER ENOUGH OF THE FRAME. This is the check the
+  // spurious detection fails: a fragment in the middle of the picture is a fraction of a
+  // percent, and a card is not.
+  const area = polygonArea(corners);
+  const frameArea = image.width * image.height;
+
+  if (frameArea === 0 || area / frameArea < thresholds.frame.minAreaRatio) {
+    return false;
+  }
+
+  return true;
 }
 
 /**

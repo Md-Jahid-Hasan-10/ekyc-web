@@ -6,6 +6,7 @@ import { useCaptureQuality } from '@/hooks/useCaptureQuality';
 import { useCaptureStore } from '@/stores/captureStore';
 import type { StepComponentProps } from '../stepRegistry';
 import { StepShell } from '../StepShell';
+import { qualityReasonMessage } from './qualityReasonMessage';
 
 /**
  * The {@code FACE_MATCH} step.
@@ -21,12 +22,21 @@ import { StepShell } from '../StepShell';
  * customer who types ANYTHING into that box passes a face-match check that never
  * happened. The step now opens the front camera and takes the selfie.
  *
- * <p><strong>WHY THE SELFIE IS ASSESSED BY THE SAME GATE AS THE DOCUMENT.</strong> Task
+ * <p><strong>WHY THE SELFIE IS ASSESSED BY THE SAME THRESHOLDS AS THE DOCUMENT.</strong> Task
  * 8.19: "the face capture is fed into the same quality checks as the document capture
  * (task 8.16) where applicable". The thresholds are the shared ones, so the browser and
  * the server agree. The checks that are about a DOCUMENT — the quadrilateral, the
  * cut-off edge — do not apply to a face, and the capture falls back to the un-cropped
  * frame, which is recorded rather than hidden.
+ *
+ * <p><strong>AND WHY "WHERE APPLICABLE" IS STATED BY THE STEP.</strong> The capture module
+ * cannot tell a document from a face on its own: the framing check looks for a rectangular
+ * outline, and run on a face it finds a spurious quadrilateral and reports the customer's
+ * face as a cut-off document. The auto-crop then rectifies that quadrilateral onto an
+ * identity card's landscape rectangle, which stretches the selfie. So this step declares
+ * what it is photographing — {@code subject: 'FACE'} — and the capture module judges and
+ * crops accordingly. The shared NUMBERS are still the shared numbers; only the checks that
+ * are about a document are left out.
  */
 export function FaceMatchStep({
   index,
@@ -50,7 +60,8 @@ export function FaceMatchStep({
     capture,
     stop,
     setVideoElement,
-  } = useCaptureQuality({ facingMode: 'user' });
+    hasFrame,
+  } = useCaptureQuality({ facingMode: 'user', subject: 'FACE' });
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [hasShot, setHasShot] = useState(false);
@@ -87,6 +98,15 @@ export function FaceMatchStep({
     }
   };
 
+  const failed = assessment !== null && !assessment.passed;
+
+  // THE SPECIFIC DIAGNOSIS, NOT ONE MESSAGE FOR EVERY FAILURE.
+  //
+  // The customer can only fix what they are told is wrong, and the reasons have
+  // different fixes: "too dark" wants a brighter room, "blurry" wants a steady hand.
+  // The generic message stays as the catch-all for a failure with no reason.
+  const qualityReason = qualityReasonMessage(assessment?.reason, t, 'FACE');
+
   if (hasShot) {
     return (
       <StepShell
@@ -109,6 +129,21 @@ export function FaceMatchStep({
         <p className="text-ink-700">{t('flow.face.selfieTaken')}</p>
 
         {/*
+          THE QUALITY VERDICT, IN THE HALF WHERE THE CUSTOMER IS LOOKING.
+
+          The customer has just taken the photograph, so this is where they read what is
+          wrong with it — and the note has to be here, not only on the camera screen.
+          A note that vanishes the moment the shutter fires is advice the customer
+          cannot act on: the camera screen's note is gone the instant they press the
+          button, and the photo they are looking at IS the one that was judged.
+        */}
+        {failed ? (
+          <p className="field__note" role="status">
+            {qualityReason ?? t('flow.face.selfieUnclear')}
+          </p>
+        ) : null}
+
+        {/*
           The safe message, in the branch where it is actually needed.
 
           The face match is decided when the customer PRESSES SUBMIT — which is after
@@ -128,8 +163,6 @@ export function FaceMatchStep({
     );
   }
 
-  const failed = assessment !== null && !assessment.passed;
-
   return (
     <StepShell
       stepType="FACE_MATCH"
@@ -141,7 +174,7 @@ export function FaceMatchStep({
       onCancel={onCancel}
       submitLabel={t('flow.face.takeSelfie')}
       busy={isSubmitting || isAssessing}
-      disabled={stream === null}
+      disabled={!hasFrame}
       onSubmit={() => void takeSelfie()}
     >
       {/*
@@ -184,7 +217,7 @@ export function FaceMatchStep({
 
       {failed ? (
         <p className="field__note" role="status">
-          {t('flow.face.selfieUnclear')}
+          {qualityReason ?? t('flow.face.selfieUnclear')}
         </p>
       ) : null}
 

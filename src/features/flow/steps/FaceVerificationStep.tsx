@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useTranslation } from '@/i18n';
 import { useCaptureQuality } from '@/hooks/useCaptureQuality';
+import { useObjectUrl } from '@/hooks/useObjectUrl';
 import { useStep } from '@/hooks/useStep';
 import { useCaptureStore } from '@/stores/captureStore';
 import { uploadStepImage } from '@/api/verifyApi';
@@ -67,7 +68,8 @@ export function FaceVerificationStep({
     start,
     stop,
     setVideoElement,
-  } = useCaptureQuality({ facingMode: 'user', side: 'SELFIE' });
+    hasFrame,
+  } = useCaptureQuality({ facingMode: 'user', side: 'SELFIE', subject: 'FACE' });
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -250,7 +252,7 @@ export function FaceVerificationStep({
     }
   }, [onPassed, sides, submit]);
 
-  const qualityReason = qualityReasonMessage(assessment?.reason, t);
+  const qualityReason = qualityReasonMessage(assessment?.reason, t, 'FACE');
   const failed = assessment !== null && !assessment.passed;
 
   // THE PHOTO IS TAKEN. The customer now sends it.
@@ -281,11 +283,7 @@ export function FaceVerificationStep({
           retake is a judgement they can actually make.
         */}
         {sides['SELFIE'] !== undefined ? (
-          <img
-            className="rounded-lg border border-ink-200"
-            src={URL.createObjectURL(sides['SELFIE'].image)}
-            alt={t('flow.face.cameraLabel')}
-          />
+          <SelfiePreview image={sides['SELFIE'].image} alt={t('flow.face.cameraLabel')} />
         ) : null}
 
         {uploaded ? (
@@ -318,7 +316,7 @@ export function FaceVerificationStep({
       onCancel={onCancel}
       submitLabel={t('flow.face.takeSelfie')}
       busy={isAssessing || isUploading}
-      disabled={stream === null}
+      disabled={!hasFrame}
       onSubmit={() => void takeSelfie()}
       footer={
         <button
@@ -399,4 +397,31 @@ export function FaceVerificationStep({
       </div>
     </StepShell>
   );
+}
+
+/**
+ * The preview of the selfie.
+ *
+ * <p><strong>WHY IT IS ITS OWN COMPONENT.</strong> The hook that owns the object URL's
+ * lifetime cannot be called conditionally, and the preview is conditional — so the hook
+ * lives in a component that is rendered only when there is a photograph to show.
+ *
+ * <p><strong>AND WHY THE URL IS NOT CREATED IN THE RENDER.</strong> See
+ * {@link useObjectUrl} — a URL created in the render is a new URL on every render, and
+ * one that is never revoked.
+ *
+ * @param props the props
+ * @returns the element
+ */
+function SelfiePreview({ image, alt }: { image: Blob; alt: string }) {
+  const url = useObjectUrl(image);
+
+  // NOTHING TO SHOW UNTIL THERE IS A URL. An <img> with no src is a broken-image icon,
+  // and a broken-image icon where the customer's photograph should be reads as a
+  // failure of the platform to hold their photograph.
+  if (url === null) {
+    return null;
+  }
+
+  return <img className="rounded-lg border border-ink-200" src={url} alt={alt} />;
 }

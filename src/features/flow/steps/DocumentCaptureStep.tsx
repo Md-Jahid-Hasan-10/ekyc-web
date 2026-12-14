@@ -72,6 +72,7 @@ export function DocumentCaptureStep({
     start,
     stop,
     setVideoElement,
+    hasFrame,
   } = useCaptureQuality({ facingMode: 'environment' });
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -217,7 +218,7 @@ export function DocumentCaptureStep({
       onCancel={onCancel}
       submitLabel={t('flow.document.takePhoto')}
       busy={isAssessing}
-      disabled={stream === null}
+      disabled={!hasFrame}
       onSubmit={() => void takeShot()}
     >
       <p className="text-lg font-semibold text-ink-900">{t('flow.document.uploadTitle')}</p>

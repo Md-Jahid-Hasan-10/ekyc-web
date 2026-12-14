@@ -202,6 +202,224 @@ export function drawDocument(options: FixtureOptions = {}): RgbaImage {
 }
 
 /**
+ * A frame in which the detector finds something that is NOT a document.
+ *
+ * <p><strong>WHY THIS FIXTURE EXISTS.</strong> The document detector finds a quadrilateral
+ * in whatever it can. Pointed at a pale curtain, a table edge or a shadow, it latched onto
+ * a 130 x 60 patch in the MIDDLE of the picture, and the auto-crop stretched it to
+ * 1024 x 640 — an eightfold magnification of a fragment, which the customer was shown as
+ * "the photograph of your card".
+ *
+ * <p><strong>WHY IT IS A RECTANGLE IN THE MIDDLE.</strong> That is the shape of the bug:
+ * the fragment was well inside the frame, so the framing check's corner test passed, and
+ * its area was 1.71% of the frame — far below the 8% floor that also rejected it. A
+ * fixture that put the shape against the border would exercise the corner test instead,
+ * and would not be the case that broke.
+ *
+ * <p><strong>WHY THE FRAME IS NOT FLAT.</strong> The document path checks BLUR before
+ * framing, so a frame with nothing in it is reported BLURRY and never reaches the
+ * detection at all. The background therefore carries a fine texture — enough to measure
+ * sharp, not enough to be an edge the detector would chase.
+ *
+ * <p><strong>WHY THE RECTANGLE IS SMALL.</strong> It has to be big enough for the detector
+ * to find it, and small enough that its area stays well under
+ * {@code frame.minAreaRatio}. The shape's own borders give it the hard edges the edge
+ * detector needs.
+ *
+ * @param options.angle the rotation of the fragment, in degrees
+ * @returns the frame, in RGBA
+ */
+export interface SpuriousFixtureOptions {
+  angle?: number;
+}
+
+export function drawSpuriousDetection(options: SpuriousFixtureOptions = {}): RgbaImage {
+  const { angle = 0 } = options;
+
+  const width = FIXTURE_WIDTH;
+  const height = FIXTURE_HEIGHT;
+  const data = new Uint8ClampedArray(width * height * 4);
+
+  // -- The background: a pale, finely textured field ------------------------
+  //
+  // The texture is a one-pixel checker of two close greys. It is bright enough that the
+  // frame measures sharp, and it is TOO FINE to be an edge: the edge detector's blur
+  // before it differs the two greys by almost nothing, so the checker contributes no
+  // edges of its own and cannot become the thing that is detected.
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const value = (x + y) % 2 === 0 ? 150 : 154;
+      const index = (y * width + x) * 4;
+      data[index] = value;
+      data[index + 1] = value;
+      data[index + 2] = value;
+      data[index + 3] = 255;
+    }
+  }
+
+  // -- The fragment: a small rectangle in the middle ------------------------
+  //
+  // Its size is chosen so that its AREA is a small fraction of the frame. Measured, the
+  // detected quadrilateral of this fragment covers about four percent of the frame — the
+  // live bogus detection measured 1.7% — comfortably under the 8% floor, and far enough
+  // under it that a one-pixel change in the fixture does not tip it over.
+  const fragmentWidth = Math.round(width * 0.34);
+  const fragmentHeight = Math.round(height * 0.22);
+  const centreX = width / 2;
+  const centreY = height / 2;
+
+  const radians = (angle * Math.PI) / 180;
+  const cosine = Math.cos(radians);
+  const sine = Math.sin(radians);
+
+  const halfWidth = fragmentWidth / 2;
+  const halfHeight = fragmentHeight / 2;
+
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const dx = x - centreX;
+      const dy = y - centreY;
+
+      // The frame's point, rotated back into the fragment's own coordinates.
+      const localX = dx * cosine + dy * sine;
+      const localY = -dx * sine + dy * cosine;
+
+      if (Math.abs(localX) > halfWidth || Math.abs(localY) > halfHeight) {
+        continue;
+      }
+
+      const u = (localX + halfWidth) / fragmentWidth;
+      const v = (localY + halfHeight) / fragmentHeight;
+
+      // A DARK border around a bright interior. The border is what the edge detector
+      // sees — it is the contrast that makes the shape detectable at all.
+      const onBorder = u < 0.06 || u > 0.94 || v < 0.09 || v > 0.91;
+      const value = onBorder ? 55 : 225;
+
+      const index = (y * width + x) * 4;
+      data[index] = value;
+      data[index + 1] = value;
+      data[index + 2] = value;
+      data[index + 3] = 255;
+    }
+  }
+
+  return { width, height, data };
+}
+
+/**
+ * A selfie, drawn into an RGBA image.
+ *
+ * <p><strong>WHY THE FIXTURES NEED A FACE AS WELL AS A DOCUMENT.</strong> The quality gate
+ * and the auto-crop are different for a document and a face — a document is judged on being
+ * fully inside the frame and is then rectified to a card-shaped rectangle; a face is neither.
+ * A fixture set with only documents cannot tell a gate that is right for documents from one
+ * that is right for faces, because every document fixture would pass either way.
+ *
+ * <p><strong>WHY THE FACE HAS DETAIL IN IT.</strong> The blur metric responds to
+ * high-frequency detail. A featureless oval would be indistinguishable from a blurred one —
+ * exactly the mistake the document fixtures avoid by printing text-like marks on the page. So
+ * the face carries eyes, a mouth and a nose, which is what makes it sharp.
+ *
+ * <p><strong>WHY IT IS AN OVAL AND NOT A RECTANGLE.</strong> A rectangle would be detected as
+ * a document. The point of the face fixture is to be a thing the document detector has no
+ * business finding, so its outline is not a quadrilateral.
+ *
+ * @param options.brightness the multiplier applied to the WHOLE frame. Below 1 is darker.
+ * @param options.blur the radius of the blur applied to the face, in pixels
+ */
+export interface FaceFixtureOptions {
+  brightness?: number;
+  blur?: number;
+}
+
+/**
+ * Draws a synthetic selfie — a face on a plain background.
+ *
+ * @param options the options
+ * @returns the face, in RGBA
+ */
+export function drawFace(options: FaceFixtureOptions = {}): RgbaImage {
+  const { brightness = 1, blur = 0 } = options;
+
+  const width = FIXTURE_WIDTH;
+  const height = FIXTURE_HEIGHT;
+  const data = new Uint8ClampedArray(width * height * 4);
+
+  // -- The background: a plain wall ----------------------------------------
+  for (let i = 0; i < width * height; i += 1) {
+    data[i * 4] = 90;
+    data[i * 4 + 1] = 90;
+    data[i * 4 + 2] = 95;
+    data[i * 4 + 3] = 255;
+  }
+
+  // -- The head: an oval, because an oval is not a document ------------------
+  const centreX = width / 2;
+  const centreY = height / 2;
+  const radiusX = width * 0.22;
+  const radiusY = height * 0.32;
+
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const dx = (x - centreX) / radiusX;
+      const dy = (y - centreY) / radiusY;
+
+      if (dx * dx + dy * dy > 1) {
+        continue;
+      }
+
+      let value = 200; // The skin.
+
+      // The eyes.
+      const leftEye = Math.hypot(x - (centreX - radiusX * 0.38), y - (centreY - radiusY * 0.22));
+      const rightEye = Math.hypot(x - (centreX + radiusX * 0.38), y - (centreY - radiusY * 0.22));
+      if (leftEye < 7 || rightEye < 7) {
+        value = 40;
+      }
+
+      // The mouth.
+      if (Math.abs(y - (centreY + radiusY * 0.42)) < 3 && Math.abs(x - centreX) < radiusX * 0.32) {
+        value = 50;
+      }
+
+      // The nose.
+      if (Math.hypot(x - centreX, y - (centreY + radiusY * 0.1)) < 4) {
+        value = 60;
+      }
+
+      const index = (y * width + x) * 4;
+      data[index] = value;
+      data[index + 1] = value;
+      data[index + 2] = value;
+      data[index + 3] = 255;
+    }
+  }
+
+  // -- The brightness: applied to the WHOLE FRAME ---------------------------
+  //
+  // AFTER the drawing, not to the face alone. A dim photograph is dim EVERYWHERE —
+  // the wall behind the customer goes dark too — and the mean exposure is measured
+  // over the whole frame. Scaling only the face would leave the wall at its original
+  // brightness, and the frame's mean would never fall, so the fixture could not
+  // reproduce a dim photo at all.
+  if (brightness !== 1) {
+    for (let i = 0; i < width * height; i += 1) {
+      const index = i * 4;
+      data[index] = Math.max(0, Math.min(255, Math.round((data[index] ?? 0) * brightness)));
+      data[index + 1] = Math.max(0, Math.min(255, Math.round((data[index + 1] ?? 0) * brightness)));
+      data[index + 2] = Math.max(0, Math.min(255, Math.round((data[index + 2] ?? 0) * brightness)));
+    }
+  }
+
+  if (blur > 0) {
+    return blurImage({ width, height, data }, blur);
+  }
+
+  return { width, height, data };
+}
+
+/**
  * Blurs an image with a box blur, repeated.
  *
  * <p>Repeated rather than once, because a single box blur produces a box-shaped kernel

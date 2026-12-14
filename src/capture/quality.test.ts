@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assessQuality, runsAlongFrameBorder } from './quality';
-import { drawDocument, fixtureToGray } from './fixtures';
+import { drawDocument, drawFace, fixtureToGray } from './fixtures';
 import { detectDocument } from './metrics';
 import { QUALITY_THRESHOLDS } from './qualityThresholds';
 
@@ -187,5 +187,108 @@ describe('capture quality — the blank card', () => {
 
     expect(assessment.passed).toBe(false);
     expect(assessment.reason).toBe('LOW_CONTRAST');
+  });
+});
+
+/**
+ * The quality gate for a FACE.
+ *
+ * <p><strong>WHY THE FACE NEEDS ITS OWN TESTS.</strong> A document and a face are different
+ * photographs, and the gate that is right for one is wrong for the other. Every document
+ * fixture would pass a face gate and fail a document gate in ways the document tests
+ * cannot see, so the face's own behaviour has to be asserted directly.
+ *
+ * <p><strong>AND WHY THE ORDER IS ASSERTED.</strong> The blur metric responds to
+ * brightness as well as to focus, and a face is mostly smooth skin — so a dim face reads
+ * as blurry. With the blur check first, the customer is told to hold the phone still when
+ * the real problem is the light, and holding the phone still does not make the room
+ * brighter. The exposure check comes first for a face for exactly that reason.
+ */
+describe('capture quality — the face', () => {
+  const good = drawFace();
+
+  it('passes', () => {
+    const assessment = assessQuality(fixtureToGray(good), QUALITY_THRESHOLDS, 'FACE');
+
+    expect(assessment.passed).toBe(true);
+    expect(assessment.reason).toBeUndefined();
+  });
+
+  it('is NOT judged by the DOCUMENT framing checks', () => {
+    // THE BUG THIS TEST EXISTS FOR. A face is not a quadrilateral, but the document
+    // detector used to find a spurious one in the eye and mouth region, and the
+    // framing check then reported the customer's face as a cut-off document — which
+    // the customer was shown as "One edge of the document is outside the photo".
+    const assessment = assessQuality(fixtureToGray(good), QUALITY_THRESHOLDS, 'FACE');
+
+    expect(assessment.passed).toBe(true);
+    expect(assessment.reason).not.toBe('DOCUMENT_CUT_OFF');
+    expect(assessment.reason).not.toBe('DOCUMENT_NOT_DETECTED');
+  });
+
+  it('detects NO document, because none was looked for', () => {
+    const assessment = assessQuality(fixtureToGray(good), QUALITY_THRESHOLDS, 'FACE');
+
+    // The detector is not run for a face, so there is no quadrilateral to report.
+    expect(assessment.metrics.document).toBeNull();
+  });
+
+  it('measures the exposure over the WHOLE frame', () => {
+    // The document path measures over the detected document's region; a face has no
+    // such region, so the whole frame is the region. This is what makes the shared
+    // thresholds meaningful for a face.
+    const assessment = assessQuality(fixtureToGray(good), QUALITY_THRESHOLDS, 'FACE');
+
+    expect(assessment.metrics.meanExposure).toBeGreaterThan(
+      QUALITY_THRESHOLDS.exposure.minMean,
+    );
+    expect(assessment.metrics.meanExposure).toBeLessThan(
+      QUALITY_THRESHOLDS.exposure.maxMean,
+    );
+    expect(assessment.metrics.contrastRatio).toBeGreaterThan(
+      QUALITY_THRESHOLDS.exposure.minContrastRatio,
+    );
+  });
+
+  it('says TOO_DARK for a dim face, and NOT BLURRY', () => {
+    // THE ORDERING TEST. A dim face is also a low-variance one — the Laplacian's
+    // response to a second derivative collapses as the image darkens, and a face is
+    // mostly smooth skin — so the blur check would fire too. The blur diagnosis is
+    // wrong: holding the phone still does not make the room brighter.
+    //
+    // The brightness is 0.25, and that number is chosen on purpose. It is the value at
+    // which BOTH conditions hold at once: the frame's mean is below the exposure floor
+    // AND the sharpness is below the blur floor. Below it, the blur check would ALSO
+    // fire, so the ordering of the two checks is what decides the answer — which is
+    // exactly what this test is here to pin down.
+    const dim = drawFace({ brightness: 0.25 });
+    const assessment = assessQuality(fixtureToGray(dim), QUALITY_THRESHOLDS, 'FACE');
+
+    expect(assessment.passed).toBe(false);
+    expect(assessment.reason).toBe('TOO_DARK');
+  });
+
+  it('says BLURRY for a blurry face', () => {
+    const blurry = drawFace({ blur: 2 });
+    const assessment = assessQuality(fixtureToGray(blurry), QUALITY_THRESHOLDS, 'FACE');
+
+    expect(assessment.passed).toBe(false);
+    expect(assessment.reason).toBe('BLURRY');
+  });
+
+  it('never reports a DOCUMENT reason, whatever the face looks like', () => {
+    const faces = [
+      drawFace(),
+      drawFace({ brightness: 0.35 }),
+      drawFace({ brightness: 1.6 }),
+      drawFace({ blur: 2 }),
+    ];
+
+    for (const face of faces) {
+      const assessment = assessQuality(fixtureToGray(face), QUALITY_THRESHOLDS, 'FACE');
+
+      expect(assessment.reason).not.toBe('DOCUMENT_CUT_OFF');
+      expect(assessment.reason).not.toBe('DOCUMENT_NOT_DETECTED');
+    }
   });
 });

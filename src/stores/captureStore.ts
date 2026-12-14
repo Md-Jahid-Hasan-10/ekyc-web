@@ -52,7 +52,15 @@ export interface CaptureQuality {
   exposureSpread?: number;
   /** The standard deviation divided by the mean — the contrast metric. */
   contrastRatio?: number;
-  /** Whether the document's quadrilateral was found. */
+  /**
+   * Whether the document's quadrilateral was found.
+   *
+   * <p><strong>AND WHY IT IS ALWAYS FALSE FOR A FACE.</strong> The field name is
+   * document-shaped because it was written for a document, but its VALUE is correct for
+   * every subject: a selfie has no document quadrilateral and never had one expected, so
+   * the detector is not run for it and the honest answer is "no". The field is not renamed,
+   * because the store's shape is the persisted contract of the flow.
+   */
   documentDetected?: boolean;
   /**
    * Whether the image was rectified by the auto-crop.
@@ -62,6 +70,12 @@ export interface CaptureQuality {
    * the server should know the image was NOT rectified — a document that went through
    * un-flattened is a document the OCR will read less reliably, and that is worth knowing
    * when a verification comes back wrong.
+   *
+   * <p><strong>AND WHY IT IS ALWAYS FALSE FOR A FACE.</strong> A selfie is never rectified:
+   * there is no quadrilateral to rectify, and the crop's output size is an identity card's
+   * landscape aspect ratio, which would stretch the customer's face. So {@code false} is
+   * the answer that says "this image was not flattened" — for a face, that is not a
+   * fallback but the only correct outcome.
    */
   cropped?: boolean;
 }

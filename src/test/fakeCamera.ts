@@ -143,15 +143,39 @@ export function stubVideoSize(width = 640, height = 480): void {
   const proto = window.HTMLVideoElement.prototype as unknown as {
     videoWidth: number;
     videoHeight: number;
+    play: () => Promise<void>;
+    paused: boolean;
   };
 
   Object.defineProperty(proto, 'videoWidth', {
     configurable: true,
     get: () => width,
   });
+
   Object.defineProperty(proto, 'videoHeight', {
     configurable: true,
     get: () => height,
+  });
+
+  // THE ELEMENT PLAYS.
+  //
+  // The hook plays the element explicitly, because a `srcObject` assigned to an
+  // element that is already on screen does not start it playing -- and an element
+  // that is not playing has no dimensions, so the capture grabs nothing.
+  //
+  // <p>jsdom's `play()` is not implemented: it reports a "Not implemented" error
+  // through the virtual console on every call, which floods the test output with a
+  // wall of red that has nothing to do with the test's subject. The stub makes the
+  // element play the way a browser does, and the harness stays readable.
+  Object.defineProperty(proto, 'play', {
+    configurable: true,
+    writable: true,
+    value: () => Promise.resolve(),
+  });
+
+  Object.defineProperty(proto, 'paused', {
+    configurable: true,
+    get: () => false,
   });
 }
 
@@ -357,4 +381,134 @@ export const GOOD_DOCUMENT_TONES: DocumentTones = {
   background: 20,
   paper: 30,
   ink: 90,
+};
+
+/**
+ * The tones of a synthetic face.
+ */
+export interface FaceTones {
+  /** The shade of the wall behind the customer. */
+  background: number;
+  /** The shade of the skin. */
+  skin: number;
+  /** The shade of the eyes and the mouth. */
+  features: number;
+}
+
+/**
+ * Paints a synthetic face.
+ *
+ * <p><strong>WHY THE STEP-LEVEL TESTS NEED A FACE AND NOT A DOCUMENT.</strong> The
+ * document painter produces a rectangle with a dark outline, and the document detector
+ * FINDS it — which is the whole point of that painter, and exactly what a selfie must
+ * not be. A step-level test that painted a document and expected the FACE path would
+ * pass even if the face path had been wired to the document path, because the document
+ * path handles a document perfectly.
+ *
+ * <p>So the face painter draws an OVAL with eyes and a mouth — a shape the document
+ * detector has no business finding, and a shape with enough high-frequency detail that
+ * the blur check can tell a sharp face from a blurred one.
+ *
+ * <p><strong>AND WHY THE SHAPES ARE PROPORTIONED TO THE FRAME.</strong> The painter is
+ * given the frame's own width and height, so the oval is centred in whatever frame the
+ * camera reports rather than in a fixed 640 × 480. A painter with hard-coded
+ * coordinates would draw an oval that falls partly outside a differently-shaped frame,
+ * and the test would be measuring the frame's size rather than the face path.
+ */
+export function paintFace(
+  tones: FaceTones,
+): (width: number, height: number, data: Uint8ClampedArray) => void {
+  return (frameWidth: number, frameHeight: number, data: Uint8ClampedArray) => {
+    const centreX = frameWidth / 2;
+    const centreY = frameHeight / 2;
+    const radiusX = frameWidth * 0.22;
+    const radiusY = frameHeight * 0.32;
+    const eyeRadius = Math.max(3, Math.round(frameWidth * 0.011));
+
+    for (let y = 0; y < frameHeight; y += 1) {
+      for (let x = 0; x < frameWidth; x += 1) {
+        const dx = (x - centreX) / radiusX;
+        const dy = (y - centreY) / radiusY;
+
+        let shade = tones.background;
+
+        if (dx * dx + dy * dy <= 1) {
+          shade = tones.skin;
+
+          const leftEye = Math.hypot(
+            x - (centreX - radiusX * 0.38),
+            y - (centreY - radiusY * 0.22),
+          );
+          const rightEye = Math.hypot(
+            x - (centreX + radiusX * 0.38),
+            y - (centreY - radiusY * 0.22),
+          );
+          const mouth =
+            Math.abs(y - (centreY + radiusY * 0.42)) < 3 &&
+            Math.abs(x - centreX) < radiusX * 0.32;
+
+          if (leftEye < eyeRadius || rightEye < eyeRadius || mouth) {
+            shade = tones.features;
+          }
+        }
+
+        const offset = (y * frameWidth + x) * 4;
+        data[offset] = shade;
+        data[offset + 1] = shade;
+        data[offset + 2] = shade;
+        data[offset + 3] = 255;
+      }
+    }
+  };
+}
+
+/**
+ * The tones of a synthetic face that PASSES the face gate.
+ *
+ * <p>Bright enough to clear the exposure floor, and detailed enough to clear the blur
+ * floor — but an OVAL, so the document detector finds nothing.
+ */
+export const GOOD_FACE_TONES: FaceTones = {
+  background: 90,
+  skin: 200,
+  features: 40,
+};
+
+/**
+ * The tones of a synthetic face that is TOO DARK for the face gate.
+ */
+export const DARK_FACE_TONES: FaceTones = {
+  background: 25,
+  skin: 52,
+  features: 12,
+};
+
+/**
+ * The tones of a synthetic face that has TOO LITTLE CONTRAST for the face gate.
+ *
+ * <p><strong>WHY THIS EXISTS, AND WHY IT IS THE PROBE THE WORDING TESTS USE.</strong> The
+ * document and the face vocabularies have to be told apart, and most of them cannot be:
+ * the English "blurry" message is word-for-word the same for both, so a test that
+ * asserts on it proves nothing about WHICH vocabulary was used.
+ *
+ * <p>The low-contrast pair can be told apart in BOTH languages:
+ *
+ * <ul>
+ *   <li>the document says "The WRITING on the photo is not clear enough";</li>
+ *   <li>the face says "YOUR FACE is not clear in the photo".</li>
+ * </ul>
+ *
+ * <p>So a test that asserts on the face's wording is a test that can actually fail when
+ * the wrong vocabulary is used.
+ *
+ * <p><strong>AND WHY IT FAILS ON CONTRAST ALONE.</strong> The background sits just below
+ * the skin's shade, so the frame's spread collapses; and the features keep the sharpness
+ * just above the blur floor, so the blur check does NOT fire first. The face therefore
+ * reaches the contrast check and fails there — which is what makes it a probe of the
+ * message and not of the ordering.
+ */
+export const LOW_CONTRAST_FACE_TONES: FaceTones = {
+  background: 150,
+  skin: 160,
+  features: 40,
 };

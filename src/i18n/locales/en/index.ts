@@ -965,6 +965,27 @@ export const en: MessageTree = {
       qualityFailed: 'The photo quality was not good enough. Please take it again.',
       devBypass:
         'No camera? Continue without a photo (for testing). We will still check the card.',
+      /*
+        THE CARD'S OWN QUALITY VOCABULARY.
+
+        <p><strong>WHY THE NID STEP NEEDS ITS OWN REASON MESSAGES AND CANNOT REUSE THE
+        DOCUMENT'S.</strong> The step's own guide says "Keep the whole CARD inside the frame",
+        and the reason messages said "one edge of the DOCUMENT is outside the photo" — the
+        screen contradicting itself, and naming a thing the customer was not holding. So the
+        card has its own vocabulary, and the two reasons that name the object say CARD.
+
+        <p><strong>AND WHY THE PHOTOGRAPH-LEVEL ONES ARE THE SAME WORDS AS THE DOCUMENT'S.</strong>
+        "The photo is blurry" and "the photo is too dark" describe the PHOTOGRAPH, not the
+        thing photographed, and a customer's photograph of their card really is blurry.
+      */
+      blurry: 'The photo is blurry. Hold the phone still and take it again.',
+      glare:
+        'There is glare on the photo. Take it somewhere the light does not fall directly on it.',
+      tooDark: 'The photo is too dark. Take it somewhere with more light.',
+      tooBright: 'The photo is too bright. Take it out of direct sunlight.',
+      lowContrast: 'The writing on the card is not clear enough. Take it in better light.',
+      cardCutOff: 'One edge of the card is outside the photo. Move the phone back a little.',
+      cardNotDetected: 'The card could not be found. Take the photo on a flat, plain surface.',
     },
     fieldReview: {
       title: 'Check the details on your document',
@@ -1018,6 +1039,14 @@ export const en: MessageTree = {
       selfieTaken: 'Your photo has been taken.',
       selfieUnclear:
         'The photo is not clear. Face the camera in a well-lit place, keep your face inside the frame, and take it again.',
+      blurry: 'The photo is blurry. Hold the phone still and take it again.',
+      glare: 'There is glare on the photo. Turn away from the light and take it again.',
+      tooDark: 'The photo is too dark. Move somewhere with more light and take it again.',
+      tooBright: 'The photo is too bright. Move out of direct light and take it again.',
+      lowContrast:
+        'Your face is not clear in the photo. Move somewhere with more light and take it again.',
+      faceNotFramed:
+        'We could not see your face clearly in the frame. Move back a little and take it again.',
       whyFaceMatch:
         'We compare your selfie with the photo on your identity document. This makes sure the application is really yours.',
       cameraLabel: 'Your selfie',
