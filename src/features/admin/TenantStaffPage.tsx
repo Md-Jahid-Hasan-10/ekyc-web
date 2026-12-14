@@ -9,6 +9,7 @@ import {
   type BulkInvitations,
   type StaffMember,
 } from '@/features/admin/adminApi';
+import { assignStaffBranch } from '@/features/admin/currentStaffApi';
 import { listBranches } from '@/features/admin/branchesApi';
 import { ErrorNotice } from '@/components/ErrorNotice';
 import { ApiError } from '@/api/client';
@@ -99,6 +100,22 @@ function roleNeedsBranch(role: string): boolean {
 }
 
 /**
+ * Whether this person works a queue, and so needs a branch.
+ *
+ * <p><strong>THE SAME PREDICATE, ON THE OTHER SIDE OF THE SCREEN.</strong> The invite form
+ * uses it to decide whether to ASK for a branch, and this uses it to decide whether to
+ * OFFER the move. A person who is not asked for a branch must not be offered one either —
+ * otherwise the console would offer to put an administrator at a branch, and the API would
+ * refuse it.
+ *
+ * @param roles the roles the person holds
+ * @returns true when at least one of them works a queue
+ */
+function roleNeedsAnyBranch(roles: string[]): boolean {
+  return roles.some((role) => roleNeedsBranch(role));
+}
+
+/**
  * Makes a fresh, empty bulk row.
  */
 function newBulkRow(): BulkRow {
@@ -119,6 +136,15 @@ export function TenantStaffPage() {
   const [showBulk, setShowBulk] = useState(false);
   const [bulkRows, setBulkRows] = useState<BulkRow[]>([newBulkRow()]);
   const [bulkResult, setBulkResult] = useState<BulkInvitations | null>(null);
+
+  // THE MEMBER WHOSE BRANCH IS BEING CHANGED, AND THE BRANCH CHOSEN FOR THEM.
+  //
+  // <p><strong>THE EDIT IS A ROW IN THE LIST, NOT A SEPARATE PAGE.</strong> The staff list
+  // is where the administrator already is, and the branch is a column of it — so moving
+  // somebody is one click away from where they are already looking. A separate page would
+  // be a page the administrator has to find, and a page they would forget to visit.
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [editBranchCode, setEditBranchCode] = useState('');
 
   const staff = useQuery({
     queryKey: ['tenant', 'staff'],
@@ -190,6 +216,28 @@ export function TenantStaffPage() {
     mutationFn: (userId: string) => deactivateStaff(userId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['tenant', 'staff'] });
+    },
+  });
+
+  // THE MOVE, AND THE LIST IS RE-READ AFTERWARDS.
+  //
+  // <p><strong>THE SERVER IS THE JUDGE OF WHETHER THE MOVE IS ALLOWED.</strong> The branch
+  // must belong to this bank and must be open; the console offers only the open branches
+  // of this bank, and the API refuses anything else. So the dropdown is the console's way
+  // of not asking, and the refusal that matters is the server's.
+  //
+  // <p><strong>AND THE HEADER IS RE-READ TOO, BECAUSE THE PERSON WHO MOVED IS MAYBE
+  // LOOKING AT THIS PAGE.</strong> The header reads the branch fresh on every call, so a
+  // maker who was just moved sees it on their next read — and the administrator's own
+  // list is re-read so the row they just changed says so.
+  const assignBranch = useMutation({
+    mutationFn: ({ userId, branchCode }: { userId: string; branchCode: string }) =>
+      assignStaffBranch(userId, branchCode),
+    onSuccess: () => {
+      setEditingUserId(null);
+      setEditBranchCode('');
+      void queryClient.invalidateQueries({ queryKey: ['tenant', 'staff'] });
+      void queryClient.invalidateQueries({ queryKey: ['staff', 'me'] });
     },
   });
 
@@ -603,7 +651,15 @@ export function TenantStaffPage() {
                 </td>
                 <td>
                   {member.branchCode ? (
-                    <span className="text-ink-700">{member.branchCode}</span>
+                    // THE NAME, AND THE CODE BESIDE IT. A code alone is not a place — an
+                    // administrator reading "BR002" over the telephone is guessing. The
+                    // name is what they say; the code is what a case carries.
+                    <span className="text-ink-700">
+                      {member.branchName ?? member.branchCode}
+                      {member.branchName !== null ? (
+                        <span className="text-ink-500"> ({member.branchCode})</span>
+                      ) : null}
+                    </span>
                   ) : (
                     // THE NULL IS SHOWN, NOT BLANKED. An administrator belongs to no
                     // branch, and an admin who cannot see the difference between "no
@@ -624,19 +680,112 @@ export function TenantStaffPage() {
                   {member.lastLoginAt ? new Date(member.lastLoginAt).toLocaleString() : '—'}
                 </td>
                 <td className="text-right">
-                  {member.status === 'ACTIVE' ? (
-                    <button
-                      type="button"
-                      className="btn btn--secondary btn--sm"
-                      disabled={deactivate.isPending}
-                      onClick={() => deactivate.mutate(member.id)}
-                    >
-                      {t('admin.staff.deactivate')}
-                    </button>
-                  ) : null}
+                  <div className="flex flex-wrap justify-end gap-2">
+                    {/*
+                      THE MOVE IS OFFERED ONLY TO THE PEOPLE WHO WORK A QUEUE.
+
+                      An administrator administers the whole bank, so a branch on them
+                      would be a lie — and the API refuses one. So the button is offered
+                      only where it means something.
+                    */}
+                    {member.status === 'ACTIVE' && roleNeedsAnyBranch(member.roles) ? (
+                      <button
+                        type="button"
+                        className="btn btn--secondary btn--sm"
+                        onClick={() => {
+                          setEditingUserId(member.id);
+                          setEditBranchCode(member.branchCode ?? '');
+                        }}
+                      >
+                        {t('admin.staff.changeBranch')}
+                      </button>
+                    ) : null}
+
+                    {member.status === 'ACTIVE' ? (
+                      <button
+                        type="button"
+                        className="btn btn--secondary btn--sm"
+                        disabled={deactivate.isPending}
+                        onClick={() => deactivate.mutate(member.id)}
+                      >
+                        {t('admin.staff.deactivate')}
+                      </button>
+                    ) : null}
+                  </div>
                 </td>
               </tr>
             ))}
+            {/*
+              THE MOVE'S OWN ROW, DIRECTLY UNDER THE PERSON BEING MOVED.
+
+              <p><strong>THE FORM IS IN THE TABLE, NOT IN A MODAL OVER IT.</strong> A modal
+              covers the list the administrator is working in, and the point of the move is
+              that they can SEE the row they are changing. So the row opens underneath, and
+              the list stays readable beside it.
+            */}
+            {rows.map((member) =>
+              editingUserId === member.id ? (
+                <tr key={`${member.id}-branch`} className="bg-ink-50">
+                  <td colSpan={6}>
+                    <form
+                      className="flex flex-wrap items-end gap-3"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        assignBranch.mutate({ userId: member.id, branchCode: editBranchCode });
+                      }}
+                    >
+                      <div className="field min-w-[14rem] flex-1">
+                        <label className="field__label" htmlFor={`staff-branch-${member.id}`}>
+                          {t('admin.staff.branch')}
+                        </label>
+                        <select
+                          id={`staff-branch-${member.id}`}
+                          className="field__control"
+                          required
+                          value={editBranchCode}
+                          onChange={(event) => setEditBranchCode(event.target.value)}
+                        >
+                          <option value="">{t('admin.staff.branchChoose')}</option>
+                          {openBranches.map((branch) => (
+                            <option key={branch.code} value={branch.code}>
+                              {branch.name} ({branch.code})
+                            </option>
+                          ))}
+                        </select>
+                        <p className="field__note">{t('admin.staff.branchNote')}</p>
+                      </div>
+
+                      <div className="flex gap-2">
+                        <button
+                          type="submit"
+                          className="btn btn--primary btn--sm"
+                          disabled={assignBranch.isPending || editBranchCode === ''}
+                        >
+                          {assignBranch.isPending ? t('app.loading') : t('admin.staff.saveBranch')}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--secondary btn--sm"
+                          onClick={() => {
+                            setEditingUserId(null);
+                            setEditBranchCode('');
+                          }}
+                        >
+                          {t('admin.staff.cancel')}
+                        </button>
+                      </div>
+                    </form>
+
+                    {assignBranch.error ? (
+                      <ErrorNotice
+                        error={assignBranch.error}
+                        title={t('admin.staff.branchChangeFailed')}
+                      />
+                    ) : null}
+                  </td>
+                </tr>
+              ) : null,
+            )}
             {rows.length === 0 && !staff.isLoading ? (
               <tr>
                 <td colSpan={6} className="text-center text-ink-500">

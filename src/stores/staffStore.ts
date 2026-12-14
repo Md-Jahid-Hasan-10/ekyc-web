@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { AssignedBranch } from '@/features/admin/currentStaffApi';
 
 /**
  * The signed-in staff user's identity.
@@ -39,6 +40,29 @@ export interface StaffState {
    * one.
    */
   bankName: string | null;
+  /**
+   * The signed-in user's friendly role name, e.g. {@code Bank Admin} or {@code Checker}.
+   *
+   * <p><strong>THIS IS THE SERVER'S WORD, NOT THE CLIENT'S.</strong> The label names a
+   * role the way the console's own navigation names it, so the same word appears in the
+   * header and in the menu. A client-side copy of the list would be a second source of
+   * truth, and it would be right until a role was added.
+   *
+   * <p><strong>AND IT IS NULL UNTIL THE SERVER HAS SAID.</strong> The login response does
+   * not carry it — the login says who you are, and the current-user endpoint says what
+   * you do — so the header has nothing to draw until that read succeeds. Null is not a
+   * failure; it is "not known yet".
+   */
+  roleLabel: string | null;
+  /**
+   * The branch the signed-in user works at, or null.
+   *
+   * <p><strong>NULL IS A FACT, NOT AN ABSENCE.</strong> An administrator administers the
+   * whole bank, so they are at no branch, and the header draws no branch line for them at
+   * all. A maker with no assignment yet also has null — and the header says "No branch
+   * assigned" rather than leaving a blank that looks broken.
+   */
+  branch: AssignedBranch | null;
   /** Whether anyone is signed in. */
   signedIn: boolean;
   /**
@@ -90,6 +114,24 @@ export interface StaffStore extends StaffState {
    * behind after sign-out would be the previous user's bank on the next user's screen.
    */
   setBankName: (bankName: string | null) => void;
+  /**
+   * Records who the signed-in user is, as the header draws them.
+   *
+   * <p><strong>THE ROLE AND THE BRANCH ARRIVE TOGETHER, BECAUSE THEY COME FROM ONE READ.</strong>
+   * The current-user endpoint answers "who am I" in one call, and the header draws the
+   * role label and the branch line from that one answer. Splitting them across two reads
+   * would mean the header could show a role with a branch from a different moment — and
+   * a header showing "Maker · Rangpur" for somebody who has just been moved to Dhaka is
+   * exactly the mistake this whole console exists to prevent.
+   *
+   * <p><strong>AND THEY ARE CLEARED ON SIGN-OUT LIKE EVERYTHING ELSE.</strong> A branch
+   * left behind after sign-out would be the previous user's branch on the next user's
+   * screen.
+   *
+   * @param roleLabel the friendly role name, or null
+   * @param branch    the branch they work at, or null
+   */
+  setStaffProfile: (profile: { roleLabel: string | null; branch: AssignedBranch | null }) => void;
   /** Clears the identity — on sign-out or on a 401. */
   signOut: () => void;
   /** Records that the app has finished working out whether anyone is signed in. */
@@ -100,6 +142,8 @@ const INITIAL_STAFF: StaffState = {
   email: null,
   roles: [],
   bankName: null,
+  roleLabel: null,
+  branch: null,
   signedIn: false,
   // The app starts by RESTORING, not by knowing. It becomes false once the answer is in.
   restoring: true,
@@ -117,6 +161,9 @@ export const useStaffStore = create<StaffStore>((set) => ({
     }),
 
   setBankName: (bankName: string | null) => set({ bankName }),
+
+  setStaffProfile: (profile: { roleLabel: string | null; branch: AssignedBranch | null }) =>
+    set({ roleLabel: profile.roleLabel ?? null, branch: profile.branch ?? null }),
 
   signOut: () => set({ ...INITIAL_STAFF, restoring: false }),
 

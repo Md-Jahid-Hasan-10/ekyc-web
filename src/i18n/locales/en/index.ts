@@ -475,6 +475,25 @@ export const en: MessageTree = {
      */
     bankName: {
       label: 'Your bank',
+      /*
+       * A MAKER OR A CHECKER WITH NO BRANCH.
+       *
+       * <p><strong>THIS IS A FACT THE BANK CAN FIX, NOT A BROKEN SCREEN.</strong> A maker
+       * who has not been assigned to a branch yet still signs in and still works — they
+       * simply have no queue to be routed to. The line says so in words, so they know to
+       * ask their administrator rather than to think the console has failed.
+       */
+      noBranch: 'No branch assigned',
+      /*
+       * THE HEADER'S OWN WAIT, AND ITS OWN FAILURE.
+       *
+       * <p><strong>NEITHER ONE BLOCKS THE PAGE.</strong> The role and the branch are a
+       * convenience on top of a console that works without them. A failed read shows a
+       * small retry here, in the header — not an error banner across every page of the
+       * console, and not a page that stops working.
+       */
+      loadingProfile: 'Loading your details…',
+      profileFailed: 'Your role and branch could not be loaded.',
     },
 
     /*
@@ -632,6 +651,17 @@ export const en: MessageTree = {
       branchChoose: 'Choose a branch',
       branchNote:
         'A maker or a checker works at one branch. The cases they review are the ones raised there.',
+      /*
+       * MOVING SOMEBODY TO ANOTHER BRANCH.
+       *
+       * A maker hired at one branch may be moved to another — a transfer, a promotion, a
+       * branch that lost its reviewer. The move is offered only to the people who work a
+       * queue, because an administrator belongs to the whole bank and has no branch to be
+       * moved to.
+       */
+      changeBranch: 'Change branch',
+      saveBranch: 'Save branch',
+      branchChangeFailed: 'The branch could not be changed.',
       branchNoneOpen:
         'This bank has no open branch. Open a branch before hiring a maker or a checker.',
     },

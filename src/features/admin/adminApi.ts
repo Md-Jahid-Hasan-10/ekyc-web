@@ -63,6 +63,19 @@ export interface StaffMember {
    * value.
    */
   branchCode: string | null;
+  /**
+   * The branch's name, or null.
+   *
+   * <p><strong>THE NAME IS CARRIED BESIDE THE CODE, BECAUSE A CODE IS NOT A PLACE.</strong>
+   * "BR002" tells an administrator which branch in a list of codes, but "Rangpur Sadar
+   * Branch" is what they read out loud to a member of staff. The code is what a case
+   * carries; the name is what a person says.
+   *
+   * <p><strong>AND IT IS NULL WHEN THE CODE IS NULL — AND ALSO WHEN THE BANK NO LONGER
+   * HAS THAT BRANCH.</strong> A branch the bank deleted leaves the assignment pointing at
+   * nothing, and the code alone is the honest answer in that case.
+   */
+  branchName: string | null;
 }
 
 /**
