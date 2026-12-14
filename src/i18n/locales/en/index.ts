@@ -128,6 +128,66 @@ export const en: MessageTree = {
     title: 'Review',
 
     /*
+     * THE NAMES OF THE REQUEST'S FIELDS.
+     *
+     * <p><strong>WHY THE FIELDS HAVE NAMES AT ALL.</strong> The API carries the
+     * account-opening facts as JSON strings, because a column's value is what a database
+     * holds. Unpacked, they are a list of server field names — fullName,
+     * sharePercentage, nidOrBirthCertificateNo — and a reviewer deciding whether to open
+     * an account is not a JSON reader. So each field has a name a person can read, and
+     * this namespace is where those names live.
+     *
+     * <p><strong>AND WHY A FIELD WITH NO NAME HERE IS STILL SHOWN.</strong> A bank can
+     * configure a step with a field the platform has never heard of. The fact is not
+     * dropped — it is shown under its own name, set apart, because it is the unusual
+     * thing about the case.
+     */
+    fields: {
+      fullName: 'Full name',
+      fatherName: "Father's name",
+      motherName: "Mother's name",
+      dateOfBirth: 'Date of birth',
+      gender: 'Gender',
+      profession: 'Profession',
+      monthlyIncome: 'Monthly income',
+      sourceOfFunds: 'Source of funds',
+      presentAddress: 'Present address',
+      permanentAddress: 'Permanent address',
+      sameAsPresent: 'Permanent address is the same as the present address',
+      email: 'Email',
+      phone: 'Phone',
+      accountType: 'Account type',
+      currency: 'Currency',
+      initialDeposit: 'Initial deposit',
+      maximumInitialDeposit: 'Maximum initial deposit',
+      modeOfOperation: 'Mode of operation',
+      statementPreference: 'Statement preference',
+      smsAlert: 'SMS alerts',
+      relationship: 'Relationship',
+      nidOrBirthCertificateNo: 'NID or birth certificate number',
+      address: 'Address',
+      sharePercentage: 'Share of the balance',
+      guardianName: "Guardian's name",
+      guardianRelationship: "Guardian's relationship",
+      services: 'Services',
+      termsAccepted: 'Terms and conditions accepted',
+      internetBanking: 'Internet banking',
+      mobileBanking: 'Mobile banking',
+      debitCard: 'Debit card',
+      smsBanking: 'SMS banking',
+      eStatement: 'E-statement',
+      status: 'Status',
+      checked: 'Checked',
+      bypassed: 'Bypassed',
+      capturedSides: 'Sides captured',
+      ocrFields: 'Fields read from the card',
+      phoneBound: 'Number bound to the session',
+      hash: 'Reference',
+      masked: 'Number',
+      channel: 'Channel',
+    },
+
+    /*
      * THE REVIEWER'S STRINGS (task 9.12).
      *
      * <p><strong>WHY THE REVIEWER'S COPY IS IN THE SAME CATALOGUE AS THE CUSTOMER'S.</strong>
@@ -257,15 +317,14 @@ export const en: MessageTree = {
         "the data is missing".
       */
       customerInformation: "Customer's information",
-      noCustomerInformation: 'No customer information was recorded.',
       accountType: 'Account type',
-      noAccountType: 'No account type was recorded.',
       accountInformation: 'Account information',
-      noAccountInformation: 'No account information was recorded.',
       nomineeInformation: 'Nominees',
       noNomineeInformation: 'No nominees were recorded.',
+      nominee: 'Nominee',
       serviceEnrollment: 'Services',
       noServiceEnrollment: 'No service choices were recorded.',
+      chosen: 'Chosen',
       failedAt: 'The journey failed at {step}.',
       reviewers: 'Reviewers',
       noReviewers: 'Nobody has reviewed this case yet.',
@@ -284,7 +343,6 @@ export const en: MessageTree = {
       reject: 'Reject',
       confirmReject: 'Reject this case with the reason code {code}? The customer is told, and the case cannot be reopened.',
       shortcutHint: 'Shortcuts: {approve} to approve, {reject} to reject.',
-      nothingSelected: 'Choose a case from the list to review it.',
       needsToken: 'Your staff token is required to record a decision.',
       approved: 'Approved. The case is now {status}.',
       rejected: 'Rejected. The case is now {status}.',
@@ -555,7 +613,6 @@ export const en: MessageTree = {
       detailIntro:
         'Who acted on this request, and what happened to it. The trail is read from the server, not from the row.',
       detailFailed: 'The request could not be loaded.',
-      nothingSelected: 'Choose a request from the list to read it.',
       readOnlyNote:
         'You are reading this request. An administrator may not approve or reject a request — that is the reviewer’s decision, and the server refuses it.',
     },

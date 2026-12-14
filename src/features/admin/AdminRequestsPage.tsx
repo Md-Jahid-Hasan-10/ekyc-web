@@ -1,15 +1,17 @@
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { useTranslation } from '@/i18n';
-import { ErrorNotice } from '@/components/ErrorNotice';
-import { listBranches } from '@/features/admin/branchesApi';
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "@/i18n";
+import { ErrorNotice } from "@/components/ErrorNotice";
+import { Modal } from "@/components/Modal";
+import { listBranches } from "@/features/admin/branchesApi";
 import {
   fetchMonitoredRecord,
   listMonitoredRecords,
   NO_MONITORING_FILTERS,
   type MonitoringFilters,
-} from '@/features/admin/monitoringApi';
-import type { ReviewRecord } from '@/features/review/reviewApi';
+} from "@/features/admin/monitoringApi";
+import { RequestDetailBody } from "@/features/review/RequestDetailBody";
+import type { ReviewRecord } from "@/features/review/reviewApi";
 
 /**
  * THE ADMINISTRATOR'S READ-ONLY MONITORING CONSOLE.
@@ -36,7 +38,9 @@ import type { ReviewRecord } from '@/features/review/reviewApi';
 export function AdminRequestsPage() {
   const { t } = useTranslation();
 
-  const [filters, setFilters] = useState<MonitoringFilters>(NO_MONITORING_FILTERS);
+  const [filters, setFilters] = useState<MonitoringFilters>(
+    NO_MONITORING_FILTERS,
+  );
   const [selected, setSelected] = useState<ReviewRecord | null>(null);
 
   /**
@@ -47,7 +51,7 @@ export function AdminRequestsPage() {
    * which is why {@link listMonitoredRecords} owns the merge and this page does not.
    */
   const records = useQuery({
-    queryKey: ['monitoring', 'records', filters],
+    queryKey: ["monitoring", "records", filters],
     queryFn: () => listMonitoredRecords(filters),
   });
 
@@ -59,7 +63,7 @@ export function AdminRequestsPage() {
    * simply not offered and the requests still load.
    */
   const branches = useQuery({
-    queryKey: ['tenant', 'branches'],
+    queryKey: ["tenant", "branches"],
     queryFn: () => listBranches(),
   });
 
@@ -71,8 +75,8 @@ export function AdminRequestsPage() {
    * request: an administrator wants to know WHICH maker and WHICH checker acted.
    */
   const detail = useQuery({
-    queryKey: ['monitoring', 'record', selected?.recordId ?? null],
-    queryFn: () => fetchMonitoredRecord(selected?.recordId ?? ''),
+    queryKey: ["monitoring", "record", selected?.recordId ?? null],
+    queryFn: () => fetchMonitoredRecord(selected?.recordId ?? ""),
     enabled: selected !== null,
   });
 
@@ -87,21 +91,6 @@ export function AdminRequestsPage() {
    * carries on — a filter that is not offered is better than a console that is blank.
    */
   const branchOptions = Array.isArray(branches.data) ? branches.data : [];
-
-  /**
-   * WHO ACTED ON THE OPEN REQUEST.
-   *
-   * <p><strong>THE DECISION MAY BE ABSENT, AND IT MAY CARRY NO REVIEWERS.</strong> A
-   * case nobody has acted on yet carries no decision — and the page must not throw on
-   * exactly the cases an administrator is most likely to open: the ones still waiting
-   * for the maker.
-   */
-  const reviewers = detail.data?.decision?.reviewers ?? [];
-
-  /**
-   * THE TRAIL OF THE OPEN REQUEST.
-   */
-  const trail = detail.data?.trail ?? [];
 
   /**
    * Applies a filter and returns to the first page.
@@ -137,44 +126,63 @@ export function AdminRequestsPage() {
       <section className="card">
         <div className="card__body flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="card__title">{t('admin.requests.heading')}</h2>
-            <p className="mt-1 text-sm text-ink-600">{t('admin.requests.intro')}</p>
+            <h2 className="card__title">{t("admin.requests.heading")}</h2>
+            <p className="mt-1 text-sm text-ink-600">
+              {t("admin.requests.intro")}
+            </p>
           </div>
           {hasFilters ? (
-            <button type="button" className="btn btn--secondary btn--sm" onClick={clearFilters}>
-              {t('admin.requests.clearFilters')}
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm"
+              onClick={clearFilters}
+            >
+              {t("admin.requests.clearFilters")}
             </button>
           ) : null}
         </div>
 
         <div className="card__body grid grid-cols-1 gap-4 border-t border-ink-200 sm:grid-cols-2 lg:grid-cols-4">
           <label className="field">
-            <span className="field__label">{t('admin.requests.filterStatus')}</span>
+            <span className="field__label">
+              {t("admin.requests.filterStatus")}
+            </span>
             <select
               className="field__control"
-              value={filters.status ?? ''}
+              value={filters.status ?? ""}
               onChange={(event) =>
-                applyFilter({ status: event.target.value === '' ? null : event.target.value })
+                applyFilter({
+                  status: event.target.value === "" ? null : event.target.value,
+                })
               }
             >
-              <option value="">{t('admin.requests.statusAll')}</option>
-              <option value="PENDING_MAKER">{t('review.status.PENDING_MAKER')}</option>
-              <option value="PENDING_CHECKER">{t('review.status.PENDING_CHECKER')}</option>
-              <option value="ACCEPTED">{t('review.status.ACCEPTED')}</option>
-              <option value="REJECTED">{t('review.status.REJECTED')}</option>
+              <option value="">{t("admin.requests.statusAll")}</option>
+              <option value="PENDING_MAKER">
+                {t("review.status.PENDING_MAKER")}
+              </option>
+              <option value="PENDING_CHECKER">
+                {t("review.status.PENDING_CHECKER")}
+              </option>
+              <option value="ACCEPTED">{t("review.status.ACCEPTED")}</option>
+              <option value="REJECTED">{t("review.status.REJECTED")}</option>
             </select>
           </label>
 
           <label className="field">
-            <span className="field__label">{t('admin.requests.filterBranch')}</span>
+            <span className="field__label">
+              {t("admin.requests.filterBranch")}
+            </span>
             <select
               className="field__control"
-              value={filters.branchCode ?? ''}
+              value={filters.branchCode ?? ""}
               onChange={(event) =>
-                applyFilter({ branchCode: event.target.value === '' ? null : event.target.value })
+                applyFilter({
+                  branchCode:
+                    event.target.value === "" ? null : event.target.value,
+                })
               }
             >
-              <option value="">{t('admin.requests.branchAll')}</option>
+              <option value="">{t("admin.requests.branchAll")}</option>
               {branchOptions.map((branch) => (
                 <option key={branch.code} value={branch.code}>
                   {branch.code}
@@ -184,34 +192,40 @@ export function AdminRequestsPage() {
           </label>
 
           <label className="field">
-            <span className="field__label">{t('admin.requests.filterFrom')}</span>
+            <span className="field__label">
+              {t("admin.requests.filterFrom")}
+            </span>
             <input
               className="field__control"
               type="date"
-              value={filters.from === null ? '' : filters.from.slice(0, 10)}
+              value={filters.from === null ? "" : filters.from.slice(0, 10)}
               onChange={(event) =>
                 applyFilter({
                   from:
-                    event.target.value === ''
+                    event.target.value === ""
                       ? null
-                      : new Date(`${event.target.value}T00:00:00Z`).toISOString(),
+                      : new Date(
+                          `${event.target.value}T00:00:00Z`,
+                        ).toISOString(),
                 })
               }
             />
           </label>
 
           <label className="field">
-            <span className="field__label">{t('admin.requests.filterTo')}</span>
+            <span className="field__label">{t("admin.requests.filterTo")}</span>
             <input
               className="field__control"
               type="date"
-              value={filters.to === null ? '' : filters.to.slice(0, 10)}
+              value={filters.to === null ? "" : filters.to.slice(0, 10)}
               onChange={(event) =>
                 applyFilter({
                   to:
-                    event.target.value === ''
+                    event.target.value === ""
                       ? null
-                      : new Date(`${event.target.value}T23:59:59Z`).toISOString(),
+                      : new Date(
+                          `${event.target.value}T23:59:59Z`,
+                        ).toISOString(),
                 })
               }
             />
@@ -222,7 +236,7 @@ export function AdminRequestsPage() {
       {records.error ? (
         <ErrorNotice
           error={records.error}
-          title={t('admin.requests.loadFailed')}
+          title={t("admin.requests.loadFailed")}
           onRetry={() => void records.refetch()}
         />
       ) : null}
@@ -234,15 +248,17 @@ export function AdminRequestsPage() {
         */}
         <section className="card">
           <div className="card__body flex flex-wrap items-center justify-between gap-3">
-            <h2 className="card__title">{t('admin.requests.listHeading')}</h2>
+            <h2 className="card__title">{t("admin.requests.listHeading")}</h2>
             <span className="text-sm text-ink-600">
-              {t('admin.requests.count', { count: records.data?.page.total ?? 0 })}
+              {t("admin.requests.count", {
+                count: records.data?.page.total ?? 0,
+              })}
             </span>
           </div>
 
           {rows.length === 0 && !records.isLoading ? (
             <p className="card__body border-t border-ink-200 text-sm text-ink-600">
-              {t('admin.requests.empty')}
+              {t("admin.requests.empty")}
             </p>
           ) : null}
 
@@ -251,19 +267,19 @@ export function AdminRequestsPage() {
               <thead>
                 <tr className="border-b border-ink-200 text-xs tracking-wide text-ink-500 uppercase">
                   <th scope="col" className="py-2 pr-4">
-                    {t('admin.requests.columnStatus')}
+                    {t("admin.requests.columnStatus")}
                   </th>
                   <th scope="col" className="py-2 pr-4">
-                    {t('admin.requests.columnBranch')}
+                    {t("admin.requests.columnBranch")}
                   </th>
                   <th scope="col" className="py-2 pr-4">
-                    {t('admin.requests.columnCustomer')}
+                    {t("admin.requests.columnCustomer")}
                   </th>
                   <th scope="col" className="py-2 pr-4">
-                    {t('admin.requests.columnSubmitted')}
+                    {t("admin.requests.columnSubmitted")}
                   </th>
                   <th scope="col" className="py-2">
-                    {t('admin.requests.columnDecided')}
+                    {t("admin.requests.columnDecided")}
                   </th>
                 </tr>
               </thead>
@@ -272,7 +288,7 @@ export function AdminRequestsPage() {
                   <tr
                     key={record.recordId}
                     className={`border-b border-ink-100 last:border-b-0 ${
-                      selected?.recordId === record.recordId ? 'bg-ink-50' : ''
+                      selected?.recordId === record.recordId ? "bg-ink-50" : ""
                     }`}
                   >
                     {/*
@@ -288,7 +304,7 @@ export function AdminRequestsPage() {
                       </span>
                     </td>
                     <td className="py-2 pr-4 font-mono text-xs text-ink-700">
-                      {record.branchCode ?? '—'}
+                      {record.branchCode ?? "—"}
                     </td>
                     <td className="py-2 pr-4">
                       <button
@@ -299,8 +315,12 @@ export function AdminRequestsPage() {
                         {record.customerReference}
                       </button>
                     </td>
-                    <td className="py-2 pr-4 text-ink-600">{record.submittedAt ?? '—'}</td>
-                    <td className="py-2 text-ink-600">{record.decidedAt ?? '—'}</td>
+                    <td className="py-2 pr-4 text-ink-600">
+                      {record.submittedAt ?? "—"}
+                    </td>
+                    <td className="py-2 text-ink-600">
+                      {record.decidedAt ?? "—"}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -318,165 +338,69 @@ export function AdminRequestsPage() {
               disabled={filters.page === 0}
               onClick={() => applyFilter({ page: filters.page - 1 })}
             >
-              {t('admin.requests.previous')}
+              {t("admin.requests.previous")}
             </button>
             <span className="text-sm text-ink-600">
-              {t('admin.requests.page', { page: filters.page + 1 })}
+              {t("admin.requests.page", { page: filters.page + 1 })}
             </span>
             <button
               type="button"
               className="btn btn--secondary btn--sm"
               onClick={() => applyFilter({ page: filters.page + 1 })}
             >
-              {t('admin.requests.next')}
+              {t("admin.requests.next")}
             </button>
           </div>
         </section>
 
         {/*
-          THE OPEN REQUEST. Read-only: the facts, and WHO ACTED. There is no approve
-          button and no reject button, because an administrator may not decide — and the
-          server refuses the decision with a 403 if one is attempted anyway.
-        */}
-        {selected === null ? (
-          <section
-            className="flex items-center justify-center rounded-xl border border-dashed
-              border-ink-300 bg-white p-10 text-center text-ink-500"
-            aria-label={t('admin.requests.detailTitle')}
-          >
-            <p>{t('admin.requests.nothingSelected')}</p>
-          </section>
-        ) : (
-          <section className="card" aria-label={t('admin.requests.detailTitle')}>
-            <div className="card__body">
-              <h2 className="card__title">{t('admin.requests.detailTitle')}</h2>
-              <p className="mt-1 text-sm text-ink-600">{t('admin.requests.detailIntro')}</p>
-            </div>
+          THE OPEN REQUEST, IN A MODAL OVER THE LIST.
 
-            {detail.error ? (
-              <div className="card__body border-t border-ink-200">
+          <p><strong>AND IT IS THE SAME DETAIL THE REVIEWER SEES.</strong> The
+          administrator reads the same cards, the same photographs and the same trail —
+          the body component is shared. What differs is what the administrator may DO:
+          nothing. So the modal carries no approve button, no reject button and no
+          reason-code control, and it says so in as many words.
+        */}
+        <Modal
+          isOpen={selected !== null}
+          onClose={() => setSelected(null)}
+          title={t("admin.requests.detailTitle")}
+          size="wide"
+        >
+          {selected === null ? null : (
+            <div className="flex flex-col gap-4">
+              <p className="text-sm text-ink-600">
+                {t("admin.requests.detailIntro")}
+              </p>
+
+              {detail.error ? (
                 <ErrorNotice
                   error={detail.error}
-                  title={t('admin.requests.detailFailed')}
+                  title={t("admin.requests.detailFailed")}
                   onRetry={() => void detail.refetch()}
                 />
-              </div>
-            ) : null}
+              ) : null}
 
-            <div className="card__body border-t border-ink-200">
-              <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
-                <Fact label={t('review.detail.customerReference')} value={selected.customerReference} />
-                <Fact
-                  label={t('review.detail.status')}
-                  value={t(`review.status.${selected.status}`)}
-                />
-                <Fact label={t('review.detail.branch')} value={selected.branchCode ?? '—'} />
-                <Fact label={t('review.detail.phone')} value={selected.phoneMasked ?? '—'} />
-                <Fact label={t('review.detail.submitted')} value={selected.submittedAt ?? '—'} />
-                <Fact
-                  label={t('review.detail.verdict')}
-                  value={selected.verdict ?? t('review.detail.undecided')}
-                />
-              </dl>
+              <RequestDetailBody record={detail.data ?? selected} />
+
+              {/*
+                THE REMINDER THAT THIS PAGE CANNOT ACT. It is not decoration: an
+                administrator who has just read a request should not be left wondering
+                whether they are supposed to decide it.
+              */}
+              <p className="text-sm text-ink-600">
+                {t("admin.requests.readOnlyNote")}
+              </p>
             </div>
-
-            {/*
-              THE REVIEWERS — WHO ACTED, AND WHAT THEY DID. This is the "identify
-              relevant Maker/Checker information" the requirement asks for: the row tells
-              the administrator which pair of eyes the request passed through.
-
-              <p><strong>THE DECISION MAY BE ABSENT ENTIRELY, AND THAT IS NOT A
-              CRASH.</strong> A case nobody has acted on yet carries no decision at all —
-              and a page that read {@code decision.reviewers} without checking would
-              throw on exactly the cases an administrator is most likely to open: the
-              ones still waiting for the maker.
-            */}
-            <div className="card__body border-t border-ink-200">
-              <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
-                {t('review.detail.reviewers')}
-              </h3>
-              {reviewers.length === 0 ? (
-                <p className="mt-1 text-ink-600">{t('review.detail.noReviewers')}</p>
-              ) : (
-                <div className="table-wrap mt-2">
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th scope="col">{t('review.detail.role')}</th>
-                        <th scope="col">{t('review.detail.action')}</th>
-                        <th scope="col">{t('review.detail.reasonCode')}</th>
-                        <th scope="col">{t('review.detail.decidedAt')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {reviewers.map((reviewer, index) => (
-                        <tr key={`${reviewer.userId ?? 'unknown'}-${index}`}>
-                          <td>{reviewer.role ?? '—'}</td>
-                          <td>{reviewer.action ?? '—'}</td>
-                          <td>{reviewer.reasonCode ?? '—'}</td>
-                          <td>{reviewer.decidedAt ?? '—'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-
-            {/*
-              THE TRAIL. What happened to the request, in order.
-            */}
-            <div className="card__body border-t border-ink-200">
-              <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
-                {t('review.detail.trail')}
-              </h3>
-              {trail.length === 0 ? (
-                <p className="mt-1 text-ink-600">{t('review.detail.emptyTrail')}</p>
-              ) : (
-                <ol className="mt-2 flex flex-col gap-1 text-sm text-ink-700">
-                  {trail.map((event) => (
-                    <li key={event.eventId}>
-                      <span className="font-mono text-xs text-ink-500">
-                        #{event.sequenceNumber}
-                      </span>{' '}
-                      {event.eventType}
-                      {event.action === null ? '' : ` — ${event.action}`}
-                      {event.actorId === null ? '' : ` · ${event.actorId}`}
-                      {event.occurredAt === null ? '' : ` · ${event.occurredAt}`}
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </div>
-
-            {/*
-              THE REMINDER THAT THIS PAGE CANNOT ACT. It is not decoration: an
-              administrator who has just read a request should not be left wondering
-              whether they are supposed to decide it.
-            */}
-            <div className="card__body border-t border-ink-200">
-              <p className="text-sm text-ink-600">{t('admin.requests.readOnlyNote')}</p>
-            </div>
-          </section>
-        )}
+          )}
+        </Modal>
       </div>
     </div>
   );
 }
 
 export default AdminRequestsPage;
-
-/**
- * One fact in the facts table.
- */
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <>
-      <dt className="text-xs text-ink-500">{label}</dt>
-      <dd className="text-sm font-medium text-ink-900">{value}</dd>
-    </>
-  );
-}
 
 /**
  * The badge a status wears.
@@ -487,14 +411,14 @@ function Fact({ label, value }: { label: string; value: string }) {
  */
 function statusBadge(status: string): string {
   switch (status) {
-    case 'ACCEPTED':
-      return 'badge badge--success';
-    case 'REJECTED':
-      return 'badge badge--danger';
-    case 'PENDING_MAKER':
-    case 'PENDING_CHECKER':
-      return 'badge badge--warning';
+    case "ACCEPTED":
+      return "badge badge--success";
+    case "REJECTED":
+      return "badge badge--danger";
+    case "PENDING_MAKER":
+    case "PENDING_CHECKER":
+      return "badge badge--warning";
     default:
-      return 'badge badge--neutral';
+      return "badge badge--neutral";
   }
 }

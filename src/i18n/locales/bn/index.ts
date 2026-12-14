@@ -138,6 +138,66 @@ export const bn: MessageTree = {
     title: 'পর্যালোচনা',
 
     /*
+     * THE NAMES OF THE REQUEST'S FIELDS.
+     *
+     * <p><strong>WHY THE FIELDS HAVE NAMES AT ALL.</strong> The API carries the
+     * account-opening facts as JSON strings, because a column's value is what a database
+     * holds. Unpacked, they are a list of server field names — fullName,
+     * sharePercentage, nidOrBirthCertificateNo — and a reviewer deciding whether to open
+     * an account is not a JSON reader. So each field has a name a person can read, and
+     * this namespace is where those names live.
+     *
+     * <p><strong>AND WHY A FIELD WITH NO NAME HERE IS STILL SHOWN.</strong> A bank can
+     * configure a step with a field the platform has never heard of. The fact is not
+     * dropped — it is shown under its own name, set apart, because it is the unusual
+     * thing about the case.
+     */
+    fields: {
+      fullName: 'পূর্ণ নাম',
+      fatherName: 'পিতার নাম',
+      motherName: 'মাতার নাম',
+      dateOfBirth: 'জন্ম তারিখ',
+      gender: 'লিঙ্গ',
+      profession: 'পেশা',
+      monthlyIncome: 'মাসিক আয়',
+      sourceOfFunds: 'আয়ের উৎস',
+      presentAddress: 'বর্তমান ঠিকানা',
+      permanentAddress: 'স্থায়ী ঠিকানা',
+      sameAsPresent: 'স্থায়ী ঠিকানা বর্তমানের মতো',
+      email: 'ইমেইল',
+      phone: 'মোবাইল নম্বর',
+      accountType: 'অ্যাকাউন্টের ধরন',
+      currency: 'মুদ্রা',
+      initialDeposit: 'প্রাথমিক জমা',
+      maximumInitialDeposit: 'সর্বোচ্চ প্রাথমিক জমা',
+      modeOfOperation: 'পরিচালনার ধরন',
+      statementPreference: 'বিবরণীর পছন্দ',
+      smsAlert: 'এসএমএস সতর্কতা',
+      relationship: 'সম্পর্ক',
+      nidOrBirthCertificateNo: 'এনআইডি বা জন্ম নিবন্ধন নম্বর',
+      address: 'ঠিকানা',
+      sharePercentage: 'ব্যালেন্সের শেয়ার',
+      guardianName: 'অভিভাবকের নাম',
+      guardianRelationship: 'অভিভাবকের সম্পর্ক',
+      services: 'সেবাসমূহ',
+      termsAccepted: 'শর্তাবলীতে সম্মতি',
+      internetBanking: 'ইন্টারনেট ব্যাংকিং',
+      mobileBanking: 'মোবাইল ব্যাংকিং',
+      debitCard: 'ডেবিট কার্ড',
+      smsBanking: 'এসএমএস ব্যাংকিং',
+      eStatement: 'ই-স্টেটমেন্ট',
+      status: 'অবস্থা',
+      checked: 'যাচাই করা হয়েছে',
+      bypassed: 'এড়িয়ে যাওয়া হয়েছে',
+      capturedSides: 'যে দিকগুলো নেওয়া হয়েছে',
+      ocrFields: 'কার্ড থেকে পড়া ঘরগুলো',
+      phoneBound: 'সেশনের সাথে যুক্ত নম্বর',
+      hash: 'রেফারেন্স',
+      masked: 'নম্বর',
+      channel: 'চ্যানেল',
+    },
+
+    /*
      * THE REVIEWER'S STRINGS (task 9.12).
      *
      * <p><strong>WHY THE REVIEWER'S COPY IS IN THE SAME CATALOGUE AS THE CUSTOMER'S.</strong>
@@ -263,15 +323,14 @@ export const bn: MessageTree = {
         "the data is missing".
       */
       customerInformation: 'গ্রাহকের তথ্য',
-      noCustomerInformation: 'কোনো গ্রাহক তথ্য রেকর্ড করা হয়নি।',
       accountType: 'অ্যাকাউন্টের ধরন',
-      noAccountType: 'কোনো অ্যাকাউন্টের ধরন রেকর্ড করা হয়নি।',
       accountInformation: 'অ্যাকাউন্টের তথ্য',
-      noAccountInformation: 'কোনো অ্যাকাউন্ট তথ্য রেকর্ড করা হয়নি।',
       nomineeInformation: 'নমিনি',
       noNomineeInformation: 'কোনো নমিনি রেকর্ড করা হয়নি।',
+      nominee: 'নমিনি',
       serviceEnrollment: 'সেবা',
       noServiceEnrollment: 'কোনো সেবা নির্বাচন রেকর্ড করা হয়নি।',
+      chosen: 'নির্বাচিত',
       failedAt: '{step} ধাপে প্রক্রিয়া ব্যর্থ হয়েছিল।',
       reviewers: 'পর্যালোচক',
       noReviewers: 'এই কেসটি কেউ এখনো পর্যালোচনা করেননি।',
@@ -290,7 +349,6 @@ export const bn: MessageTree = {
       reject: 'প্রত্যাখ্যান',
       confirmReject: '{code} কারণ কোড দিয়ে এই কেসটি প্রত্যাখ্যান করবেন? গ্রাহককে জানানো হবে, এবং কেসটি আর খোলা যাবে না।',
       shortcutHint: 'শর্টকাট: অনুমোদনের জন্য {approve}, প্রত্যাখ্যানের জন্য {reject}।',
-      nothingSelected: 'পর্যালোচনা করতে তালিকা থেকে একটি কেস বেছে নিন।',
       needsToken: 'সিদ্ধান্ত লিখতে আপনার স্টাফ টোকেন লাগবে।',
       approved: 'অনুমোদন করা হয়েছে। কেসটি এখন {status}।',
       rejected: 'প্রত্যাখ্যান করা হয়েছে। কেসটি এখন {status}।',
@@ -553,7 +611,6 @@ export const bn: MessageTree = {
       detailIntro:
         'এই অনুরোধে কে কী করেছে, আর তারপর কী হয়েছে। ইতিহাস সার্ভার থেকে পড়া হয়, সারি থেকে নয়।',
       detailFailed: 'অনুরোধটি লোড করা যায়নি।',
-      nothingSelected: 'পড়তে একটি অনুরোধ বেছে নিন।',
       readOnlyNote:
         'আপনি এই অনুরোধটি পড়ছেন। প্রশাসক অনুরোধ অনুমোদন বা প্রত্যাখ্যান করতে পারেন না — সেটি পর্যালোককারীর সিদ্ধান্ত, আর সার্ভার তা প্রত্যাখ্যান করে।',
     },

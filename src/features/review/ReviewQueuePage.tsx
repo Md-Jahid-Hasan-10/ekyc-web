@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useTranslation } from '@/i18n';
-import { useStaffStore } from '@/stores/staffStore';
-import { getStaffAccessToken, setStaffAccessToken } from '@/api/client';
-import { ReviewCaseList } from './ReviewCaseList';
-import { ReviewCaseDetail, type ReviewNotice } from './ReviewCaseDetail';
-import { fetchRiskScore, type RiskScore } from './riskApi';
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "@/i18n";
+import { useStaffStore } from "@/stores/staffStore";
+import { getStaffAccessToken, setStaffAccessToken } from "@/api/client";
+import { Modal } from "@/components/Modal";
+import { ReviewCaseList } from "./ReviewCaseList";
+import { ReviewCaseDetail, type ReviewNotice } from "./ReviewCaseDetail";
+import { fetchRiskScore, type RiskScore } from "./riskApi";
 import {
   NO_FILTERS,
   fetchReasonCodes,
@@ -13,7 +14,7 @@ import {
   submitDecision,
   type ReviewFilters,
   type ReviewRecord,
-} from './reviewApi';
+} from "./reviewApi";
 
 /**
  * The reviewer's queue.
@@ -49,24 +50,24 @@ import {
  * when it is showing this one instead.
  */
 const FALLBACK_REASON_CODES = [
-  'DOCUMENT_QUALITY_FAILED',
-  'DOCUMENT_EXPIRED',
-  'DOCUMENT_MISMATCH',
-  'NID_MISMATCH',
-  'SELFIE_MISMATCH',
-  'LIVENESS_FAILED',
-  'FACE_MATCH_FAILED',
-  'OTP_EXPIRED',
-  'OTP_INVALID',
-  'PHONE_MISMATCH',
-  'ADDRESS_MISMATCH',
-  'SANCTIONS_HIT',
-  'PEP_HIT',
-  'ADVERSE_MEDIA_HIT',
-  'RISK_THRESHOLD_EXCEEDED',
-  'INCOMPLETE_APPLICATION',
-  'MANUAL_REVIEW_REQUIRED',
-  'OTHER',
+  "DOCUMENT_QUALITY_FAILED",
+  "DOCUMENT_EXPIRED",
+  "DOCUMENT_MISMATCH",
+  "NID_MISMATCH",
+  "SELFIE_MISMATCH",
+  "LIVENESS_FAILED",
+  "FACE_MATCH_FAILED",
+  "OTP_EXPIRED",
+  "OTP_INVALID",
+  "PHONE_MISMATCH",
+  "ADDRESS_MISMATCH",
+  "SANCTIONS_HIT",
+  "PEP_HIT",
+  "ADVERSE_MEDIA_HIT",
+  "RISK_THRESHOLD_EXCEEDED",
+  "INCOMPLETE_APPLICATION",
+  "MANUAL_REVIEW_REQUIRED",
+  "OTHER",
 ];
 
 /**
@@ -100,17 +101,20 @@ export function ReviewQueuePage() {
    * inside their own branch is theirs to make; that is a different question from whether
    * they hold a queue role at all.
    */
-  const canDecide =
-    roles.includes('MAKER') || roles.includes('CHECKER');
+  const canDecide = roles.includes("MAKER") || roles.includes("CHECKER");
 
   // THE TOKEN FROM THE SIGN-IN. The API client holds it in memory; the page reads it
   // from there rather than asking the reviewer to type it in.
-  const [token, setToken] = useState<string | null>(() => getStaffAccessToken());
+  const [token, setToken] = useState<string | null>(() =>
+    getStaffAccessToken(),
+  );
 
   const [filters, setFilters] = useState<ReviewFilters>(NO_FILTERS);
   const [records, setRecords] = useState<ReviewRecord[]>([]);
   const [selected, setSelected] = useState<ReviewRecord | null>(null);
-  const [reasonCodes, setReasonCodes] = useState<string[]>(FALLBACK_REASON_CODES);
+  const [reasonCodes, setReasonCodes] = useState<string[]>(
+    FALLBACK_REASON_CODES,
+  );
   const [reasonCodesFromServer, setReasonCodesFromServer] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -237,7 +241,7 @@ export function ReviewQueuePage() {
    * Sends a decision.
    */
   async function decide(
-    action: 'APPROVE' | 'REJECT',
+    action: "APPROVE" | "REJECT",
     reasonCode: string | null,
     comment: string,
   ): Promise<void> {
@@ -245,7 +249,7 @@ export function ReviewQueuePage() {
       return;
     }
     if (token === null) {
-      setDecisionError(new Error(t('review.detail.needsToken')));
+      setDecisionError(new Error(t("review.detail.needsToken")));
       return;
     }
 
@@ -258,17 +262,17 @@ export function ReviewQueuePage() {
         selected.applicationId,
         action,
         reasonCode,
-        comment.trim() === '' ? null : comment.trim(),
+        comment.trim() === "" ? null : comment.trim(),
         null,
       );
 
       setNotice({
         ok: true,
         headline:
-          action === 'APPROVE'
-            ? t('review.detail.approved', { status: outcome.status })
-            : t('review.detail.rejected', { status: outcome.status }),
-        detail: t('review.detail.recorded'),
+          action === "APPROVE"
+            ? t("review.detail.approved", { status: outcome.status })
+            : t("review.detail.rejected", { status: outcome.status }),
+        detail: t("review.detail.recorded"),
       });
 
       // THE LIST IS RELOADED, because the case has moved. A reviewer working a queue
@@ -290,12 +294,36 @@ export function ReviewQueuePage() {
    * <p><strong>AND THE SHORTCUTS ARE IGNORED WHILE A FIELD HAS FOCUS.</strong> A reviewer
    * typing "R" into the comment box must not reject the case. So the handler checks what
    * the focus is on and does nothing when it is a field the reviewer is typing in.
+   *
+   * <p><strong>AND THEY ACT ON THE CASE THAT IS OPEN.</strong> The shortcuts are bound on
+   * the DOCUMENT, so they fire wherever the focus is — and the case detail is now a modal
+   * over the queue. The shortcut approves the case the reviewer is LOOKING AT, and the
+   * reviewer is looking at the case in the modal.
+   *
+   * <p><strong>AND NOT WHILE THE PHOTOGRAPHS ARE ENLARGED.</strong> The lightbox is a
+   * dialog inside the modal, and a reviewer looking at a face is not making a decision
+   * about it. The browser's own dialog state is read here rather than tracked by a
+   * second piece of state, so the two can never disagree.
    */
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
+      // A LIGHTBOX IS OPEN ON TOP OF THE CASE. The reviewer is looking at an enlarged
+      // face, and a reviewer looking at a face is not deciding about it.
+      //
+      // <p><strong>AND IT IS THE LIGHTBOX THAT IS ASKED FOR, NOT "ANY DIALOG".</strong>
+      // The case's own modal is a dialog too, and it is open whenever a case is — so
+      // asking whether a dialog is open would ask the wrong question and answer it
+      // wrongly. The lightbox is the one dialog on top of the other.
+      const lightbox = document.querySelector(
+        'dialog[data-modal-role="lightbox"][open]',
+      );
+      if (lightbox !== null) {
+        return;
+      }
+
       const target = event.target as HTMLElement | null;
       const tag = target?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
         return;
       }
       if (event.metaKey || event.ctrlKey || event.altKey) {
@@ -303,18 +331,18 @@ export function ReviewQueuePage() {
       }
 
       const key = event.key.toLowerCase();
-      if (key === 'a') {
+      if (key === "a") {
         event.preventDefault();
-        void decide('APPROVE', null, '');
-      } else if (key === 'r') {
+        void decide("APPROVE", null, "");
+      } else if (key === "r") {
         event.preventDefault();
-        void decide('REJECT', null, '');
+        void decide("REJECT", null, "");
       }
     }
 
-    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener("keydown", onKeyDown);
     };
   });
 
@@ -333,63 +361,71 @@ export function ReviewQueuePage() {
       {token === null ? (
         <section
           className="flex flex-col gap-3 rounded-xl border border-ink-200 bg-white p-4"
-          aria-label={t('review.connection.title')}
+          aria-label={t("review.connection.title")}
         >
-          <h2 className="card__title">{t('review.connection.title')}</h2>
+          <h2 className="card__title">{t("review.connection.title")}</h2>
           <label className="field">
-            <span className="field__label">{t('review.connection.staffToken')}</span>
+            <span className="field__label">
+              {t("review.connection.staffToken")}
+            </span>
             <input
               className="field__control"
               type="password"
-              value={token ?? ''}
+              value={token ?? ""}
               onChange={(event) => {
                 const pasted = event.target.value;
-                setToken(pasted === '' ? null : pasted);
+                setToken(pasted === "" ? null : pasted);
                 // THE PASTED TOKEN IS THE TOKEN THE API CLIENT SENDS, so it is put
                 // THERE — not in a page-local field that a second call site might
                 // forget to read.
-                setStaffAccessToken(pasted === '' ? null : pasted);
+                setStaffAccessToken(pasted === "" ? null : pasted);
               }}
               autoComplete="off"
             />
           </label>
-          <p className="field__note">{t('review.connection.hint')}</p>
+          <p className="field__note">{t("review.connection.hint")}</p>
         </section>
       ) : null}
 
       {/*
-        The two panes. On a wide screen they sit side by side — the list on the left,
-        the open case on the right — because a reviewer works a queue by clicking
-        through it, and the list must stay visible while they read the case. On a
-        narrow screen they stack, and the case is what the reviewer scrolls to.
-      */}
-      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
-        <ReviewCaseList
-          records={records}
-          filters={filters}
-          onFiltersChange={setFilters}
-          selectedRecordId={selected?.recordId ?? null}
-          onSelect={(record) => void openCase(record)}
-          isLoading={isLoading}
-          error={listError}
-          onRetry={() => void loadRecords()}
-          roles={roles}
-        />
+        THE QUEUE, AND THE CASE IN A MODAL OVER IT.
 
-        {selected === null ? (
-          <section
-            className="flex items-center justify-center rounded-xl border border-dashed
-              border-ink-300 bg-white p-10 text-center text-ink-500"
-            aria-label={t('review.detail.title')}
-          >
-            <p>{t('review.detail.nothingSelected')}</p>
-          </section>
-        ) : (
+        <p><strong>WHY THE CASE IS A MODAL AND NOT A SECOND PANE.</strong> The case
+        carries a facts grid, a nominees list, a risk breakdown and three photographs, and
+        it is taller than any pane. A pane would push the queue off the screen and the
+        reviewer would lose the list they are working through; a modal puts the case on
+        top of the queue, and closing it puts the reviewer back exactly where they were.
+      */}
+      <ReviewCaseList
+        records={records}
+        filters={filters}
+        onFiltersChange={setFilters}
+        selectedRecordId={selected?.recordId ?? null}
+        onSelect={(record) => void openCase(record)}
+        isLoading={isLoading}
+        error={listError}
+        onRetry={() => void loadRecords()}
+        roles={roles}
+      />
+
+      {/*
+        THE CASE. It is only mounted when a case is open, so the photographs of a case
+        are not fetched until the reviewer asks for them.
+      */}
+      <Modal
+        isOpen={selected !== null}
+        onClose={() => setSelected(null)}
+        title={t("review.detail.title")}
+        size="wide"
+      >
+        {selected === null ? null : (
           <ReviewCaseDetail
             record={selected}
             reasonCodes={reasonCodes}
-            onApprove={(comment) => void decide('APPROVE', null, comment)}
-            onReject={(reasonCode, comment) => void decide('REJECT', reasonCode, comment)}
+            onApprove={(comment) => void decide("APPROVE", null, comment)}
+            onReject={(reasonCode, comment) =>
+              void decide("REJECT", reasonCode, comment)
+            }
             isSubmitting={isSubmitting}
             notice={notice}
             error={decisionError}
@@ -399,12 +435,12 @@ export function ReviewQueuePage() {
             canDecide={canDecide}
           />
         )}
-      </div>
+      </Modal>
 
       <p className="text-xs text-ink-500">
         {reasonCodesFromServer
-          ? t('review.detail.reasonCodesFromServer')
-          : t('review.detail.reasonCodesFallback')}
+          ? t("review.detail.reasonCodesFromServer")
+          : t("review.detail.reasonCodesFallback")}
       </p>
     </div>
   );

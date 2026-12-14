@@ -1,9 +1,9 @@
-import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { act, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { useStaffStore } from '@/stores/staffStore';
-import { renderWithProviders } from '@/test/renderWithProviders';
-import { ReviewLayout } from './ReviewLayout';
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { act, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { useStaffStore } from "@/stores/staffStore";
+import { renderWithProviders } from "@/test/renderWithProviders";
+import { ReviewLayout } from "./ReviewLayout";
 
 /**
  * The reviewer layout's test.
@@ -25,7 +25,7 @@ import { ReviewLayout } from './ReviewLayout';
  */
 function renderLayout() {
   return renderWithProviders(
-    <MemoryRouter initialEntries={['/review']}>
+    <MemoryRouter initialEntries={["/review"]}>
       <Routes>
         <Route path="/review" element={<ReviewLayout />}>
           <Route index element={<p>the queue</p>} />
@@ -36,20 +36,21 @@ function renderLayout() {
   );
 }
 
-describe('the reviewer layout', () => {
+describe("the reviewer layout", () => {
   beforeEach(() => {
-    globalThis.fetch = vi.fn(async (_url: string, _init?: RequestInit) =>
-      ({
-        ok: true,
-        status: 200,
-        headers: { get: () => null },
-        json: () =>
-          Promise.resolve({
-            data: { id: 'tenant-1', name: 'Demo Bank of Bangladesh' },
-            error: null,
-            requestId: 'r',
-          }),
-      }) as unknown as Response,
+    globalThis.fetch = vi.fn(
+      async (_url: string, _init?: RequestInit) =>
+        ({
+          ok: true,
+          status: 200,
+          headers: { get: () => null },
+          json: () =>
+            Promise.resolve({
+              data: { id: "tenant-1", name: "Demo Bank of Bangladesh" },
+              error: null,
+              requestId: "r",
+            }),
+        }) as unknown as Response,
     ) as unknown as typeof fetch;
   });
 
@@ -64,7 +65,7 @@ describe('the reviewer layout', () => {
     });
   });
 
-  it('sends a signed-out visitor to the login page instead of the queue', async () => {
+  it("sends a signed-out visitor to the login page instead of the queue", async () => {
     // THE RESTORE HAS FINISHED, AND IT FOUND NOTHING. In the real app the restorer
     // always runs and always clears the flag — a visitor with no stored token is
     // "restored: false", which clears the flag and leaves the guard with a known
@@ -79,23 +80,25 @@ describe('the reviewer layout', () => {
     // effect, so the login page appears a tick after the first render — asserting
     // synchronously would read the tree mid-redirect and pass or fail by luck.
     await waitFor(() => {
-      expect(screen.getByText('the login page')).toBeTruthy();
+      expect(screen.getByText("the login page")).toBeTruthy();
     });
-    expect(screen.queryByText('the queue')).toBeNull();
+    expect(screen.queryByText("the queue")).toBeNull();
   });
 
-  it('admits a signed-in staff user to the queue', () => {
+  it("admits a signed-in staff user to the queue", () => {
     act(() => {
-      useStaffStore.getState().signIn({ email: 'maker@demobank.bd', roles: ['MAKER'] });
+      useStaffStore
+        .getState()
+        .signIn({ email: "maker@demobank.bd", roles: ["MAKER"] });
     });
 
     renderLayout();
 
-    expect(screen.getByText('the queue')).toBeTruthy();
-    expect(screen.queryByText('the login page')).toBeNull();
+    expect(screen.getByText("the queue")).toBeTruthy();
+    expect(screen.queryByText("the login page")).toBeNull();
   });
 
-  it('BREAK: WAITS while the session is being restored instead of redirecting', async () => {
+  it("BREAK: WAITS while the session is being restored instead of redirecting", async () => {
     // THE STATE IMMEDIATELY AFTER A RELOAD. The access token lives in memory, so it is
     // gone; the refresh token is on disk and is about to be exchanged for a new access
     // token. The store says "not signed in" — but that is not a ANSWER yet, it is a
@@ -113,12 +116,12 @@ describe('the reviewer layout', () => {
     // because the answer is not known. But the LOGIN PAGE IS NOT SHOWN, because the
     // user is signed in and merely not yet known to be.
     await waitFor(() => {
-      expect(screen.queryByText('the login page')).toBeNull();
+      expect(screen.queryByText("the login page")).toBeNull();
     });
-    expect(screen.queryByText('the queue')).toBeNull();
+    expect(screen.queryByText("the queue")).toBeNull();
   });
 
-  it('BREAK: admits the user once the restore finishes and the session is good', async () => {
+  it("BREAK: admits the user once the restore finishes and the session is good", async () => {
     act(() => {
       useStaffStore.setState({ signedIn: false, restoring: true });
     });
@@ -127,14 +130,16 @@ describe('the reviewer layout', () => {
 
     // THE RESTORE LANDS. The store now knows who this is.
     act(() => {
-      useStaffStore.getState().signIn({ email: 'maker@demobank.bd', roles: ['MAKER'] });
+      useStaffStore
+        .getState()
+        .signIn({ email: "maker@demobank.bd", roles: ["MAKER"] });
     });
 
-    expect(screen.getByText('the queue')).toBeTruthy();
-    expect(screen.queryByText('the login page')).toBeNull();
+    expect(screen.getByText("the queue")).toBeTruthy();
+    expect(screen.queryByText("the login page")).toBeNull();
   });
 
-  it('BREAK: sends the user to the login page when the restore finishes and the session is NOT good', async () => {
+  it("BREAK: sends the user to the login page when the restore finishes and the session is NOT good", async () => {
     act(() => {
       useStaffStore.setState({ signedIn: false, restoring: true });
     });
@@ -148,7 +153,7 @@ describe('the reviewer layout', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText('the login page')).toBeTruthy();
+      expect(screen.getByText("the login page")).toBeTruthy();
     });
   });
 
