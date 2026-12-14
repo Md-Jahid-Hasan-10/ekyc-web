@@ -6,7 +6,8 @@ import { useStep } from '@/hooks/useStep';
 import { useFlowStore } from '@/stores/flowStore';
 import type { StepComponentProps } from '../stepRegistry';
 import { StepShell } from '../StepShell';
-import { readFieldErrors, readOptions, type FormValues } from './accountSteps';
+import { readCurrencies, readFieldErrors, readOptions, type FormValues } from './accountSteps';
+import { StepHasNoFields } from './StepHasNoFields';
 
 /**
  * The {@code ACCOUNT_INFORMATION} step — the money side of the account.
@@ -30,7 +31,7 @@ export function AccountInformationStep({
   const { t, numeral } = useTranslation();
   const { config, submit, isSubmitting, error, errorMessage } = useStep('ACCOUNT_INFORMATION');
 
-  const currencies = useMemo(() => readOptions(config, 'currencies'), [config]);
+  const currencies = useMemo(() => readCurrencies(config), [config]);
 
   /**
    * The choices, WITH THE PLATFORM'S DEFAULTS UNDERNEATH THE BANK'S.
@@ -150,6 +151,24 @@ export function AccountInformationStep({
   };
 
   const hasSaved = Object.keys(initialValues).length > 0;
+
+  // THE STEP HAS NOTHING TO ASK, AND THE CUSTOMER IS TOLD SO.
+  //
+  // A step whose configuration names nothing renders its title and its sentence and no
+  // inputs — a page that looks broken rather than a page that is asking the customer
+  // nothing. The customer is told the step is unavailable and given a way back, and the
+  // server's log says which tenant and which step.
+  if (currencies.length === 0) {
+    return (
+      <StepHasNoFields
+        stepType="ACCOUNT_INFORMATION"
+        index={index}
+        total={total}
+        onBack={onBack}
+        onCancel={onCancel}
+      />
+    );
+  }
 
   return (
     <StepShell

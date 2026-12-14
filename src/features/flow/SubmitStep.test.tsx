@@ -221,4 +221,55 @@ describe('SubmitStep', () => {
     // separate decisions.
     expect(screen.getByRole('button', { name: 'জমা দিন' })).toBeInTheDocument();
   });
+
+  it('shows the branch the customer chose, by name and by place', () => {
+    arrangeCompletedJourney();
+    useFlowStore.setState({
+      steps: [
+        { type: 'PHONE_OTP', index: 0, completed: true },
+        {
+          type: 'BRANCH_DETAILS',
+          index: 1,
+          completed: true,
+          config: {
+            mode: 'CUSTOMER_SELECT',
+            branches: [
+              {
+                id: 'b-001',
+                name: 'গ্রীল্যান্ড ব্রাঞ্চ',
+                district: 'ঢাকা',
+                districtCode: 'D01',
+                thana: 'পল্টন',
+                thanaCode: 'D01-0007',
+              },
+            ],
+          },
+        },
+      ],
+      answers: {
+        BRANCH_DETAILS: {
+          branchId: 'b-001',
+          districtCode: 'D01',
+          thanaCode: 'D01-0007',
+        },
+      },
+    });
+    renderStep();
+
+    // THE BRANCH IS SHOWN BY NAME, WITH THE PLACE IT IS IN. The customer chose it by
+    // name, and it is where their application is filed — so they are shown the same
+    // three things they saw on the branch step, before they submit.
+    expect(screen.getByText('গ্রীল্যান্ড ব্রাঞ্চ')).toBeInTheDocument();
+    expect(screen.getByText('জেলা: ঢাকা')).toBeInTheDocument();
+    expect(screen.getByText('থানা: পল্টন')).toBeInTheDocument();
+  });
+
+  it('shows no branch when the customer was never asked for one', () => {
+    // A tenant that does not ask for a branch has no branch answer, and a branch block
+    // over nothing would be a fact the platform does not hold.
+    arrangeCompletedJourney();
+    renderStep();
+
+    expect(screen.queryByText('গ্রীল্যান্ড ব্রাঞ্চ')).not.toBeInTheDocument();
+  });
 });

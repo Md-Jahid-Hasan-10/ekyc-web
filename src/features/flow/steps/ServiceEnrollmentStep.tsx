@@ -7,6 +7,7 @@ import { useFlowStore } from '@/stores/flowStore';
 import type { StepComponentProps } from '../stepRegistry';
 import { StepShell } from '../StepShell';
 import { readFieldErrors, readServices, type FormValues } from './accountSteps';
+import { StepHasNoFields } from './StepHasNoFields';
 
 /**
  * The {@code SERVICE_ENROLLMENT} step — the services the customer wants on the account.
@@ -93,6 +94,24 @@ export function ServiceEnrollmentStep({
   };
 
   const hasSaved = Object.keys(initialValues).length > 0;
+
+  // THE STEP HAS NO QUESTIONS AT ALL, AND THE CUSTOMER IS TOLD SO.
+  //
+  // A step whose configuration names no services renders its title and its sentence and
+  // no radios — a page that looks broken rather than a page that is asking the customer
+  // nothing. The customer is told the step is unavailable and given a way back, and the
+  // server's log says which tenant and which step.
+  if (services.length === 0) {
+    return (
+      <StepHasNoFields
+        stepType="SERVICE_ENROLLMENT"
+        index={index}
+        total={total}
+        onBack={onBack}
+        onCancel={onCancel}
+      />
+    );
+  }
 
   return (
     <StepShell

@@ -1,10 +1,12 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '@/i18n';
 import { submitApplication } from '@/api/verifyApi';
 import { ApiError } from '@/api/client';
 import { translateErrorCode } from '@/i18n/errorMessages';
 import { useFlowStore } from '@/stores/flowStore';
 import { useSessionStore } from '@/stores/sessionStore';
+import { groupByPlace, readBranches } from '@/features/flow/branchSelection';
+import type { FlowStep } from '@/stores/flowStore';
 
 /**
  * The submit step — the review and the submission.
@@ -52,6 +54,7 @@ export function SubmitStep({ onSubmitted, onCancel }: SubmitStepProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const steps = useFlowStore((state) => state.steps);
+  const answers = useFlowStore((state) => state.answers);
   const customerReference = useSessionStore((state) => state.customerReference);
 
   /**
@@ -89,6 +92,64 @@ export function SubmitStep({ onSubmitted, onCancel }: SubmitStepProps) {
    * in the order the customer actually did them.
    */
   const completedSteps = steps.filter((step) => step.completed);
+
+  /**
+   * The branch the customer chose, as it should be read back to them.
+   *
+   * <p><strong>WHY THE BRANCH IS SHOWN HERE AT ALL.</strong> The review shows the steps
+   * the customer completed and not their answers, because a questionnaire's worth of
+   * radio buttons is a wall of text on a phone. The branch is the one exception: it is
+   * the one answer the customer chose by NAMING something, and it decides where their
+   * application is filed — so a customer who cannot see which branch they picked cannot
+   * tell whether they picked the right one before they submit.
+   *
+   * <p><strong>AND IT IS READ BACK AS A NAME, NOT AS AN ID.</strong> The answer holds
+   * the branch's id and the codes of the place it is in. An id is the bank's own
+   * identifier and means nothing to the customer; the name, the district and the thana
+   * are what they saw on their own screen, so those are what they are shown.
+   *
+   * <p><strong>AND IT IS READ FROM THE STEP'S OWN BRANCH LIST.</strong> The list the
+   * step was rendered from is the bank's own list of branches — the same list the
+   * customer chose out of — so the name is read from the same place the answer came
+   * from, and no second request is made on a screen the customer is trying to finish.
+   */
+  const chosenBranch = useMemo(() => {
+    const answer = answers['BRANCH_DETAILS'];
+    if (answer === undefined) {
+      return null;
+    }
+
+    const branchId = answer['branchId'];
+    if (typeof branchId !== 'string' || branchId === '') {
+      return null;
+    }
+
+    const step = steps.find((entry) => entry.type === 'BRANCH_DETAILS');
+    const branches = readBranches(step?.config);
+
+    const branch = branches.find((entry) => entry.id === branchId);
+    if (branch === undefined) {
+      // THE BRANCH IS NOT IN THE LIST THE STEP WAS RENDERED FROM. The bank closed it,
+      // or the list changed under the customer. Nothing is shown rather than something
+      // wrong — the branch step itself is where a closed branch is reported.
+      return null;
+    }
+
+    const districtCode = answer['districtCode'];
+    const thanaCode = answer['thanaCode'];
+
+    return {
+      name: branch.name,
+      district:
+        typeof districtCode === 'string' && districtCode !== ''
+          ? districtNameOf(steps, districtCode)
+          : branch.district ?? null,
+      thana:
+        typeof thanaCode === 'string' && thanaCode !== ''
+          ? thanaNameOf(steps, thanaCode)
+          : branch.thana ?? null,
+    };
+  }, [answers, steps]);
 
   const submit = useCallback(async () => {
     // Two guards, and they answer two different questions. "Is a request out?" stops
@@ -163,6 +224,31 @@ export function SubmitStep({ onSubmitted, onCancel }: SubmitStepProps) {
             ))}
           </ul>
         ) : null}
+
+        {/*
+          THE BRANCH, AS THE CUSTOMER CHOSE IT.
+
+          <p><strong>IT IS THE ONE ANSWER THAT IS SHOWN.</strong> The steps are a list of
+          what was done; the branch is where the application is filed, and the customer
+          chose it by name. So it is read back by name, with the place it is in — the
+          same three things they saw on the branch step.
+        */}
+        {chosenBranch !== null ? (
+          <div className="rounded-xl border border-ink-200 bg-white px-4 py-3 text-sm text-ink-800">
+            <p className="font-semibold text-ink-900">{t('flow.branch.branch')}</p>
+            <p>{chosenBranch.name}</p>
+            {chosenBranch.district !== null ? (
+              <p className="text-ink-600">
+                {t('flow.branch.district')}: {chosenBranch.district}
+              </p>
+            ) : null}
+            {chosenBranch.thana !== null ? (
+              <p className="text-ink-600">
+                {t('flow.branch.thana')}: {chosenBranch.thana}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <div className="flex flex-col gap-3">
@@ -186,3 +272,40 @@ export function SubmitStep({ onSubmitted, onCancel }: SubmitStepProps) {
 }
 
 export default SubmitStep;
+
+/**
+ * The name of the district with a given code.
+ *
+ * <p><strong>WHY IT IS READ OUT OF THE STEP'S OWN BRANCH LIST.</strong> The codes in the
+ * answer are the bank's codes, and the names that go with them are in the step's
+ * configuration — the same configuration the district dropdown was rendered from. So
+ * the name is looked up where it already is, rather than fetched again.
+ *
+ * @param steps the customer's steps
+ * @param code the district's code
+ * @returns the district's name, or null when the code names no district in the list
+ */
+function districtNameOf(steps: FlowStep[], code: string): string | null {
+  const step = steps.find((entry) => entry.type === 'BRANCH_DETAILS');
+  const districts = groupByPlace(readBranches(step?.config));
+  return districts.find((entry) => entry.code === code)?.name ?? null;
+}
+
+/**
+ * The name of the thana with a given code.
+ *
+ * @param steps the customer's steps
+ * @param code the thana's code
+ * @returns the thana's name, or null when the code names no thana in the list
+ */
+function thanaNameOf(steps: FlowStep[], code: string): string | null {
+  const step = steps.find((entry) => entry.type === 'BRANCH_DETAILS');
+  const districts = groupByPlace(readBranches(step?.config));
+  for (const district of districts) {
+    const thana = district.thanas.find((entry) => entry.code === code);
+    if (thana !== undefined) {
+      return thana.name;
+    }
+  }
+  return null;
+}

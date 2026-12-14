@@ -67,7 +67,16 @@ function sessionState(nextStep: SessionStateResponse['nextStep']): SessionStateR
         // customer chooses under this one, so the branch step renders a picker.
         config: {
           mode: 'CUSTOMER_SELECT',
-          branches: [{ id: 'b-001', name: 'ঢাকা বিভাগীয় কেন্দ্র', district: 'ঢাকা' }],
+          branches: [
+            {
+              id: 'b-001',
+              name: 'ঢাকা বিভাগীয় কেন্দ্র',
+              district: 'ঢাকা',
+              districtCode: 'D01',
+              thana: 'পল্টন',
+              thanaCode: 'D01-0007',
+            },
+          ],
         },
       },
       { type: 'NID_VERIFICATION', index: 2, completed: false },
@@ -147,7 +156,11 @@ describe('FlowContainer', () => {
         screen.getByRole('heading', { name: 'শাখা নির্বাচন' }),
       ).toBeInTheDocument();
     });
-    expect(screen.getByLabelText('ঢাকা বিভাগীয় কেন্দ্র')).toBeInTheDocument();
+    // AND THE STEP OPENS ON ITS FIRST QUESTION. The branch is asked for under a
+    // district and a thana, so no branch is on the form until the customer has
+    // said where they are — the district picker is the first thing they meet.
+    expect(screen.getByLabelText('জেলা')).toBeInTheDocument();
+    expect(screen.queryByLabelText('ঢাকা বিভাগীয় কেন্দ্র')).not.toBeInTheDocument();
   });
 
   it('shows the submit screen when the server names no next step', async () => {
@@ -425,7 +438,16 @@ describe('FlowContainer — the Back button', () => {
           completed: true,
           config: {
             mode: 'CUSTOMER_SELECT',
-            branches: [{ id: 'b-001', name: 'ঢাকা বিভাগীয় কেন্দ্র', district: 'ঢাকা' }],
+            branches: [
+              {
+                id: 'b-001',
+                name: 'ঢাকা বিভাগীয় কেন্দ্র',
+                district: 'ঢাকা',
+                districtCode: 'D01',
+                thana: 'পল্টন',
+                thanaCode: 'D01-0007',
+              },
+            ],
           },
         },
         { type: 'NID_VERIFICATION', index: 2, completed: true },
@@ -439,7 +461,15 @@ describe('FlowContainer — the Back button', () => {
     });
 
     // The customer chose this branch before they walked away, and the server kept it.
-    useFlowStore.getState().setAnswer('BRANCH_DETAILS', { branchId: 'b-001' });
+    //
+    // The saved answer carries the PLACE as well as the branch, because the branch
+    // alone cannot be shown: the step asks for the district and the thana first, and
+    // the branch is only offered under the thana it belongs to.
+    useFlowStore.getState().setAnswer('BRANCH_DETAILS', {
+      branchId: 'b-001',
+      districtCode: 'D01',
+      thanaCode: 'D01-0007',
+    });
 
     render(
       <MemoryRouter initialEntries={['/flow']}>
