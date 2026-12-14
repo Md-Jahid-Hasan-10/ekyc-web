@@ -356,30 +356,6 @@ function readLocalised(
 }
 
 /**
- * The terms-and-conditions box.
- *
- * @param config the step's configuration
- * @param locale the customer's language
- * @returns the label for the terms, or null when there is no terms box
- */
-export function readTermsLabel(
-  config: Record<string, unknown> | undefined,
-  locale: Locale = 'en',
-): string | null {
-  if (config === undefined) {
-    return null;
-  }
-
-  const raw = config['termsAccepted'];
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
-    return null;
-  }
-
-  const record = raw as Record<string, unknown>;
-  return readLocalised(record, locale);
-}
-
-/**
  * One nominee, as the form holds them.
  */
 export interface Nominee {

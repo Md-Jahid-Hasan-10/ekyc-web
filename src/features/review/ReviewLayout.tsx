@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from '@/i18n';
 import { useStaffStore } from '@/stores/staffStore';
+import { BankNameBanner } from '@/features/admin/BankNameBanner';
 
 /**
  * The staff reviewer app's layout.
@@ -41,6 +42,14 @@ export function ReviewLayout() {
 
   return (
     <div className="flex flex-col gap-5">
+      {/*
+        THE BANK'S NAME IS THE BANNER ABOVE THE REVIEWER'S OWN HEADING.
+
+        It is the FIRST thing on the queue, because the reviewer is holding cases that
+        belong to ONE bank and whose cases they are should be the first thing they read.
+      */}
+      <BankNameBanner />
+
       <h1 className="text-xl font-bold text-ink-900">{t('review.title')}</h1>
       <Outlet />
     </div>

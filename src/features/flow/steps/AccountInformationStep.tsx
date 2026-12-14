@@ -50,11 +50,6 @@ export function AccountInformationStep({
     return configured.length > 0 ? configured : ['SINGLE', 'JOINT'];
   }, [config]);
 
-  const statementPreferences = useMemo(() => {
-    const configured = readOptions(config, 'statementPreference');
-    return configured.length > 0 ? configured : ['E_STATEMENT', 'PAPER'];
-  }, [config]);
-
   const defaultCurrency = useMemo(() => {
     const currency = config?.['currency'];
     return typeof currency === 'string' && currency !== '' ? currency : 'BDT';
@@ -74,8 +69,6 @@ export function AccountInformationStep({
       currency: defaultCurrency,
       initialDeposit: '',
       modeOfOperation: '',
-      statementPreference: '',
-      smsAlert: '',
     };
 
     for (const [key, value] of Object.entries(saved)) {
@@ -89,6 +82,21 @@ export function AccountInformationStep({
     if (values['currency'] === undefined || values['currency'] === '') {
       values['currency'] = defaultCurrency;
     }
+
+    // THE REMOVED QUESTIONS ARE NOT SHOWN, AND THEIR OLD ANSWERS ARE NOT SUBMITTED.
+    //
+    // <p><strong>THE STATEMENT PREFERENCE AND THE SMS ALERT ARE NOT ASKED ANY MORE.</strong>
+    // They were removed from the step, so a customer completing it today is not asked
+    // them. But an application that was ANSWERED before the removal still carries the
+    // old values — and a resumed customer must not have them silently re-submitted,
+    // because the platform would record an answer the customer did not give this time.
+    //
+    // <p><strong>AND THE SAVED ANSWERS STAY ON THE SERVER.</strong> Nothing is deleted.
+    // The old application still loads, and the dashboard still shows what it holds —
+    // that is the bank's record of what the customer said then, and it is not the
+    // platform's business to erase it.
+    delete values['statementPreference'];
+    delete values['smsAlert'];
 
     return values;
   }, [savedAnswer, defaultCurrency]);
@@ -127,13 +135,13 @@ export function AccountInformationStep({
       }
     }
 
-    // THE SMS ALERT IS SENT AS A BOOLEAN, NOT AS A WORD.
-    const alert = payload['smsAlert'];
-    if (alert === 'true') {
-      payload['smsAlert'] = true;
-    } else if (alert === 'false') {
-      payload['smsAlert'] = false;
-    }
+    // THE REMOVED QUESTIONS ARE NOT SUBMITTED, EVEN IF A SAVED ANSWER STILL HOLDS THEM.
+    //
+    // The step no longer asks for them, so the platform must not record them as answers
+    // the customer gave. The old answers stay where they are — on the application the
+    // bank already holds — and this submission says only what the customer was asked.
+    delete payload['statementPreference'];
+    delete payload['smsAlert'];
 
     const response = await submit(payload);
     if (response !== null && (response.passed || response.alreadyCompleted === true)) {
@@ -257,7 +265,7 @@ export function AccountInformationStep({
       </div>
 
       {/*
-        THE OPERATING MODE AND THE STATEMENT PREFERENCE — two radio groups.
+        THE OPERATING MODE — a radio group, and the customer must answer it.
       */}
       <RadioGroup
         name="modeOfOperation"
@@ -268,70 +276,6 @@ export function AccountInformationStep({
         required
         requiredMessage={t('flow.account.required')}
       />
-
-      <RadioGroup
-        name="statementPreference"
-        legend={t('flow.account.accountInformation.statementPreference')}
-        options={statementPreferences}
-        control={control}
-        error={serverErrors['statementPreference']}
-        required
-        requiredMessage={t('flow.account.required')}
-      />
-
-      {/*
-        THE SMS ALERT — a yes or a no, and the customer must answer either way.
-      */}
-      <fieldset className="field" data-field-name="smsAlert">
-        <legend className="field__label">
-          {t('flow.account.accountInformation.smsAlert')}
-          <span aria-hidden="true"> *</span>
-        </legend>
-        <Controller
-          name="smsAlert"
-          control={control}
-          rules={{
-            validate: (value: unknown) =>
-              value === true || value === false ? true : t('flow.account.required'),
-          }}
-          render={({ field: controlled }) => (
-            <div className="flex flex-col gap-2">
-              <label className="field__radio">
-                <input
-                  id="field-smsAlert"
-                  name={controlled.name}
-                  type="radio"
-                  value="true"
-                  checked={controlled.value === true}
-                  onChange={() => controlled.onChange(true)}
-                  onBlur={controlled.onBlur}
-                  ref={controlled.ref}
-                />
-                {t('flow.account.yes')}
-              </label>
-              <label className="field__radio">
-                <input
-                  id="field-smsAlert-no"
-                  name={controlled.name}
-                  type="radio"
-                  value="false"
-                  checked={controlled.value === false}
-                  onChange={() => controlled.onChange(false)}
-                />
-                {t('flow.account.no')}
-              </label>
-            </div>
-          )}
-        />
-        {serverErrors['smsAlert'] !== undefined ? (
-          <p className="field__error" role="alert">
-            {serverErrors['smsAlert']}
-          </p>
-        ) : errors['smsAlert']?.message !== undefined ? (
-          <p className="field__error" role="alert">
-            {errors['smsAlert'].message}</p>
-        ) : null}
-      </fieldset>
     </StepShell>
   );
 }

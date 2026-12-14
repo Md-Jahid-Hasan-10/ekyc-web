@@ -12,6 +12,7 @@ import {
   STAFF_ROLES,
 } from '@/auth/landingFor';
 import { AdminNav } from '@/features/admin/AdminNav';
+import { BankNameBanner } from '@/features/admin/BankNameBanner';
 
 /**
  * The admin console's layout.
@@ -111,8 +112,18 @@ export function AdminLayout() {
 
       <div className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-6xl">
-          <h1 className="text-2xl font-bold text-ink-900">{t('admin.title')}</h1>
-          <Outlet />
+          {/*
+            THE BANK'S NAME IS THE BANNER ABOVE THE CONSOLE'S OWN HEADING.
+
+            It is the FIRST thing in the content column, on every page of the console,
+            because it is what tells the administrator whose console they are in.
+          */}
+          <BankNameBanner />
+
+          <div className="mt-6">
+            <h1 className="text-2xl font-bold text-ink-900">{t('admin.title')}</h1>
+            <Outlet />
+          </div>
         </div>
       </div>
     </div>

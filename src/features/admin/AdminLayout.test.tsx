@@ -1,8 +1,8 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { I18nProvider } from '@/i18n';
 import { useStaffStore } from '@/stores/staffStore';
+import { renderWithProviders } from '@/test/renderWithProviders';
 import { AdminLayout } from './AdminLayout';
 
 /**
@@ -29,18 +29,16 @@ import { AdminLayout } from './AdminLayout';
  */
 
 function renderLayout() {
-  return render(
-    <I18nProvider initialLocale="en">
-      <MemoryRouter initialEntries={['/admin/tenant']}>
-        <Routes>
-          <Route path="/admin" element={<AdminLayout />}>
-            <Route path="tenant" element={<p>the tenant console</p>} />
-          </Route>
-          <Route path="/review" element={<p>the review queue</p>} />
-          <Route path="/auth/login" element={<p>the login page</p>} />
-        </Routes>
-      </MemoryRouter>
-    </I18nProvider>,
+  return renderWithProviders(
+    <MemoryRouter initialEntries={['/admin/tenant']}>
+      <Routes>
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route path="tenant" element={<p>the tenant console</p>} />
+        </Route>
+        <Route path="/review" element={<p>the review queue</p>} />
+        <Route path="/auth/login" element={<p>the login page</p>} />
+      </Routes>
+    </MemoryRouter>,
   );
 }
 

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from '@/i18n';
 import { translateErrorCode } from '@/i18n/errorMessages';
 import { useContinueJourney } from '@/hooks/useContinueJourney';
+import type { ResumeBankChoice } from '@/api/verifyApi';
 import { ApiError } from '@/api/client';
 
 /**
@@ -40,6 +41,18 @@ export function ResumePanel({ onResumed }: { onResumed: () => void }) {
         {t('flow.resumeContinue.continue')}
       </h2>
 
+      {/*
+        THE LINE THAT POINTS AT THE BANK'S LINK.
+
+        <p><strong>WHY THIS IS A LINE AND NOT A BUTTON.</strong> The customer does not
+        start an application here — the bank's administrator sends them a link, and that
+        link is the only way in. A "Start KYC" button would have to start something, and
+        there is nothing here that can start anything: the tenant is not known, and a
+        customer cannot pick their own bank. So the line says where the journey begins
+        and stops there.
+      */}
+      <p className="text-sm text-ink-600">{t('flow.resumeContinue.startViaBank')}</p>
+
       <ContinueForm onResumed={onResumed} />
     </section>
   );
@@ -63,7 +76,7 @@ export function ResumePanel({ onResumed }: { onResumed: () => void }) {
  */
 function ContinueForm({ onResumed }: { onResumed: () => void }) {
   const { t, locale } = useTranslation();
-  const { requestCode, continueJourney, isContinuing, isRequestingCode } =
+  const { requestCode, continueJourney, requestChoices, continueInBank, isContinuing, isRequestingCode } =
     useContinueJourney();
 
   const [phone, setPhone] = useState('');
@@ -73,6 +86,22 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
   // Whether the bank ALREADY HOLDS this application. A boolean, and not the status
   // string — see the note where it is set.
   const [alreadySubmitted, setAlreadySubmitted] = useState(false);
+  /*
+    THE BANKS THE CUSTOMER MAY CHOOSE BETWEEN.
+
+    <p><strong>WHY THE LIST IS EMPTY UNTIL THE CODE IS PROVED.</strong> The list of
+    banks is only fetched after the code is accepted, because the code is the proof
+    that the customer owns the number — and a number's banks are the number's business.
+    So before the code is proved there is nothing to show, and after it there is
+    either nothing (one application) or the list.
+
+    <p><strong>AND WHY THE LIST IS NULL AND NOT EMPTY.</strong> "No choices" and "one
+    application, so no choice to make" are different states: the first is a dead end
+    the customer must be told about, and the second means the journey continues
+    directly. An empty array cannot tell them apart.
+  */
+  const [bankChoices, setBankChoices] = useState<ResumeBankChoice[] | null>(null);
+  const [chosenBankId, setChosenBankId] = useState<string | null>(null);
 
   /**
    * Sends the code to the number the customer typed.
@@ -93,9 +122,77 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
     }
   };
 
+  /**
+   * Asks which banks this number has an unfinished application in.
+   *
+   * <p><strong>WHY THE LIST IS ASKED FOR RATHER THAN GUESSED AT.</strong> The client
+   * cannot know how many banks the number has something in — only the server can, and
+   * only after the code proved the number is the customer's. So the client asks, and
+   * acts on the answer.
+   *
+   * <p><strong>AND THE LIST IS SHOWN ONLY WHEN THERE IS SOMETHING TO CHOOSE.</strong> One
+   * bank is not a choice — the customer has nothing to decide, and a list of one would
+   * ask them to confirm something they did not need to. So the state is left null
+   * unless there are several, and null means "no choice was offered".
+   */
+  const askForBankChoices = async () => {
+    const choices = await requestChoices(phone, code);
+
+    setBankChoices(choices.length > 1 ? choices : null);
+
+    return choices;
+  };
+
   const submit = async () => {
     setError(null);
     try {
+      /*
+        THE CHOICE IS ASKED FOR FIRST, AND THE CONTINUATION FOLLOWS IT.
+
+        <p><strong>WHY THE LIST IS ASKED FOR BEFORE THE JOURNEY IS PICKED UP.</strong>
+        The server's own continuation picks the NEWEST live journey when the customer
+        names no bank. So a customer with an unfinished application in two banks who
+        pressed "Resume application" would land in one of them — silently, and without
+        being asked. The spec says the customer chooses, so the client asks for the list
+        first and lets the customer pick.
+
+        <p><strong>AND THE LIST IS THE ONLY CALL THAT CAN SAY WHETHER THERE IS A
+        CHOICE.</strong> The server's own continuation answers with a token and a set of
+        steps, so once it has answered the client can no longer tell whether it just
+        continued the journey the customer meant — the answer would already be a
+        continued journey. The list is the one call that says "exactly one" or "several",
+        so it comes first.
+
+        <p><strong>AND THE EXTRA ROUND TRIP IS THE PRICE OF THE CHOICE.</strong> A
+        customer with one application waits for two calls instead of one. That is the
+        cost of not silently landing a customer in the wrong bank's journey, and the
+        wrong bank's journey is worse than a second second of waiting.
+
+        <p><strong>THE TWO CALLS CARRY THE SAME PROOF.</strong> Both carry the code, and
+        the code is what makes the number the customer's, so the second call proves
+        nothing new and is refused if the code has expired in between.
+      */
+      const choices = await askForBankChoices();
+
+      if (choices.length > 1) {
+        // MORE THAN ONE BANK. The customer picks, and nothing is continued yet.
+        return;
+      }
+
+      const only = choices[0];
+
+      if (only !== undefined) {
+        // EXACTLY ONE BANK. There is no choice to make, so the journey is continued
+        // there — and the bank is named so the continuation is made in the bank the
+        // list said the customer is at.
+        await continueInBank(phone, code, only.clientId);
+        onResumed();
+        return;
+      }
+
+      // NO LIVE JOURNEY AT ALL. The plain continuation is asked, because it can report
+      // the refusals the choice list cannot — a submitted application, an expired
+      // window — and the customer needs to be told which.
       await continueJourney(phone, code);
       onResumed();
     } catch (caught) {
@@ -124,6 +221,38 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
         // status teaches them the bank's vocabulary for something that is none of their
         // business. So the flag is a boolean: the bank has it, and the customer is told
         // the bank will contact them.
+        setAlreadySubmitted(true);
+        return;
+      }
+
+      setError(
+        caught instanceof ApiError
+          ? translateResumeError(caught, locale, t)
+          : t('common.error'),
+      );
+    }
+  };
+
+  /**
+   * Continues the journey in the bank the customer picked.
+   *
+   * <p><strong>WHY IT IS A SEPARATE CALL AND NOT A RETRY WITH A PARAMETER.</strong> The
+   * server's choice endpoint narrows the search to one bank, so the continuation it
+   * answers is the one in that bank. The client cannot widen it: it can only name a
+   * bank the server already offered.
+   */
+  const continueInChosenBank = async () => {
+    if (chosenBankId === null) {
+      setError(t('flow.resumeContinue.noBankChosen'));
+      return;
+    }
+
+    setError(null);
+    try {
+      await continueInBank(phone, code, chosenBankId);
+      onResumed();
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.is('session.resume_already_submitted')) {
         setAlreadySubmitted(true);
         return;
       }
@@ -166,6 +295,17 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-ink-600">{t('flow.resumeContinue.continueHint')}</p>
+
+      {bankChoices !== null && bankChoices.length > 0 ? (
+        <BankChoiceList
+          choices={bankChoices}
+          chosenBankId={chosenBankId}
+          disabled={isContinuing}
+          onChoose={setChosenBankId}
+          onContinue={() => void continueInChosenBank()}
+          onError={setError}
+        />
+      ) : null}
 
       <div className="field">
         <label className="field__label" htmlFor="continuePhone">
@@ -248,6 +388,79 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
  * status is the second half of the answer, and the server sends it in the error's
  * details. So it is read out of there and interpolated.
  */
+/**
+ * The list of banks the customer may continue in.
+ *
+ * <p><strong>WHY IT CARRIES THE BANK'S NAME AND NOTHING ELSE.</strong> The customer
+ * chooses a bank by its name — they do not know its tenant id, and the tenant id is not
+ * for them. So each row is the bank's display name and a radio button, and the id is
+ * carried in the input's value where the customer never sees it.
+ *
+ * <p><strong>AND WHY IT IS A RADIO GROUP AND NOT A DROPDOWN.</strong> A dropdown hides
+ * the other banks behind a click, so a customer with two applications in two banks may
+ * never notice they have a choice. The list shows every bank at once — and the server
+ * only ever sends the banks this number has something in, so the list is never a window
+ * onto somebody else's banks.
+ */
+function BankChoiceList({
+  choices,
+  chosenBankId,
+  disabled,
+  onChoose,
+  onContinue,
+  onError,
+}: {
+  choices: ResumeBankChoice[];
+  chosenBankId: string | null;
+  disabled: boolean;
+  onChoose: (clientId: string) => void;
+  onContinue: () => void;
+  onError: (message: string) => void;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <fieldset className="flex flex-col gap-2 rounded-lg border border-ink-200 p-4">
+      <legend className="text-sm font-semibold text-ink-900">
+        {t('flow.resumeContinue.chooseBankTitle')}
+      </legend>
+
+      <p className="text-sm text-ink-600">{t('flow.resumeContinue.chooseBankHint')}</p>
+
+      {choices.map((choice) => (
+        <label
+          key={choice.clientId}
+          className="flex cursor-pointer items-center gap-2 text-sm text-ink-900"
+        >
+          <input
+            type="radio"
+            name="resumeBankChoice"
+            value={choice.clientId}
+            checked={chosenBankId === choice.clientId}
+            onChange={() => onChoose(choice.clientId)}
+          />
+          {choice.displayName}
+        </label>
+      ))}
+
+      <button
+        type="button"
+        className="btn btn--primary btn--block"
+        disabled={disabled || chosenBankId === null}
+        onClick={() => {
+          if (chosenBankId === null) {
+            onError(t('flow.resumeContinue.noBankChosen'));
+            return;
+          }
+          onContinue();
+        }}
+      >
+        {t('flow.resumeContinue.continueInBank')}
+      </button>
+    </fieldset>
+  );
+}
+
 function translateResumeError(
   error: ApiError,
   locale: Parameters<typeof translateErrorCode>[1],

@@ -360,6 +360,16 @@ export const en: MessageTree = {
     title: 'Administration',
 
     /*
+     * THE BANK'S NAME, ABOVE THE CONSOLE.
+     *
+     * <p><strong>THIS IS A LABEL FOR THE NAME, NOT THE NAME ITSELF.</strong> The bank's
+     * name comes from the server — it is the bank's own — so it is never written here.
+     */
+    bankName: {
+      label: 'Your bank',
+    },
+
+    /*
      * THE ADMIN CONSOLE'S STRINGS.
      *
      * <p><strong>TWO TIERS, ONE CATALOGUE.</strong> The platform tier manages every bank;
@@ -779,6 +789,28 @@ export const en: MessageTree = {
       continue: 'Resume application',
       continueHint:
         'Enter the mobile number you used. We will send a code, and you can pick your application up where you left it.',
+      /*
+        THE START VIA THE BANK'S LINK.
+
+        The customer does NOT start an application here — the bank's administrator sends
+        them a link, and the link is the only way in. So the line is there to say where the
+        customer should go if they have no link in front of them, and it is a line and
+        not a button, because there is nothing on this page that can start a journey.
+      */
+      startViaBank: 'To start a new KYC, use the link your bank sent you.',
+      /*
+        THE MULTI-BANK CHOICE.
+
+        A number can have an unfinished application in more than one bank. The customer
+        chooses the BANK, and the list carries the bank's display name only — no
+        customer reference, no session id, no phone number. The banks named are the ones
+        this number has something in, and no others.
+      */
+      chooseBankTitle: 'Choose the bank to continue with',
+      chooseBankHint:
+        'This mobile number has an unfinished application in more than one bank. Choose the one you want to continue.',
+      continueInBank: 'Continue',
+      noBankChosen: 'Choose a bank to continue.',
     },
     stepUnknown: 'This step is not available yet. Please contact the branch.',
     /*
@@ -888,7 +920,6 @@ export const en: MessageTree = {
       chooseOne: 'Please choose one',
       required: 'This must be filled in.',
       invalid: 'This is not in the right form. Please check it.',
-      termsRequired: 'You must accept the terms and conditions to continue.',
       sameAsPresentApplied: 'Your permanent address is the same as your present address.',
       customerInformation: {
         description:
@@ -904,8 +935,6 @@ export const en: MessageTree = {
         initialDeposit: 'Opening deposit',
         maximum: 'The most we can accept is {maximum}.',
         modeOfOperation: 'Who will operate the account?',
-        statementPreference: 'How would you like your statements?',
-        smsAlert: 'Would you like SMS alerts on every transaction?',
       },
       nominee: {
         description:
@@ -1170,6 +1199,18 @@ export const en: MessageTree = {
       */
       step_application_submitted:
         'Your application has already been submitted, so it cannot be changed. Its status is {status}.',
+      /*
+        THE ONE-KYC-PER-BANK CODE.
+
+        <p>The customer proved they own a number that already has an application at
+        THIS bank. They are told the application exists and what state it is in — the
+        status is the bank's own vocabulary, and the customer asked what happens to
+        their application. Another bank is not mentioned: it is not this screen's
+        business, and naming another bank's application would leak another tenant's
+        relationship with this customer.
+      */
+      kyc_already_completed:
+        'A KYC has already been completed for this mobile number in this bank, so a new one cannot be started. Its status is {status}.',
       /*
         THE OTP CODES, AND WHY THEY ARE HERE.
 

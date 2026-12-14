@@ -3,7 +3,7 @@ import { submitStep, type ServerStep, type StepSubmissionResponse } from '@/api/
 import { syncFromServer } from '@/api/flowSync';
 import { ApiError } from '@/api/client';
 import { useFlowStore } from '@/stores/flowStore';
-import { useSessionStore } from '@/stores/sessionStore';
+import { useSessionStore, setSessionToken } from '@/stores/sessionStore';
 import { useTranslation } from '@/i18n';
 import { translateErrorCode } from '@/i18n/errorMessages';
 
@@ -159,6 +159,32 @@ export function useStep(stepType: string): UseStepResult {
           setResumed(true);
         }
 
+        // THE NUMBER ALREADY HAS A LIVE JOURNEY AT THIS BANK, AND THE PLATFORM MOVED
+        // THE CUSTOMER TO IT.
+        //
+        // <p><strong>THIS IS THE ONE-KYC-PER-BANK RULE REACHING THE SCREEN.</strong> The
+        // customer arrived through a fresh dashboard link and proved a number that
+        // already had an unfinished journey at this bank. The platform did not start a
+        // second one — it marked the empty shell SUPERSEDED and handed the customer the
+        // journey that holds their answers, with a fresh credential.
+        //
+        // <p><strong>SO THE CLIENT PUTS ITSELF IN STEP WITH THAT JOURNEY.</strong> The
+        // fresh credential replaces the one in memory, and the session state is re-read
+        // from the server — which is now the live journey. The pointer moves to the first
+        // step the customer has NOT completed, and their saved answers are prefilled,
+        // because the re-read carries them.
+        if (response.existingSessionId != null && response.existingSessionToken != null) {
+          setSessionToken(response.existingSessionToken);
+
+          const synced = await syncFromServer();
+
+          return {
+            ...response,
+            nextStep: synced.nextStep,
+            completedSteps: synced.state.completedSteps,
+          };
+        }
+
         // THE ANSWER IS RECORDED ONLY AFTER THE SERVER ACCEPTED IT.
         //
         // The answer used to be recorded BEFORE the error check, so a submission the
@@ -295,9 +321,18 @@ export function useStep(stepType: string): UseStepResult {
  * submitted" leaves the customer asking "submitted to whom, and what happens now?" — the
  * status is the second half of the answer, and the server sends it in the error's
  * details. So it is read out of there and put into the message.
+ *
+ * <p><strong>AND THE ONE-KYC-PER-BANK REFUSAL CARRIES A STATUS TOO.</strong> It says the
+ * customer may not apply again at this bank, and "your application exists" is only half
+ * of that answer — the other half is what state it is in, and the server sends that in
+ * the same details member.
  */
 function errorParams(error: ApiError): Record<string, string | number> | undefined {
-  if (!error.is('session.step_application_submitted')) {
+  const carriesStatus =
+    error.is('session.step_application_submitted') ||
+    error.is('session.kyc_already_completed');
+
+  if (!carriesStatus) {
     return undefined;
   }
 

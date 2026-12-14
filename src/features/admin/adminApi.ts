@@ -229,6 +229,41 @@ export async function listOwnStaff(
 }
 
 /**
+ * The signed-in staff member's own bank.
+ */
+export interface OwnTenant {
+  /**
+   * The bank's identifier, or null when the caller works for every bank.
+   *
+   * <p><strong>NULL IS A FACT, NOT AN ABSENCE.</strong> A platform administrator works for
+   * every bank, so there is no one bank to name — and the value says so.
+   */
+  id: string | null;
+  /**
+   * The bank's display name, or null when the caller works for every bank.
+   *
+   * <p>The name comes from the CALLER'S OWN tenant, which the server's row-level
+   * security makes the only row the caller can read. A staff member of one bank is
+   * never shown another's name.
+   */
+  name: string | null;
+}
+
+/**
+ * Reads the bank the signed-in staff member works for.
+ */
+export async function getOwnTenant(
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body'>> = {},
+): Promise<OwnTenant> {
+  return apiRequest<OwnTenant>({
+    ...options,
+    path: '/dashboard/v1/tenant/me',
+    method: 'GET',
+    auth: 'staff',
+  });
+}
+
+/**
  * Invites a staff member to the calling tenant.
  */
 export async function inviteStaff(

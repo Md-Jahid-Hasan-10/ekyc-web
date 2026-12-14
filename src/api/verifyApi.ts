@@ -249,6 +249,30 @@ export interface StepSubmissionResponse {
   savedData?: Record<string, unknown>;
   /** The OCR fields, after a document step. */
   ocrFields?: OcrFieldResponse[];
+  /**
+   * The session this number's live journey already lives in.
+   *
+   * <p><strong>WHY THE SERVER SENDS THIS.</strong> One mobile number may have one KYC
+   * per bank. When a customer arrives through a fresh dashboard link and proves a number
+   * that already has an unfinished journey at this bank, the platform reuses that
+   * journey rather than starting a second one — and the fresh link's session is marked
+   * SUPERSEDED. This field is the id of the journey that holds the customer's answers,
+   * so the client can move them there instead of continuing in an empty shell.
+   *
+   * <p>It is null for every step that is not a phone verification, and null when the
+   * number has no other journey.
+   */
+  existingSessionId?: string | null;
+  /**
+   * The fresh credential for that live journey.
+   *
+   * <p><strong>WHY IT TRAVELS WITH THE SESSION'S ID.</strong> The customer proved the
+   * number is theirs with the OTP code, so the platform can move them to the journey the
+   * number is bound to. That journey carries ONE credential, and the old one is replaced —
+   * so the customer is handed the fresh one, and they hold it for the rest of the
+   * journey. It is null whenever {@link existingSessionId} is.
+   */
+  existingSessionToken?: string | null;
 }
 
 /**
@@ -283,6 +307,8 @@ interface RawStepSubmission {
   alreadyCompleted?: unknown;
   ocrFields?: unknown;
   savedData?: unknown;
+  existingSessionId?: unknown;
+  existingSessionToken?: unknown;
 }
 
 /**
@@ -344,6 +370,8 @@ export function normaliseStepSubmission(raw: RawStepSubmission): StepSubmissionR
     alreadyCompleted: raw.alreadyCompleted === true,
     savedData,
     ocrFields,
+    existingSessionId: asString(raw.existingSessionId) ?? null,
+    existingSessionToken: asString(raw.existingSessionToken) ?? null,
   };
 }
 
@@ -746,6 +774,89 @@ export async function continueJourney(
     body: {
       phoneNumber: payload.phone.trim(),
       code: payload.code.trim(),
+    },
+    auth: 'none',
+  });
+}
+
+/**
+ * Asks which banks a number has an application that could be picked up.
+ *
+ * <p><strong>IT IS BEHIND THE CODE, AND THAT IS THE POINT.</strong> The answer names the
+ * banks a phone number is known to — so without the code it would be an oracle: anybody who
+ * knew a customer's number could learn which banks that customer had applied to. The code
+ * is the proof that the caller is the customer, and the route is unreachable without it.
+ *
+ * <p><strong>ONLY BANKS THE NUMBER HAS SOMETHING IN ARE NAMED.</strong> The list is built
+ * from the journeys the number resolves to, so a bank the customer has nothing in was never
+ * asked about.
+ *
+ * <p><strong>AND THE NAMES ARE DISPLAY NAMES ONLY.</strong> There is no status, no contact
+ * address and no customer reference in the response — the customer is choosing a bank to
+ * continue in, and nothing else about the bank or the application is offered.
+ *
+ * @param payload the number, and the code that proves it is theirs
+ */
+export async function requestContinuationChoices(
+  payload: { phone: string; code: string },
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body' | 'auth'>> = {},
+): Promise<ResumeChoicesResponse> {
+  return apiRequest<ResumeChoicesResponse>({
+    ...options,
+    path: '/verify/v1/resume/continue/choices',
+    method: 'POST',
+    body: {
+      phoneNumber: payload.phone.trim(),
+      code: payload.code.trim(),
+    },
+    auth: 'none',
+  });
+}
+
+/**
+ * The banks a number may continue an application in.
+ */
+export interface ResumeChoicesResponse {
+  /** The banks, each with its id and its display name. */
+  banks: ResumeBankChoice[];
+}
+
+/**
+ * One bank, in the customer's choice list.
+ *
+ * <p><strong>THE ID IS WHAT THE CUSTOMER CHOOSES BY, AND THE NAME IS WHAT THEY READ.</strong>
+ * Nothing else about the bank is offered — not its status, not its contact address, not how
+ * many applications it holds.
+ */
+export interface ResumeBankChoice {
+  /** The bank's id, sent back in the continuation call. */
+  clientId: string;
+  /** The bank's display name. */
+  displayName: string;
+}
+
+/**
+ * Continues a journey in a bank the customer chose.
+ *
+ * <p><strong>THE CHOSEN BANK NARROWS THE SEARCH AND CANNOT WIDEN IT.</strong> The customer
+ * verified their number, was offered the banks they have an application in, and picked one.
+ * So the continuation is made IN THAT BANK — and naming a bank the number has nothing in
+ * reaches no journey at all.
+ *
+ * @param payload the number, the code, and the chosen bank
+ */
+export async function continueJourneyInBank(
+  payload: { phone: string; code: string; clientId: string },
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body' | 'auth'>> = {},
+): Promise<ContinuationResponse> {
+  return apiRequest<ContinuationResponse>({
+    ...options,
+    path: '/verify/v1/resume/continue/bank',
+    method: 'POST',
+    body: {
+      phoneNumber: payload.phone.trim(),
+      code: payload.code.trim(),
+      clientId: payload.clientId,
     },
     auth: 'none',
   });

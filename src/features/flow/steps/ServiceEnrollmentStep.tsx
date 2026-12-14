@@ -6,25 +6,29 @@ import { useStep } from '@/hooks/useStep';
 import { useFlowStore } from '@/stores/flowStore';
 import type { StepComponentProps } from '../stepRegistry';
 import { StepShell } from '../StepShell';
-import { readFieldErrors, readServices, readTermsLabel, type FormValues } from './accountSteps';
+import { readFieldErrors, readServices, type FormValues } from './accountSteps';
 
 /**
- * The {@code SERVICE_ENROLLMENT} step — the services the customer wants on the account,
- * and their acceptance of the terms.
+ * The {@code SERVICE_ENROLLMENT} step — the services the customer wants on the account.
  *
  * <p><strong>WHY THE SERVICES ARE A YES OR A NO EACH.</strong> A customer may want
  * internet banking but not a debit card, and the bank offers both. A list of boxes with
  * nothing ticked in them would not record that, so each service is answered either way.
  *
- * <p><strong>AND WHY EVERY SERVICE MUST BE ANSWERED.</strong> The server requires all
- * five, so a service left unanswered is a service the platform does not know about —
- * and an unenrolled customer with a mobile-banking service on their account is a
- * customer the bank cannot reach. The client refuses to submit an unanswered service,
- * and the server refuses it too.
+ * <p><strong>AND WHY EVERY SERVICE MUST BE ANSWERED.</strong> The server requires each
+ * one, so a service left unanswered is a service the platform does not know about — and
+ * an unenrolled customer with a banking service on their account is a customer the bank
+ * cannot reach. The client refuses to submit an unanswered service, and the server
+ * refuses it too.
  *
- * <p><strong>WHY THE TERMS BOX STARTS UNCHECKED AND CANNOT BE PRE-TICKED.</strong> A
- * pre-ticked box is not an agreement. The customer has to do it, so the box is not set
- * from a saved answer and is not set from a default.
+ * <p><strong>AND NOTHING IS PRE-SELECTED.</strong> A radio group with a choice already
+ * ticked in it records the customer's answer without the customer giving it. So the
+ * group starts empty, and the customer answers it.
+ *
+ * <p><strong>AND THERE ARE NO TERMS.</strong> The terms box and the mobile banking,
+ * SMS banking and e-statement services were removed from this step. The step asks three
+ * questions — internet banking, a debit card and a cheque — and the platform does not
+ * ask the rest.
  */
 export function ServiceEnrollmentStep({
   index,
@@ -37,17 +41,17 @@ export function ServiceEnrollmentStep({
   const { config, submit, isSubmitting, error, errorMessage } = useStep('SERVICE_ENROLLMENT');
 
   const services = useMemo(() => readServices(config, locale), [config, locale]);
-  const termsLabel = useMemo(() => readTermsLabel(config, locale), [config, locale]);
 
   const savedAnswer = useFlowStore((state) => state.answers['SERVICE_ENROLLMENT']);
 
   /**
-   * The saved answers, minus the terms.
+   * The saved answers for the services the step still asks about.
    *
-   * <p><strong>WHY THE TERMS ARE NOT RESTORED FROM THE SAVED ANSWER.</strong> The
-   * customer agreed to the terms once. They are agreeing again now, and an agreement
-   * that is carried over from a previous visit is not an agreement made now. So the
-   * terms box always starts empty, and the customer has to tick it.
+   * <p><strong>THE REMOVED SERVICES ARE NOT RESTORED, AND NOT SUBMITTED.</strong> An
+   * application answered before the removal still carries the old values — that is the
+   * bank's record of what the customer said then, and nothing is deleted. But the step
+   * does not ask those questions now, so the platform must not record them as answers
+   * the customer gave this time.
    */
   const initialValues = useMemo<FormValues>(() => {
     const saved = (savedAnswer ?? {}) as Record<string, unknown>;
@@ -81,13 +85,6 @@ export function ServiceEnrollmentStep({
 
   const submitEnrollment = async (validated: FormValues) => {
     const payload: Record<string, unknown> = { ...validated };
-
-    // THE TERMS ARE SENT AS A BOOLEAN, AND ONLY AS TRUE.
-    //
-    // The client refuses to submit without them, so the only value that can arrive
-    // here is true — but the server checks it anyway, because the server is the
-    // authority and a client-side check is a convenience.
-    payload['termsAccepted'] = validated['termsAccepted'] === true;
 
     const response = await submit(payload);
     if (response !== null && (response.passed || response.alreadyCompleted === true)) {
@@ -131,48 +128,6 @@ export function ServiceEnrollmentStep({
           t={t}
         />
       ))}
-
-      {/*
-        THE TERMS.
-
-        The box is required, and the client's own rule asks the right question for a
-        required boolean: has the customer answered either way? A stock "required" rule
-        would report "no" as unanswered, and the customer could never satisfy it.
-      */}
-      {termsLabel !== null ? (
-        <div className="field" data-field-name="termsAccepted">
-          <Controller
-            name="termsAccepted"
-            control={control}
-            rules={{
-              validate: (value: unknown) =>
-                value === true ? true : t('flow.account.termsRequired'),
-            }}
-            render={({ field: controlled }) => (
-              <label className="field__checkbox">
-                <input
-                  id="field-termsAccepted"
-                  name={controlled.name}
-                  type="checkbox"
-                  checked={controlled.value === true}
-                  onChange={(event) => controlled.onChange(event.target.checked)}
-                  onBlur={controlled.onBlur}
-                  ref={controlled.ref}
-                />
-                {termsLabel}
-              </label>
-            )}
-          />
-          {serverErrors['termsAccepted'] !== undefined ? (
-            <p className="field__error" role="alert">
-              {serverErrors['termsAccepted']}
-            </p>
-          ) : errors['termsAccepted']?.message !== undefined ? (
-            <p className="field__error" role="alert">
-              {errors['termsAccepted'].message}</p>
-          ) : null}
-        </div>
-      ) : null}
     </StepShell>
   );
 }

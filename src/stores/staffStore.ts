@@ -25,6 +25,20 @@ export interface StaffState {
   email: string | null;
   /** The roles the server returned at login. */
   roles: string[];
+  /**
+   * The bank the signed-in user works for.
+   *
+   * <p><strong>WHY THE NAME IS IN THE STORE AND NOT FETCHED BY EVERY PAGE.</strong> The name
+   * is on the top of every dashboard page, so fetching it in each page would be the same
+   * request made once per navigation. It is fetched once, when the console opens, and held
+   * here — where the roles already are.
+   *
+   * <p><strong>AND WHY NULL IS A FACT RATHER THAN AN ABSENCE.</strong> A platform
+   * administrator works for every bank, so there is no one bank to name. The value is null
+   * for them, and the header renders nothing — which is the correct answer, not a missing
+   * one.
+   */
+  bankName: string | null;
   /** Whether anyone is signed in. */
   signedIn: boolean;
   /**
@@ -64,6 +78,18 @@ export interface StaffStore extends StaffState {
    * the shell renders an empty address rather than the word "undefined".
    */
   signIn: (identity: { email: string | null; roles: string[] }) => void;
+  /**
+   * Records the bank the signed-in user works for.
+   *
+   * <p><strong>THE NAME IS SET SEPARATELY, BECAUSE IT IS NOT PART OF THE SIGN-IN.</strong>
+   * The login response carries the roles and the address, and nothing else — the bank's
+   * name is a separate read, made once when the console opens. So the name arrives on its
+   * own and does not disturb the identity that is already recorded.
+   *
+   * <p><strong>AND IT IS CLEARED ON SIGN-OUT LIKE EVERYTHING ELSE.</strong> A name left
+   * behind after sign-out would be the previous user's bank on the next user's screen.
+   */
+  setBankName: (bankName: string | null) => void;
   /** Clears the identity — on sign-out or on a 401. */
   signOut: () => void;
   /** Records that the app has finished working out whether anyone is signed in. */
@@ -73,6 +99,7 @@ export interface StaffStore extends StaffState {
 const INITIAL_STAFF: StaffState = {
   email: null,
   roles: [],
+  bankName: null,
   signedIn: false,
   // The app starts by RESTORING, not by knowing. It becomes false once the answer is in.
   restoring: true,
@@ -88,6 +115,8 @@ export const useStaffStore = create<StaffStore>((set) => ({
       signedIn: true,
       restoring: false,
     }),
+
+  setBankName: (bankName: string | null) => set({ bankName }),
 
   signOut: () => set({ ...INITIAL_STAFF, restoring: false }),
 

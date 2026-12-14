@@ -1,8 +1,8 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { I18nProvider } from '@/i18n';
 import { useStaffStore } from '@/stores/staffStore';
+import { renderWithProviders } from '@/test/renderWithProviders';
 import { ReviewLayout } from './ReviewLayout';
 
 /**
@@ -24,17 +24,15 @@ import { ReviewLayout } from './ReviewLayout';
  * Renders the layout with a child route inside it.
  */
 function renderLayout() {
-  return render(
-    <I18nProvider initialLocale="en">
-      <MemoryRouter initialEntries={['/review']}>
-        <Routes>
-          <Route path="/review" element={<ReviewLayout />}>
-            <Route index element={<p>the queue</p>} />
-          </Route>
-          <Route path="/auth/login" element={<p>the login page</p>} />
-        </Routes>
-      </MemoryRouter>
-    </I18nProvider>,
+  return renderWithProviders(
+    <MemoryRouter initialEntries={['/review']}>
+      <Routes>
+        <Route path="/review" element={<ReviewLayout />}>
+          <Route index element={<p>the queue</p>} />
+        </Route>
+        <Route path="/auth/login" element={<p>the login page</p>} />
+      </Routes>
+    </MemoryRouter>,
   );
 }
 
@@ -45,7 +43,12 @@ describe('the reviewer layout', () => {
         ok: true,
         status: 200,
         headers: { get: () => null },
-        json: () => Promise.resolve({ data: {}, error: null, requestId: 'r' }),
+        json: () =>
+          Promise.resolve({
+            data: { id: 'tenant-1', name: 'Demo Bank of Bangladesh' },
+            error: null,
+            requestId: 'r',
+          }),
       }) as unknown as Response,
     ) as unknown as typeof fetch;
   });
@@ -146,6 +149,34 @@ describe('the reviewer layout', () => {
 
     await waitFor(() => {
       expect(screen.getByText('the login page')).toBeTruthy();
+    });
+  });
+
+  it('shows the reviewer the name of the bank whose cases they are holding', async () => {
+    // THE REVIEWER IS DECIDING CASES THAT BELONG TO ONE BANK. The name is what tells
+    // them whose — and without it, a queue of another bank's cases looks exactly like
+    // a queue of their own.
+    act(() => {
+      useStaffStore.getState().signIn({ email: 'maker@demobank.bd', roles: ['MAKER'] });
+    });
+
+    renderLayout();
+
+    await waitFor(() => {
+      expect(screen.getByText('Demo Bank of Bangladesh')).toBeTruthy();
+    });
+    expect(screen.getByText('the queue')).toBeTruthy();
+  });
+
+  it('shows the CHECKER the bank name too', async () => {
+    act(() => {
+      useStaffStore.getState().signIn({ email: 'checker@demobank.bd', roles: ['CHECKER'] });
+    });
+
+    renderLayout();
+
+    await waitFor(() => {
+      expect(screen.getByText('Demo Bank of Bangladesh')).toBeTruthy();
     });
   });
 });

@@ -365,6 +365,16 @@ export const bn: MessageTree = {
     title: 'প্রশাসন',
 
     /*
+     * ব্যাংকের নাম — কনসোলের উপরে।
+     *
+     * <p><strong>এটি নামের জন্য একটি লেবেল, নাম নয়।</strong> ব্যাংকের নাম সার্ভার থেকে আসে —
+     * এটি ব্যাংকের নিজের নাম — তাই এখানে কখনও লেখা হয় না।
+     */
+    bankName: {
+      label: 'আপনার ব্যাংক',
+    },
+
+    /*
      * দুই স্তর, এক ক্যাটালগ।
      *
      * প্ল্যাটফর্ম স্তর সব ব্যাংক পরিচালনা করে; টেন্যান্ট স্তর একটি ব্যাংক।
@@ -764,6 +774,28 @@ export const bn: MessageTree = {
       continue: 'আবেদন চালিয়ে যান',
       continueHint:
         'আগে ব্যবহৃত মোবাইল নম্বরটি দিন। আমরা একটি কোড পাঠাব, তারপর আপনি যেখানে ছিলেন সেখান থেকেই আবেদনটি চালিয়ে যেতে পারবেন।',
+      /*
+        THE START VIA THE BANK'S LINK.
+
+        The customer does NOT start an application here — the bank's administrator sends
+        them a link, and the link is the only way in. So the line is there to say where the
+        customer should go if they have no link in front of them, and it is a line and
+        not a button, because there is nothing on this page that can start a journey.
+      */
+      startViaBank: 'নতুন KYC শুরু করতে আপনার ব্যাংক যে লিংক দিয়েছে তা ব্যবহার করুন।',
+      /*
+        THE MULTI-BANK CHOICE.
+
+        A number can have an unfinished application in more than one bank. The customer
+        chooses the BANK, and the list carries the bank's display name only — no
+        customer reference, no session id, no phone number. The banks named are the ones
+        this number has something in, and no others.
+      */
+      chooseBankTitle: 'যে ব্যাংকে চালিয়ে যেতে চান সেটি বেছে নিন',
+      chooseBankHint:
+        'এই মোবাইল নম্বরে একাধিক ব্যাংকে অসম্পূর্ণ আবেদন রয়েছে। যে ব্যাংকে চালিয়ে যেতে চান সেটি বেছে নিন।',
+      continueInBank: 'চালিয়ে যান',
+      noBankChosen: 'চালিয়ে যেতে একটি ব্যাংক বেছে নিন।',
     },
     stepUnknown: 'এই ধাপটি এখনো উপলব্ধ নয়। শাখায় যোগাযোগ করুন।',
     /*
@@ -865,7 +897,6 @@ export const bn: MessageTree = {
       chooseOne: 'একটি বেছে নিন',
       required: 'এই তথ্যটি পূরণ করা আবশ্যক।',
       invalid: 'তথ্যটি সঠিক আকারে নেই। দয়া করে দেখুন।',
-      termsRequired: 'এগিয়ে যেতে হলে শর্তাবলিতে সম্মতি দিতে হবে।',
       sameAsPresentApplied: 'আপনার স্থায়ী ঠিকানা বর্তমান ঠিকানার মতোই রাখা হয়েছে।',
       customerInformation: {
         description:
@@ -881,8 +912,6 @@ export const bn: MessageTree = {
         initialDeposit: 'প্রাথমিক জমা',
         maximum: 'আমরা সর্বোচ্চ {maximum} গ্রহণ করতে পারি।',
         modeOfOperation: 'অ্যাকাউন্টটি কে পরিচালনা করবেন?',
-        statementPreference: 'আপনি কীভাবে স্টেটমেন্ট পেতে চান?',
-        smsAlert: 'প্রতিটি লেনদেনে এসএমএস বিজ্ঞপ্তি চান?',
       },
       nominee: {
         description:
@@ -1120,6 +1149,18 @@ export const bn: MessageTree = {
       */
       step_application_submitted:
         'আপনার আবেদন ইতিমধ্যে জমা হয়েছে, তাই তা আর পরিবর্তন করা যাবে না। বর্তমান অবস্থা: {status}।',
+      /*
+        THE ONE-KYC-PER-BANK CODE.
+
+        <p>The customer proved they own a number that already has an application at
+        THIS bank. They are told the application exists and what state it is in — the
+        status is the bank's own vocabulary, and the customer asked what happens to
+        their application. Another bank is not mentioned: it is not this screen's
+        business, and naming another bank's application would leak another tenant's
+        relationship with this customer.
+      */
+      kyc_already_completed:
+        'এই মোবাইল নম্বরে এই ব্যাংকে ইতিমধ্যে একটি KYC সম্পন্ন হয়েছে, তাই নতুন করে শুরু করা যাবে না। বর্তমান অবস্থা: {status}।',
       /*
         THE OTP CODES, AND WHY THEY ARE HERE.
 
