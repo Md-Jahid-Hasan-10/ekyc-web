@@ -100,7 +100,6 @@ const AdminRequestsPage = lazy(() => import('@/features/admin/AdminRequestsPage'
 /** The three auth pages. Small, so they are not lazy — a failed login is not a slow load. */
 import { LoginPage } from '@/auth/LoginPage';
 import { PasswordSetPage } from '@/auth/PasswordSetPage';
-import { TenantSignUpPage } from '@/auth/TenantSignUpPage';
 import { ForcedPasswordChangePage } from '@/auth/ForcedPasswordChangePage';
 
 /** The shell every route renders inside. */
@@ -167,17 +166,6 @@ export const routes: RouteObject[] = [
       {
         path: 'auth/password-set',
         element: <PasswordSetPage />,
-      },
-      {
-        // THE BANK ADMINISTRATOR'S SIGN-UP — an address and a password, no code.
-        //
-        // <p><strong>WHY IT IS A SEPARATE ROUTE FROM THE INVITATION PAGE.</strong> The
-        // invitation page needs a token, because the invitation is what names the tenant
-        // for a maker or a checker. A bank administrator's ADDRESS is what names their
-        // tenant — the platform registered it when the bank was created — so requiring a
-        // code as well would be requiring a second, unnecessary secret.
-        path: 'auth/tenant-signup',
-        element: <TenantSignUpPage />,
       },
       {
         path: 'auth/password-change',

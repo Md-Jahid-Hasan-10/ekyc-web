@@ -208,7 +208,7 @@ export function PasswordSetPage() {
       </form>
 
       {/*
-       * THE TWO WAYS OUT, BOTH OF THEM REAL LINKS.
+       * THE WAY OUT, AND IT IS A REAL LINK.
        *
        * <p><strong>WHY BACK TO SIGNING IN.</strong> Somebody who already has a password can
        * land on this page by mistake — a stale link, a bookmark, a colleague's invitation
@@ -216,18 +216,15 @@ export function PasswordSetPage() {
        * have, and the page never mentions that signing in is the other thing one can do
        * here.
        *
-       * <p><strong>AND WHY TO THE BANK-ADMINISTRATOR PAGE.</strong> The platform
-       * administrator types a bank administrator's address when the bank is created —
-       * there is no code for that person at all. So a bank administrator who guessed
-       * wrong and landed here would be stuck, because the code they need does not exist.
-       * Their page is one link away.
+       * <p><strong>AND WHY THERE IS NO SECOND DOOR.</strong> Every invited person — the
+       * bank's administrator, and the makers and checkers that administrator invites —
+       * accepts on THIS page, with the token their inviter handed them. There is no
+       * address-only route, because an address-only route would let anybody who knew a
+       * colleague's address take their seat.
        */}
       <div className="mt-5 flex flex-col items-center gap-2 text-center text-sm text-ink-600">
         <Link to="/auth/login" className="font-semibold text-brand-800 underline">
           {t('auth.passwordSet.signInLink')}
-        </Link>
-        <Link to="/auth/tenant-signup" className="font-semibold text-brand-800 underline">
-          {t('auth.passwordSet.tenantAdminLink')}
         </Link>
       </div>
     </AuthCard>

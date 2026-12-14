@@ -42,7 +42,6 @@ function renderPasswordSetPage() {
           <Route path="/admin/tenant" element={<p>টেন্যান্ট কনসোল</p>} />
           <Route path="/auth/password-change" element={<p>পাসওয়ার্ড পরিবর্তন</p>} />
           <Route path="/auth/login" element={<p>লগ ইন করুন</p>} />
-          <Route path="/auth/tenant-signup" element={<p>ব্যাংক প্রশাসক সাইন-আপ</p>} />
         </Routes>
       </I18nProvider>
     </MemoryRouter>,
@@ -96,41 +95,33 @@ describe('the password-set page', () => {
   });
 
   /*
-   * THE WAY TO THE BANK-ADMINISTRATOR PAGE.
+   * THE DOOR THAT IS NOT THERE.
    *
-   * <p><strong>WHY THIS IS HERE AND NOT OPTIONAL.</strong> A bank administrator has NO
-   * code at all — the platform registered their address when the bank was created. So a
-   * bank administrator who guessed wrong and landed on this page would be stuck FOREVER:
-   * the form refuses a code that does not exist, and the page never mentions that the
-   * other door serves them.
+   * <p><strong>WHY THIS TEST EXISTS — THE BUG IT PINS DOWN.</strong> There used to be a
+   * second sign-up page at {@code /auth/tenant-signup} where a bank administrator could
+   * create their account with nothing but their email address and a password, and this
+   * page pointed at it. The platform's own model is that EVERYBODY is invited: the
+   * platform invites the tenant administrator, and the tenant administrator invites the
+   * makers and the checkers. The platform console already issues the tenant
+   * administrator an invitation token and shows it once, in person.
    *
-   * <p>And it is a REAL LINK — a route, so it can be opened in a new tab and reached by
-   * the back button.
+   * <p>So the address-only page was a second, weaker door to an account the token door
+   * already opens — and this page, the ONE door, was linking to it.
+   *
+   * <p><strong>WHY THE ASSERTION IS ABOUT THE ABSENCE OF A LINK.</strong> A page that is
+   * merely hard to find is still a page. The route has to be GONE, so the assertion is
+   * that no link on this page points at it — so the token is the only way in, for the
+   * tenant administrator exactly as for everybody else.
    */
-  it('offers a link to the bank-administrator sign-up page', () => {
+  it('offers NO address-only sign-up door', () => {
     renderPasswordSetPage();
 
-    const link = screen.getByRole('link', {
-      name: 'নতুন ব্যাংকের প্রশাসক? এখানে পাসওয়ার্ড নির্ধারণ করুন',
-    });
+    const links = screen.getAllByRole('link');
 
-    expect(link).toBeInTheDocument();
-    expect(link).toHaveAttribute('href', '/auth/tenant-signup');
-  });
-
-  it('takes a bank administrator to their own sign-up page', async () => {
-    const user = userEvent.setup();
-    renderPasswordSetPage();
-
-    await user.click(
-      screen.getByRole('link', {
-        name: 'নতুন ব্যাংকের প্রশাসক? এখানে পাসওয়ার্ড নির্ধারণ করুন',
-      }),
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('ব্যাংক প্রশাসক সাইন-আপ')).toBeInTheDocument();
-    });
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      expect(link).not.toHaveAttribute('href', '/auth/tenant-signup');
+    }
   });
 
   it('sends the invitation token and the new password to the API', async () => {

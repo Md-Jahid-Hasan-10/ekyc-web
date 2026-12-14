@@ -44,7 +44,6 @@ function renderLoginPage() {
           <Route path="/admin/tenant" element={<p>টেন্যান্ট কনসোল</p>} />
           <Route path="/auth/password-change" element={<p>পাসওয়ার্ড পরিবর্তন</p>} />
           <Route path="/auth/password-set" element={<p>পাসওয়ার্ড নির্ধারণ</p>} />
-          <Route path="/auth/tenant-signup" element={<p>ব্যাংক প্রশাসক সাইন-আপ</p>} />
         </Routes>
       </I18nProvider>
     </MemoryRouter>,
@@ -252,44 +251,75 @@ describe('LoginPage', () => {
   });
 
   /*
-   * THE WAY TO THE BANK-ADMINISTRATOR SIGN-UP PAGE.
+   * THE WAY TO THE INVITATION PAGE.
    *
    * <p><strong>WHY THIS IS HERE.</strong> The browser starts everyone at the sign-in
-   * page, and a bank administrator has never signed in — they have never had a password.
-   * Without this link their only route to the sign-up page is a URL somebody has to tell
-   * them.
+   * page, and somebody who has been INVITED has never signed in — they have never had a
+   * password. Without this link their only route to the page that accepts an invitation
+   * is a URL somebody has to tell them.
    *
-   * <p><strong>AND IT POINTS AT THE ADMINISTRATOR'S PAGE, NOT THE INVITATION'S.</strong>
-   * The administrator's proof is their ADDRESS — the platform registered it when the
-   * bank was created — so their page asks for an address and a password and no code.
-   * The invitation page is for a maker or a checker who was sent a token.
+   * <p><strong>AND EVERY INVITEE USES THIS ONE PAGE.</strong> The platform invites the
+   * bank's administrator; the bank administrator invites its makers and checkers. Every
+   * one of them arrives with a token, and the token is the only proof that says which
+   * bank they belong to. So there is one door, and it asks for the token.
    *
    * <p><strong>AND WHY IT IS A REAL LINK.</strong> A link points at a route, so it can be
    * opened in a new tab and reached by the back button — which a button that navigates
    * with JavaScript cannot. The href is the assertion; a click would only prove that
    * React Router is installed.
    */
-  it('offers a link to the bank-administrator sign-up page', () => {
+  it('offers a link to the invitation page', () => {
     renderLoginPage();
 
     const link = screen.getByRole('link', {
-      name: 'নতুন ব্যাংকের প্রশাসক? পাসওয়ার্ড নির্ধারণ করুন',
+      name: 'আমন্ত্রিত? পাসওয়ার্ড নির্ধারণ করুন',
     });
 
     expect(link).toBeInTheDocument();
-    expect(link).toHaveAttribute('href', '/auth/tenant-signup');
+    expect(link).toHaveAttribute('href', '/auth/password-set');
   });
 
-  it('takes a bank administrator to the sign-up page', async () => {
+  it('takes an invitee to the invitation page', async () => {
     const user = userEvent.setup();
     renderLoginPage();
 
     await user.click(
-      screen.getByRole('link', { name: 'নতুন ব্যাংকের প্রশাসক? পাসওয়ার্ড নির্ধারণ করুন' }),
+      screen.getByRole('link', { name: 'আমন্ত্রিত? পাসওয়ার্ড নির্ধারণ করুন' }),
     );
 
     await waitFor(() => {
-      expect(screen.getByText('ব্যাংক প্রশাসক সাইন-আপ')).toBeInTheDocument();
+      expect(screen.getByText('পাসওয়ার্ড নির্ধারণ')).toBeInTheDocument();
     });
+  });
+
+  /**
+   * THE DOOR THAT IS NOT THERE.
+   *
+   * <p><strong>WHY THIS TEST EXISTS — THE BUG IT PINS DOWN.</strong> There used to be a
+   * second sign-up page at {@code /auth/tenant-signup} where a bank administrator could
+   * create their account with nothing but their email address and a password. The page
+   * read as open registration: a heading that said "set up your bank administrator
+   * account" and a button that said "create my account".
+   *
+   * <p>But the platform's own model is that EVERYBODY is invited: the platform invites
+   * the tenant administrator, and the tenant administrator invites the makers and the
+   * checkers. The platform console already issues the tenant administrator an
+   * invitation token and shows it once. So the address-only page was a second, weaker
+   * door to an account the token door already opens — and it existed only in the client.
+   *
+   * <p><strong>WHY THE ASSERTION IS ABOUT THE ABSENCE OF A LINK.</strong> A page that is
+   * merely hard to find is still a page. The route has to be GONE, so the assertion is
+   * that no link on the sign-in page points at it — and that the only way out of the
+   * sign-in page for somebody without a password is the token door.
+   */
+  it('offers NO address-only sign-up door', () => {
+    renderLoginPage();
+
+    const links = screen.getAllByRole('link');
+
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      expect(link).not.toHaveAttribute('href', '/auth/tenant-signup');
+    }
   });
 });
