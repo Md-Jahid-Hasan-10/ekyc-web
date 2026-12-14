@@ -1,6 +1,6 @@
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { useTranslation } from '@/i18n';
-import { useStaffStore } from '@/stores/staffStore';
+import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { useTranslation } from "@/i18n";
+import { useStaffStore } from "@/stores/staffStore";
 
 /**
  * The staff reviewer app's layout.
@@ -36,12 +36,14 @@ export function ReviewLayout() {
   }
 
   if (!signedIn) {
-    return <Navigate to="/auth/login" replace state={{ from: location.pathname }} />;
+    return (
+      <Navigate to="/auth/login" replace state={{ from: location.pathname }} />
+    );
   }
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-xl font-bold text-ink-900">{t('review.title')}</h1>
+      <h1 className="text-xl font-bold text-ink-900">{t("review.title")}</h1>
       <Outlet />
     </div>
   );

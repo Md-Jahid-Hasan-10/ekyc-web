@@ -1,4 +1,4 @@
-import { useTranslation } from '@/i18n';
+import { useTranslation } from "@/i18n";
 import {
   RISK_GRADES,
   REVIEW_STATUSES,
@@ -6,7 +6,7 @@ import {
   queuesForRoles,
   type ReviewFilters,
   type ReviewRecord,
-} from './reviewApi';
+} from "./reviewApi";
 
 /**
  * The case list and its filters.
@@ -99,9 +99,9 @@ export function ReviewCaseList(props: ReviewCaseListProps) {
   return (
     <section
       className="flex flex-col gap-4 rounded-xl border border-ink-200 bg-white p-4"
-      aria-label={t('review.queue.title')}
+      aria-label={t("review.queue.title")}
     >
-      <h2 className="card__title">{t('review.queue.title')}</h2>
+      <h2 className="card__title">{t("review.queue.title")}</h2>
 
       {/*
         The filters. They are the SERVER'S filters — every control maps onto a query
@@ -113,16 +113,16 @@ export function ReviewCaseList(props: ReviewCaseListProps) {
       <div
         className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"
         role="group"
-        aria-label={t('review.queue.filters')}
+        aria-label={t("review.queue.filters")}
       >
         <label className="field">
-          <span className="field__label">{t('review.queue.filterStatus')}</span>
+          <span className="field__label">{t("review.queue.filterStatus")}</span>
           <select
             className="field__control"
-            value={filters.status ?? ''}
+            value={filters.status ?? ""}
             onChange={(event) => change({ status: event.target.value || null })}
           >
-            <option value="">{t('review.queue.anyStatus')}</option>
+            <option value="">{t("review.queue.anyStatus")}</option>
             {visibleStatuses.map((status) => (
               <option key={status} value={status}>
                 {t(`review.status.${status}`)}
@@ -132,13 +132,15 @@ export function ReviewCaseList(props: ReviewCaseListProps) {
         </label>
 
         <label className="field">
-          <span className="field__label">{t('review.queue.filterRisk')}</span>
+          <span className="field__label">{t("review.queue.filterRisk")}</span>
           <select
             className="field__control"
-            value={filters.riskGrade ?? ''}
-            onChange={(event) => change({ riskGrade: event.target.value || null })}
+            value={filters.riskGrade ?? ""}
+            onChange={(event) =>
+              change({ riskGrade: event.target.value || null })
+            }
           >
-            <option value="">{t('review.queue.anyRisk')}</option>
+            <option value="">{t("review.queue.anyRisk")}</option>
             {RISK_GRADES.map((grade) => (
               <option key={grade} value={grade}>
                 {t(`review.risk.${grade}`)}
@@ -148,40 +150,48 @@ export function ReviewCaseList(props: ReviewCaseListProps) {
         </label>
 
         <label className="field">
-          <span className="field__label">{t('review.queue.filterBranch')}</span>
+          <span className="field__label">{t("review.queue.filterBranch")}</span>
           <input
             className="field__control"
             type="text"
-            value={filters.branchCode ?? ''}
-            onChange={(event) => change({ branchCode: event.target.value.trim() || null })}
-            placeholder={t('review.queue.anyBranch')}
+            value={filters.branchCode ?? ""}
+            onChange={(event) =>
+              change({ branchCode: event.target.value.trim() || null })
+            }
+            placeholder={t("review.queue.anyBranch")}
           />
         </label>
 
         <label className="field">
-          <span className="field__label">{t('review.queue.filterAgeDays')}</span>
+          <span className="field__label">
+            {t("review.queue.filterAgeDays")}
+          </span>
           <input
             className="field__control"
             type="number"
             min={0}
             value={ageDaysValue(filters)}
-            onChange={(event) => change({ from: daysAgo(Number(event.target.value)) })}
-            placeholder={t('review.queue.anyAge')}
+            onChange={(event) =>
+              change({ from: daysAgo(Number(event.target.value)) })
+            }
+            placeholder={t("review.queue.anyAge")}
           />
         </label>
 
         <label className="field">
-          <span className="field__label">{t('review.queue.filterFrom')}</span>
+          <span className="field__label">{t("review.queue.filterFrom")}</span>
           <input
             className="field__control"
             type="date"
             value={datePart(filters.from)}
-            onChange={(event) => change({ from: startOfDay(event.target.value) })}
+            onChange={(event) =>
+              change({ from: startOfDay(event.target.value) })
+            }
           />
         </label>
 
         <label className="field">
-          <span className="field__label">{t('review.queue.filterTo')}</span>
+          <span className="field__label">{t("review.queue.filterTo")}</span>
           <input
             className="field__control"
             type="date"
@@ -205,27 +215,27 @@ export function ReviewCaseList(props: ReviewCaseListProps) {
             })
           }
         >
-          {t('review.queue.clearFilters')}
+          {t("review.queue.clearFilters")}
         </button>
       </div>
 
       {isLoading ? (
         <p className="text-ink-600" role="status" aria-live="polite">
-          {t('review.queue.loading')}
+          {t("review.queue.loading")}
         </p>
       ) : null}
 
       {error !== null && error !== undefined ? (
         <div className="notice notice--danger" role="alert">
           <div className="flex-1">
-            <p className="notice__body mt-0">{t('review.queue.loadFailed')}</p>
+            <p className="notice__body mt-0">{t("review.queue.loadFailed")}</p>
           </div>
           <button
             type="button"
             className="btn btn--secondary btn--sm shrink-0"
             onClick={onRetry}
           >
-            {t('app.retry')}
+            {t("app.retry")}
           </button>
         </div>
       ) : null}
@@ -237,86 +247,98 @@ export function ReviewCaseList(props: ReviewCaseListProps) {
         // too narrow.
         <p className="text-ink-600" role="status">
           {hasAnyFilter(filters)
-            ? t('review.queue.emptyFiltered')
-            : t('review.queue.empty')}
+            ? t("review.queue.emptyFiltered")
+            : t("review.queue.empty")}
         </p>
       ) : null}
 
       {records.length > 0 ? (
         <div className="table-wrap">
-        <table className="table">
-          <caption className="sr-only">{t('review.queue.title')}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{t('review.queue.columnCustomer')}</th>
-              <th scope="col">{t('review.queue.columnStatus')}</th>
-              <th scope="col">{t('review.queue.columnRisk')}</th>
-              <th scope="col">{t('review.queue.columnBranch')}</th>
-              <th scope="col">{t('review.queue.columnSubmitted')}</th>
-              <th scope="col">{t('review.queue.columnAge')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {records.map((record) => (
-              <tr
-                key={record.recordId}
-                className={
-                  record.recordId === selectedRecordId ? 'bg-brand-50' : undefined
-                }
-                aria-selected={record.recordId === selectedRecordId}
-              >
-                <th scope="row">
-                  <button
-                    type="button"
-                    className="font-semibold text-brand-800 underline underline-offset-4
-                      hover:text-brand-900"
-                    onClick={() => onSelect(record)}
-                    aria-current={record.recordId === selectedRecordId ? 'true' : undefined}
-                  >
-                    {record.customerReference}
-                  </button>
-                </th>
-                <td>{t(`review.status.${record.status}`)}</td>
-                <td>
-                  {record.riskGrade === null
-                    ? '—'
-                    : `${t(`review.risk.${record.riskGrade}`)}${
-                        record.riskScore === null ? '' : ` (${record.riskScore})`
-                      }`}
-                </td>
-                <td>{record.branchCode ?? '—'}</td>
-                <td>{record.submittedAt ?? '—'}</td>
-                <td>{ageLabel(record.submittedAt)}</td>
+          <table className="table">
+            <caption className="sr-only">{t("review.queue.title")}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t("review.queue.columnCustomer")}</th>
+                <th scope="col">{t("review.queue.columnStatus")}</th>
+                <th scope="col">{t("review.queue.columnRisk")}</th>
+                <th scope="col">{t("review.queue.columnBranch")}</th>
+                <th scope="col">{t("review.queue.columnSubmitted")}</th>
+                <th scope="col">{t("review.queue.columnAge")}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {records.map((record) => (
+                <tr
+                  key={record.recordId}
+                  className={
+                    record.recordId === selectedRecordId
+                      ? "bg-brand-50"
+                      : undefined
+                  }
+                  aria-selected={record.recordId === selectedRecordId}
+                >
+                  <th scope="row">
+                    <button
+                      type="button"
+                      className="font-semibold text-brand-800 underline underline-offset-4
+                      hover:text-brand-900"
+                      onClick={() => onSelect(record)}
+                      aria-current={
+                        record.recordId === selectedRecordId
+                          ? "true"
+                          : undefined
+                      }
+                    >
+                      {record.customerReference}
+                    </button>
+                  </th>
+                  <td>{t(`review.status.${record.status}`)}</td>
+                  <td>
+                    {record.riskGrade === null
+                      ? "—"
+                      : `${t(`review.risk.${record.riskGrade}`)}${
+                          record.riskScore === null
+                            ? ""
+                            : ` (${record.riskScore})`
+                        }`}
+                  </td>
+                  <td>{record.branchCode ?? "—"}</td>
+                  <td>{record.submittedAt ?? "—"}</td>
+                  <td>{ageLabel(record.submittedAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       ) : null}
 
       {records.length > 0 ? (
         <nav
           className="flex items-center justify-end gap-3"
-          aria-label={t('review.queue.pagination')}
+          aria-label={t("review.queue.pagination")}
         >
           <button
             type="button"
             className="btn btn--secondary btn--sm"
             disabled={filters.page === 0}
-            onClick={() => onFiltersChange({ ...filters, page: filters.page - 1 })}
+            onClick={() =>
+              onFiltersChange({ ...filters, page: filters.page - 1 })
+            }
           >
-            {t('review.queue.previousPage')}
+            {t("review.queue.previousPage")}
           </button>
           <span className="text-sm text-ink-600">
-            {t('review.queue.pageNumber', { page: filters.page + 1 })}
+            {t("review.queue.pageNumber", { page: filters.page + 1 })}
           </span>
           <button
             type="button"
             className="btn btn--secondary btn--sm"
             disabled={records.length < filters.size}
-            onClick={() => onFiltersChange({ ...filters, page: filters.page + 1 })}
+            onClick={() =>
+              onFiltersChange({ ...filters, page: filters.page + 1 })
+            }
           >
-            {t('review.queue.nextPage')}
+            {t("review.queue.nextPage")}
           </button>
         </nav>
       ) : null}
@@ -348,9 +370,11 @@ function hasAnyFilter(filters: ReviewFilters): boolean {
  */
 function ageDaysValue(filters: ReviewFilters): number | string {
   if (filters.from === null) {
-    return '';
+    return "";
   }
-  const days = Math.floor((Date.now() - new Date(filters.from).getTime()) / 86_400_000);
+  const days = Math.floor(
+    (Date.now() - new Date(filters.from).getTime()) / 86_400_000,
+  );
   return days > 0 ? days : 0;
 }
 
@@ -362,7 +386,7 @@ function ageDaysValue(filters: ReviewFilters): number | string {
  */
 function datePart(instant: string | null): string {
   if (instant === null) {
-    return '';
+    return "";
   }
   return instant.slice(0, 10);
 }
@@ -374,7 +398,7 @@ function datePart(instant: string | null): string {
  * @returns the instant, or null when the field is empty
  */
 function startOfDay(date: string): string | null {
-  if (date === '') {
+  if (date === "") {
     return null;
   }
   return new Date(`${date}T00:00:00.000Z`).toISOString();
@@ -387,7 +411,7 @@ function startOfDay(date: string): string | null {
  * @returns the instant, or null when the field is empty
  */
 function endOfDay(date: string): string | null {
-  if (date === '') {
+  if (date === "") {
     return null;
   }
   return new Date(`${date}T23:59:59.999Z`).toISOString();
@@ -414,17 +438,19 @@ function daysAgo(days: number): string | null {
  */
 function ageLabel(submittedAt: string | null): string {
   if (submittedAt === null) {
-    return '—';
+    return "—";
   }
-  const days = Math.floor((Date.now() - new Date(submittedAt).getTime()) / 86_400_000);
+  const days = Math.floor(
+    (Date.now() - new Date(submittedAt).getTime()) / 86_400_000,
+  );
   if (days < 0) {
-    return '—';
+    return "—";
   }
   if (days === 0) {
-    return 'today';
+    return "today";
   }
   if (days === 1) {
-    return '1 day';
+    return "1 day";
   }
   return `${days} days`;
 }

@@ -485,4 +485,124 @@ describe('the admin monitoring console', () => {
       expect(screen.getByText('CUST-001')).toBeTruthy();
     });
   });
+
+  // THE REQUEST IS A MODAL OVER THE LIST.
+  //
+  // The request carries a facts grid, a nominees list and three photographs, and it is
+  // taller than any pane. A pane would push the list off the screen; a modal puts the
+  // request on top of the list, and closing it puts the administrator back exactly
+  // where they were.
+  // ---------------------------------------------------------------------------
+
+  it('opens the request in a MODAL, and the list behind it', async () => {
+    fetchStub.mockImplementation(
+      stubRoutes(
+        {
+          records: [record()],
+          page: { page: 0, size: 25, total: 1 },
+        },
+        [],
+        record(),
+      ),
+    );
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByText('CUST-001')).toBeTruthy();
+    });
+
+    // THE MODAL IS NOT OPEN YET. The dialog element is always on the page — it is the
+    // BROWSER that decides whether it is shown — so the question is whether it is OPEN.
+    expect(document.querySelector('dialog')?.hasAttribute('open')).toBe(false);
+
+    await user.click(screen.getByText('CUST-001'));
+
+    await waitFor(() => {
+      expect(document.querySelector('dialog')?.hasAttribute('open')).toBe(true);
+    });
+
+    // AND THE LIST IS STILL THERE BEHIND IT. The customer reference appears twice —
+    // once in the row and once in the detail — so the assertion counts them.
+    expect(screen.getAllByText('CUST-001').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('shows the administrator the SAME detail the reviewer sees', async () => {
+    // THE DETAIL IS SHARED. The administrator reads the same cards, the same
+    // photographs and the same trail — the body component is shared — so a request
+    // cannot read one way to a maker and another way to an administrator. What differs
+    // is what they may DO.
+    fetchStub.mockImplementation(
+      stubRoutes(
+        {
+          records: [record()],
+          page: { page: 0, size: 25, total: 1 },
+        },
+        [],
+        record({
+          customerInformation: JSON.stringify({ fullName: 'Ayesha Rahman', profession: 'Teacher' }),
+          accountType: JSON.stringify({ accountType: 'SAVINGS' }),
+        }),
+      ),
+    );
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByText('CUST-001')).toBeTruthy();
+    });
+
+    await user.click(screen.getByText('CUST-001'));
+
+    await waitFor(() => {
+      expect(screen.getByText('Ayesha Rahman')).toBeTruthy();
+    });
+
+    // THE CUSTOMER'S PARTICULARS, IN THE REVIEWER'S WORDS.
+    expect(screen.getByText('Full name')).toBeTruthy();
+    expect(screen.getByText('Profession')).toBeTruthy();
+    expect(screen.getByText('SAVINGS')).toBeTruthy();
+
+    // AND NOT THE SERVER'S OWN FIELD NAMES.
+    const text = document.body.textContent ?? '';
+    expect(text).not.toContain('fullName');
+    expect(text).not.toContain('accountType');
+  });
+
+  it('closes the modal and leaves the list exactly as it was', async () => {
+    fetchStub.mockImplementation(
+      stubRoutes(
+        {
+          records: [record()],
+          page: { page: 0, size: 25, total: 1 },
+        },
+        [],
+        record(),
+      ),
+    );
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByText('CUST-001')).toBeTruthy();
+    });
+
+    await user.click(screen.getByText('CUST-001'));
+
+    await waitFor(() => {
+      expect(document.querySelector('dialog')?.hasAttribute('open')).toBe(true);
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    await waitFor(() => {
+      expect(document.querySelector('dialog')?.hasAttribute('open')).toBe(false);
+    });
+
+    // AND THE LIST IS STILL WORKABLE.
+    expect(screen.getByText('CUST-001')).toBeTruthy();
+  });
 });

@@ -1,5 +1,5 @@
-import { useTranslation } from '@/i18n';
-import { NOT_SCORED, type RiskBreakdownRow, type RiskScore } from './riskApi';
+import { useTranslation } from "@/i18n";
+import { NOT_SCORED, type RiskBreakdownRow, type RiskScore } from "./riskApi";
 
 /**
  * The reviewer's risk section — the score, and the breakdown that explains it.
@@ -67,18 +67,19 @@ export function RiskSection(props: RiskSectionProps) {
   // <p><strong>AND "NOT SCORED YET" IS SHOWN, NOT LEFT BLANK.</strong> A heading
   // reading "Risk" with nothing under it tells a reviewer the platform looked and
   // found no risk — which is the opposite of the truth. So the absence is always named.
-  const hasGrade = score !== null && typeof score.grade === 'string' && score.grade !== '';
+  const hasGrade =
+    score !== null && typeof score.grade === "string" && score.grade !== "";
   const notScored = !hasGrade || score.grade === NOT_SCORED;
 
   return (
-    <section aria-label={t('review.risk.sectionTitle')}>
+    <section aria-label={t("review.risk.sectionTitle")}>
       <h3 className="text-sm font-semibold tracking-wide text-ink-600 uppercase">
-        {t('review.risk.sectionTitle')}
+        {t("review.risk.sectionTitle")}
       </h3>
 
       {isLoading ? (
         <p className="text-ink-600" role="status" aria-live="polite">
-          {t('review.risk.loading')}
+          {t("review.risk.loading")}
         </p>
       ) : null}
 
@@ -90,13 +91,13 @@ export function RiskSection(props: RiskSectionProps) {
         // failed fetch would be the most dangerous possible answer.
         <div className="notice notice--danger" role="alert">
           <div className="flex-1">
-            <p className="notice__body mt-0">{t('review.risk.loadFailed')}</p>
+            <p className="notice__body mt-0">{t("review.risk.loadFailed")}</p>
           </div>
         </div>
       ) : null}
 
       {!isLoading && error === null && score === null ? (
-        <p className="text-ink-600">{t('review.risk.unavailable')}</p>
+        <p className="text-ink-600">{t("review.risk.unavailable")}</p>
       ) : null}
 
       {notScored ? (
@@ -107,17 +108,23 @@ export function RiskSection(props: RiskSectionProps) {
         // The platform has not scored this case yet, and the reviewer needs to know
         // that before they weigh the case.
         <p className="text-ink-600" role="status">
-          {t('review.risk.notScored')}
+          {t("review.risk.notScored")}
         </p>
       ) : null}
 
       {hasGrade && !notScored ? (
         <>
           <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-3">
-            <Fact label={t('review.risk.totalScore')} value={formatScore(score.score)} />
-            <Fact label={t('review.risk.level')} value={gradeLabel(score.grade)} />
             <Fact
-              label={t('review.risk.sourceLabel')}
+              label={t("review.risk.totalScore")}
+              value={formatScore(score.score)}
+            />
+            <Fact
+              label={t("review.risk.level")}
+              value={gradeLabel(score.grade)}
+            />
+            <Fact
+              label={t("review.risk.sourceLabel")}
               value={sourceLabel(score.source)}
             />
           </dl>
@@ -131,32 +138,39 @@ export function RiskSection(props: RiskSectionProps) {
             // reason and the author are all shown.
             <div className="notice notice--warning mt-3">
               <p className="notice__body">
-                <span className="font-semibold">{t('review.risk.adjusted')}</span>{' '}
-                {t('review.risk.adjustedFrom', {
+                <span className="font-semibold">
+                  {t("review.risk.adjusted")}
+                </span>{" "}
+                {t("review.risk.adjustedFrom", {
                   originalGrade:
                     score.adjustment.originalGrade === null
-                      ? '—'
+                      ? "—"
                       : gradeLabel(score.adjustment.originalGrade),
                   originalScore: formatScore(score.adjustment.originalScore),
                   adjustedGrade:
                     score.adjustment.adjustedGrade === null
-                      ? '—'
+                      ? "—"
                       : gradeLabel(score.adjustment.adjustedGrade),
                 })}
               </p>
-              {score.adjustment.reason !== null && score.adjustment.reason !== '' ? (
+              {score.adjustment.reason !== null &&
+              score.adjustment.reason !== "" ? (
                 <p className="notice__body mt-1">
-                  <span className="font-semibold">{t('review.risk.reason')}:</span>{' '}
+                  <span className="font-semibold">
+                    {t("review.risk.reason")}:
+                  </span>{" "}
                   {score.adjustment.reason}
                 </p>
               ) : null}
               {score.adjustment.adjustedBy !== null ? (
                 <p className="notice__body mt-1 text-sm">
-                  <span className="font-semibold">{t('review.risk.adjustedBy')}:</span>{' '}
+                  <span className="font-semibold">
+                    {t("review.risk.adjustedBy")}:
+                  </span>{" "}
                   {score.adjustment.adjustedBy}
                   {score.adjustment.adjustedAt !== null
                     ? ` — ${new Date(score.adjustment.adjustedAt).toLocaleString()}`
-                    : ''}
+                    : ""}
                 </p>
               ) : null}
             </div>
@@ -164,14 +178,16 @@ export function RiskSection(props: RiskSectionProps) {
 
           <div className="table-wrap mt-3">
             <table className="table">
-              <caption className="sr-only">{t('review.risk.breakdownTitle')}</caption>
+              <caption className="sr-only">
+                {t("review.risk.breakdownTitle")}
+              </caption>
               <thead>
                 <tr>
-                  <th scope="col">{t('review.risk.columnFactor')}</th>
-                  <th scope="col">{t('review.risk.columnValue')}</th>
-                  <th scope="col">{t('review.risk.columnPoints')}</th>
-                  <th scope="col">{t('review.risk.columnWeight')}</th>
-                  <th scope="col">{t('review.risk.columnSubtotal')}</th>
+                  <th scope="col">{t("review.risk.columnFactor")}</th>
+                  <th scope="col">{t("review.risk.columnValue")}</th>
+                  <th scope="col">{t("review.risk.columnPoints")}</th>
+                  <th scope="col">{t("review.risk.columnWeight")}</th>
+                  <th scope="col">{t("review.risk.columnSubtotal")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -185,9 +201,11 @@ export function RiskSection(props: RiskSectionProps) {
                         // A blank cell is ambiguous: it could be an answer worth nothing,
                         // or a question nobody asked. A reviewer weighing a case needs
                         // to tell those apart, so the absence is named.
-                        <span className="text-ink-600 italic">{t('review.risk.notCollected')}</span>
+                        <span className="text-ink-600 italic">
+                          {t("review.risk.notCollected")}
+                        </span>
                       ) : (
-                        (row.customerValue ?? '—')
+                        (row.customerValue ?? "—")
                       )}
                     </td>
                     <td>{formatNumber(row.points)}</td>
@@ -200,7 +218,9 @@ export function RiskSection(props: RiskSectionProps) {
           </div>
 
           <p className="mt-2 text-sm text-ink-600">
-            {t('review.risk.matrixVersion', { version: formatNumber(score.matrixVersion) })}
+            {t("review.risk.matrixVersion", {
+              version: formatNumber(score.matrixVersion),
+            })}
           </p>
         </>
       ) : null}
@@ -233,9 +253,9 @@ function rowsOf(score: RiskScore): RiskBreakdownRow[] {
   return score.breakdown.filter(
     (row): row is RiskBreakdownRow =>
       row !== null &&
-      typeof row === 'object' &&
-      typeof row.factorCode === 'string' &&
-      row.factorCode !== '',
+      typeof row === "object" &&
+      typeof row.factorCode === "string" &&
+      row.factorCode !== "",
   );
 }
 
@@ -248,7 +268,9 @@ function rowsOf(score: RiskScore): RiskBreakdownRow[] {
 function Fact(props: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-xs tracking-wide text-ink-500 uppercase">{props.label}</dt>
+      <dt className="text-xs tracking-wide text-ink-500 uppercase">
+        {props.label}
+      </dt>
       <dd className="text-sm font-medium text-ink-900">{props.value}</dd>
     </div>
   );
@@ -261,7 +283,9 @@ function Fact(props: { label: string; value: string }) {
  * @returns the formatted score
  */
 function formatScore(score: number | null): string {
-  return typeof score === 'number' && Number.isFinite(score) ? formatNumber(score) : '—';
+  return typeof score === "number" && Number.isFinite(score)
+    ? formatNumber(score)
+    : "—";
 }
 
 /**
@@ -281,14 +305,14 @@ function formatScore(score: number | null): string {
  * @returns the formatted number
  */
 function formatNumber(value: number): string {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return '—';
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return "—";
   }
   return Number.isInteger(value) ? String(value) : value.toFixed(2);
 }
 
 /** The grades this catalogue knows. */
-const KNOWN_GRADES = ['LOW', 'MEDIUM', 'HIGH'];
+const KNOWN_GRADES = ["LOW", "MEDIUM", "HIGH"];
 
 /** The score sources this catalogue knows. */
-const KNOWN_SOURCES = ['AUTOMATIC', 'ADJUSTED', 'NOT_SCORED'];
+const KNOWN_SOURCES = ["AUTOMATIC", "ADJUSTED", "NOT_SCORED"];
