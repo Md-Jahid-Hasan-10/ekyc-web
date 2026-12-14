@@ -12,6 +12,7 @@ import {
 import { listBranches } from '@/features/admin/branchesApi';
 import { ErrorNotice } from '@/components/ErrorNotice';
 import { ApiError } from '@/api/client';
+import { isDuplicateEmailError } from '@/features/admin/duplicateEmail';
 
 /**
  * The tenant admin's staff list.
@@ -194,6 +195,22 @@ export function TenantStaffPage() {
 
   const rows: StaffMember[] = staff.data ?? [];
 
+  /**
+   * THE REFUSAL, WHEN IT IS THE ADDRESS.
+   *
+   * <p><strong>THE SERVER'S MESSAGE IS NOT SHOWN HERE.</strong> The server's sentence is
+   * English and says the same thing as this console's own; the console's is in the
+   * language this page is in. The server's CODE is what is branched on, because the code
+   * is stable and the message is not.
+   *
+   * <p>And it says nothing about WHO holds the address. The API refuses an address that
+   * any bank already holds without naming the bank or the role — so a bank's administrator
+   * cannot use this form to discover the staff of another bank.
+   */
+  const emailError = isDuplicateEmailError(invite.error)
+    ? t('admin.staff.emailTaken')
+    : null;
+
   const bulkFilledRows = bulkRows.filter(
     (row) => row.email.trim() !== '' || row.role !== 'MAKER',
   );
@@ -298,9 +315,26 @@ export function TenantStaffPage() {
                 type="email"
                 required
                 className="field__control"
+                aria-invalid={emailError ? 'true' : 'false'}
+                aria-describedby={emailError ? 'staff-email-error' : undefined}
                 value={email}
-                onChange={(event) => setEmail(event.target.value)}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  // THE REFUSAL IS CLEARED AS SOON AS THE ADMIN TYPES.
+                  //
+                  // A refusal that survives the correction makes the field look wrong
+                  // when it is right — and the admin cannot tell whether the message is
+                  // about the address they just replaced or the one they meant.
+                  if (invite.isError) {
+                    invite.reset();
+                  }
+                }}
               />
+              {emailError ? (
+                <p className="field__error" id="staff-email-error" role="alert">
+                  {emailError}
+                </p>
+              ) : null}
             </div>
 
             <div className="field">
@@ -349,7 +383,7 @@ export function TenantStaffPage() {
               </div>
             ) : null}
 
-            {invite.error ? (
+            {invite.error && !emailError ? (
               <ErrorNotice error={invite.error} title={t('admin.staff.inviteFailed')} />
             ) : null}
 

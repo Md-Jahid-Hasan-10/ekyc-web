@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { matchRoutes } from 'react-router-dom';
 import { routes } from './router';
-import { LANDINGS, landingFor, STAFF_ROLES, canOpenReview } from '@/auth/landingFor';
+import {
+  LANDINGS,
+  landingFor,
+  STAFF_ROLES,
+  canOpenReview,
+  canStartSession,
+} from '@/auth/landingFor';
 
 /**
  * THE ROUTER AND THE LANDING MAP MUST AGREE.
@@ -119,6 +125,81 @@ describe('the landing map and the router', () => {
     // outlet — a page that looks alive and shows nothing. So the route names its own
     // element.
     expectOpensAPage('/admin/tenant/risk-matrix');
+  });
+
+  it('opens the start-session page at a PAGE, not at the console shell', () => {
+    // THE SAME SHAPE AS THE KYC STEPS AND THE RISK MATRIX. The admin console's splat
+    // would match this path even with no child route, and the console would render its
+    // chrome with an empty outlet — a page that looks alive and shows nothing. So the
+    // route names its own element.
+    expectOpensAPage('/admin/tenant/start-session');
+  });
+});
+
+describe('the start-session route is gated on the tenant administrator alone', () => {
+  /**
+   * The roles the start-session route's own guard admits.
+   *
+   * <p><strong>WHY THIS IS READ OUT OF THE REAL ROUTE TABLE.</strong> The navigation hides
+   * the link from a maker, a checker and the platform administrator, but a URL can be
+   * typed — so the guard is what actually stops them, and the guard lives in a different
+   * file from the navigation.
+   */
+  function allowedRolesFor(path: string): string[] {
+    for (const entry of match(path)) {
+      const element = entry.route.element as
+        | { props?: { allowed?: string[] } }
+        | undefined;
+
+      const allowed = element?.props?.allowed;
+      if (Array.isArray(allowed)) {
+        return allowed;
+      }
+    }
+
+    return [];
+  }
+
+  it('admits the TENANT ADMIN', () => {
+    expect(allowedRolesFor('/admin/tenant/start-session')).toEqual([
+      STAFF_ROLES.tenantAdmin,
+    ]);
+  });
+
+  it('refuses the MAKER and the CHECKER', () => {
+    // Starting a customer's journey is the administrator's act. A maker and a checker
+    // work on cases that have already been opened.
+    expect(allowedRolesFor('/admin/tenant/start-session')).not.toContain(STAFF_ROLES.maker);
+    expect(allowedRolesFor('/admin/tenant/start-session')).not.toContain(STAFF_ROLES.checker);
+  });
+
+  it('refuses the PLATFORM ADMIN', () => {
+    // The platform administrator is not tied to any one bank, so there is no bank whose
+    // customer this would be.
+    expect(allowedRolesFor('/admin/tenant/start-session')).not.toContain(
+      STAFF_ROLES.platformAdmin,
+    );
+  });
+
+  it('AGREES with the navigation — the guard admits exactly who may start a session', () => {
+    // THE CLIENT'S TWO HALVES MUST AGREE. The sidebar decides whether to DRAW the link
+    // and the guard decides whether to SERVE the page.
+    const roleSets: string[][] = [
+      [STAFF_ROLES.platformAdmin],
+      [STAFF_ROLES.tenantAdmin],
+      [STAFF_ROLES.maker],
+      [STAFF_ROLES.checker],
+      [STAFF_ROLES.maker, STAFF_ROLES.tenantAdmin],
+      [],
+    ];
+
+    for (const roles of roleSets) {
+      const guardAdmits = allowedRolesFor('/admin/tenant/start-session').some((role) =>
+        roles.includes(role),
+      );
+
+      expect(guardAdmits, `roles ${JSON.stringify(roles)}`).toBe(canStartSession(roles));
+    }
   });
 });
 

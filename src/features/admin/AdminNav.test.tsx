@@ -7,6 +7,7 @@ import {
   canMonitorTenantRequests,
   canOpenReview,
   canOpenStaff,
+  canStartSession,
 } from '@/auth/landingFor';
 import { AdminNav } from './AdminNav';
 
@@ -33,6 +34,7 @@ function flagsFor(roles: string[]) {
     staffAllowed: canOpenStaff(roles),
     reviewAllowed: canOpenReview(roles),
     monitoringAllowed: canMonitorTenantRequests(roles),
+    startSessionAllowed: canStartSession(roles),
   };
 }
 
@@ -73,6 +75,15 @@ describe('the sidebar for a PLATFORM ADMIN', () => {
     // offer it either.
     expect(screen.queryByRole('link', { name: 'Requests' })).toBeNull();
   });
+
+  it('offers NO "Start session" — the platform tier is not tied to any one bank', () => {
+    renderNav(['PLATFORM_ADMIN']);
+
+    // THE BREAK: "Start session" appearing here. Starting a customer's journey is one
+    // bank's own act, and the platform administrator is not tied to one bank — so there
+    // is no bank whose customer this would be. The API refuses them on the route.
+    expect(screen.queryByRole('link', { name: 'Start session' })).toBeNull();
+  });
 });
 
 describe('the sidebar for a TENANT ADMIN', () => {
@@ -80,15 +91,25 @@ describe('the sidebar for a TENANT ADMIN', () => {
     renderNav(['TENANT_ADMIN']);
 
     // The tenant administrator's own console: the staff list, the settings that are
-    // the bank's decision, and the read-only monitoring console. NOT "All banks" — that
-    // link is the PLATFORM tier's, and a tenant administrator is one bank.
+    // the bank's decision, the read-only monitoring console, and the page that opens a
+    // customer's journey. NOT "All banks" — that link is the PLATFORM tier's, and a
+    // tenant administrator is one bank.
     expect(navLabels()).toEqual([
       'Staff',
+      'Start session',
       'KYC steps',
       'Risk matrix',
       'Branches',
       'Requests',
     ]);
+  });
+
+  it('offers the "Start session" link, and it points at the tenant tier', () => {
+    renderNav(['TENANT_ADMIN']);
+
+    const link = screen.getByRole('link', { name: 'Start session' });
+
+    expect(link.getAttribute('href')).toBe('/admin/tenant/start-session');
   });
 
   it('offers NO review queue — the reviewer\'s working page is the reviewer\'s', () => {
@@ -131,6 +152,17 @@ describe('the sidebar for a MAKER and a CHECKER', () => {
     renderNav(['CHECKER']);
 
     expect(navLabels()).toEqual(['Review queue']);
+  });
+
+  it('offers NO "Start session" to either of them', () => {
+    // A maker and a checker work on cases that have already been opened. Starting a
+    // customer's journey is the administrator's act, and the API refuses both on the
+    // route — so the navigation must not offer them the link either.
+    renderNav(['MAKER']);
+    expect(screen.queryByRole('link', { name: 'Start session' })).toBeNull();
+
+    renderNav(['CHECKER']);
+    expect(screen.queryByRole('link', { name: 'Start session' })).toBeNull();
   });
 });
 

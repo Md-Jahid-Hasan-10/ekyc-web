@@ -8,6 +8,7 @@ import {
   canOpenReview,
   canOpenStaff,
   canOpenTenant,
+  canStartSession,
   STAFF_ROLES,
 } from '@/auth/landingFor';
 import { AdminNav } from '@/features/admin/AdminNav';
@@ -84,6 +85,13 @@ export function AdminLayout() {
   // administrator is not offered the link either.
   const monitoringAllowed = canMonitorTenantRequests(roles);
 
+  // AND THE START-SESSION PAGE IS NARROWER STILL. Starting a customer's journey is the
+  // bank's own act — the administrator opens a journey for a customer who called. A maker
+  // and a checker work on cases that have already been opened, and a platform
+  // administrator is not tied to any one bank. So the API refuses all three on the route,
+  // and the navigation must not offer them the link either.
+  const startSessionAllowed = canStartSession(roles);
+
   // NEITHER TIER. A MAKER or a CHECKER has no admin console at all, and the honest answer
   // is the reviewer queue — which is where a sign-in would have put them anyway.
   if (!platformAllowed && !tenantAllowed) {
@@ -98,6 +106,7 @@ export function AdminLayout() {
         staffAllowed={staffAllowed}
         reviewAllowed={reviewAllowed}
         monitoringAllowed={monitoringAllowed}
+        startSessionAllowed={startSessionAllowed}
       />
 
       <div className="flex-1 px-4 py-6 sm:px-6 lg:px-8">

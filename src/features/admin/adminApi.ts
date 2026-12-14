@@ -356,3 +356,47 @@ export async function updateKycSteps(
     auth: 'staff',
   });
 }
+
+/**
+ * A customer's verification, as the administrator's console shows it.
+ *
+ * <p><strong>THERE IS NO HANDOFF CODE FIELD, AND NO LINK FIELD EITHER.</strong> The code is
+ * inside the link, and the link is the thing the administrator SENDS. A table that showed
+ * the link again would show a live credential in a list of ten rows, for no benefit — the
+ * administrator has the link on the page they created it on, and the code is spent the
+ * moment the customer opens it.
+ */
+export interface CreatedSessionLink {
+  /** The session's identifier. */
+  sessionId: string;
+  /** The link to send to the customer. */
+  handoffUrl: string;
+  /** The reference the session carries — the bank's own label for the customer. */
+  customerReference: string;
+  /** When the session expires. */
+  expiresAt: string;
+}
+
+/**
+ * Starts a customer's verification and returns the link to send them.
+ *
+ * <p><strong>THE TENANT IS THE JWT'S CLAIM AND NOT A PARAMETER.</strong> There is no
+ * tenant in the path and no tenant in the body — a tenant administrator can only ever
+ * start a journey for their own bank, and there is no field they could aim at another.
+ *
+ * @param customerReference the bank's own reference for the customer, or null to have one
+ *   generated
+ * @returns the created session and its link
+ */
+export async function createKycSession(
+  customerReference: string | null,
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body'>> = {},
+): Promise<CreatedSessionLink> {
+  return apiRequest<CreatedSessionLink>({
+    ...options,
+    path: '/dashboard/v1/kyc-sessions',
+    method: 'POST',
+    body: { customerReference },
+    auth: 'staff',
+  });
+}

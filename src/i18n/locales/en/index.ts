@@ -380,6 +380,36 @@ export const en: MessageTree = {
       kycSteps: 'KYC steps',
       riskMatrix: 'Risk matrix',
       branches: 'Branches',
+      startSession: 'Start session',
+    },
+
+    /*
+     * THE TENANT ADMINISTRATOR'S "START SESSION" PAGE.
+     *
+     * <p><strong>THE NOTE IS THE POINT OF THE PAGE.</strong> An administrator is about to
+     * hand a live link to a customer — over SMS, over a message, or on paper — and the
+     * sentence under the button tells them what the link is for and that it is for one
+     * customer. Without it, an administrator has no way to know whether the link is
+     * reusable.
+     */
+    startSession: {
+      heading: 'Start a customer verification',
+      intro:
+        'Create a link and send it to your customer. It works for one customer, and it expires.',
+      reference: 'Customer reference',
+      referencePlaceholder: 'Optional — leave blank and the platform will generate one',
+      referenceNote:
+        "Your own file reference for this customer. It is what your bank will see on the case.",
+      create: 'Create link',
+      createFailed: 'The link could not be created.',
+      sendNote: 'Send this link to the customer. It works for one customer.',
+      linkHeading: 'Link created',
+      linkNote: 'Send this link to the customer. It works for one customer.',
+      link: 'Link',
+      expires: 'Expires at',
+      copy: 'Copy link',
+      copied: 'Copied',
+      open: 'Open in new tab',
     },
 
     tenants: {
@@ -393,6 +423,13 @@ export const en: MessageTree = {
       adminEmail: "First administrator's email",
       adminEmailNote:
         'They receive an invitation and set their own password. The invitation token is shown once.',
+      /*
+       * THE DUPLICATE ADDRESS REFUSAL.
+       *
+       * The API refuses an address that any bank already holds, and it refuses without
+       * naming the owning bank — so this sentence says what to do and nothing more.
+       */
+      adminEmailTaken: 'This email is already in use. Use a different email.',
       identifier: 'Identifier',
       empty: 'No banks have been onboarded yet.',
       loadFailed: 'The list of banks could not be loaded.',
@@ -407,6 +444,13 @@ export const en: MessageTree = {
       invite: 'Invite a staff member',
       cancel: 'Cancel',
       email: 'Email address',
+      /*
+       * THE DUPLICATE ADDRESS REFUSAL.
+       *
+       * The API refuses an address that any bank already holds, and it refuses without
+       * naming the owning bank — so this sentence says what to do and nothing more.
+       */
+      emailTaken: 'This email is already in use. Use a different email.',
       role: 'Role',
       roleNote:
         'A maker prepares a case and a checker decides it. They must be two different people.',

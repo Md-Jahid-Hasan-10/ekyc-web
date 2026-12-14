@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from '@/i18n';
 import { createTenant, listTenants, type Tenant } from '@/features/admin/adminApi';
 import { ErrorNotice } from '@/components/ErrorNotice';
+import { isDuplicateEmailError } from '@/features/admin/duplicateEmail';
 
 /**
  * The platform admin's tenant directory.
@@ -50,6 +51,18 @@ export function PlatformTenantsPage() {
   });
 
   const rows: Tenant[] = tenants.data ?? [];
+
+  /**
+   * THE REFUSAL, WHEN IT IS THE ADDRESS.
+   *
+   * <p><strong>THE SERVER'S MESSAGE IS NOT SHOWN HERE.</strong> The server's sentence is
+   * English and says the same thing as this console's own sentence; the console's is in
+   * the language this page is in. The server's code is what is branched on, because the
+   * code is stable and the message is not.
+   */
+  const adminEmailError = isDuplicateEmailError(create.error)
+    ? t('admin.tenants.adminEmailTaken')
+    : null;
 
   return (
     <div className="mt-6 flex flex-col gap-6">
@@ -136,13 +149,38 @@ export function PlatformTenantsPage() {
                 type="email"
                 required
                 className="field__control"
+                aria-invalid={adminEmailError ? 'true' : 'false'}
+                aria-describedby={adminEmailError ? 'tenant-admin-error' : undefined}
                 value={adminEmail}
-                onChange={(event) => setAdminEmail(event.target.value)}
+                onChange={(event) => {
+                  setAdminEmail(event.target.value);
+                  // THE REFUSAL IS CLEARED AS SOON AS THE ADMIN TYPES.
+                  //
+                  // A refusal that survives the correction makes the field look wrong
+                  // when it is right — and the admin cannot tell whether the message
+                  // is about the address they just replaced or the one they meant.
+                  if (create.isError) {
+                    create.reset();
+                  }
+                }}
               />
               <p className="field__note">{t('admin.tenants.adminEmailNote')}</p>
+              {/*
+               * THE REFUSAL IS PUT NEXT TO THE FIELD THE ADMIN GOT WRONG.
+               *
+               * <p><strong>AND IT SAYS NOTHING ABOUT WHO HOLDS THE ADDRESS.</strong> The
+               * API's refusal deliberately does not name the owning bank or role, so
+               * neither does this: an administrator must not be able to probe the
+               * platform's staff directory one address at a time.
+               */}
+              {adminEmailError ? (
+                <p className="field__error" id="tenant-admin-error" role="alert">
+                  {adminEmailError}
+                </p>
+              ) : null}
             </div>
 
-            {create.error ? (
+            {create.error && !isDuplicateEmailError(create.error) ? (
               <ErrorNotice
                 error={create.error}
                 title={t('admin.tenants.createFailed')}
