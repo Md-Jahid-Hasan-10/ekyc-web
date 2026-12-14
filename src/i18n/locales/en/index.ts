@@ -630,68 +630,32 @@ export const en: MessageTree = {
     /*
      * THE TENANT ADMINISTRATOR'S RISK MATRIX.
 
-     * <p><strong>THE PAGE EXPLAINS THE RULES IN THE ADMIN'S OWN WORDS.</strong> The
-     * factor labels come from the server, in the tenant's own words; these are the
-     * instructions around them — what a weight is, what the bands are for, and what
-     * happens to the cases that already have a score.
+     * <p><strong>THE PAGE SHOWS THE CATEGORIES AND THEIR SCORING CONFIGURATION, AND
+     * NOTHING ELSE.</strong> The factor labels come from the server, in the tenant's own
+     * words; these are the labels around them, and the sentences the admin reads when
+     * the server refuses.
      */
-    riskOptions: {
-      intro:
-        'These are the answers your customers may give. Your customers pick one of these, and each one is worth a number of points. A higher number means more risk.',
-      optionsFor: 'The answers for {factor}',
-      columnAnswer: 'Answer',
-      columnCode: 'Code',
-      columnLabel: 'Label',
-      columnPoints: 'Points',
-      columnOrder: 'Order',
-      columnState: 'State',
-      addHeading: 'Add an answer',
-      add: 'Add this answer',
-      deactivate: 'Stop offering this',
-      inactive: 'Not offered',
-      moveUp: 'Move {option} up',
-      moveDown: 'Move {option} down',
-      savePoints: 'Save points',
-      loadFailed: 'The answers could not be loaded.',
-      changeFailed: 'The change could not be made.',
-      refusalDuplicateLabel:
-        'Another answer on this question already uses that text. Each answer must have its own text.',
-      refusalInvalidPoints: 'The points must be between 0 and 100.',
-      refusalNoActiveOption:
-        'This question must keep at least one answer that your customers can choose.',
-      refusalUnknownOption: 'That answer no longer exists.',
-      refusalNotAFactor:
-        'Only the questions your customers answer themselves can have their answers changed here.',
-    },
     riskMatrix: {
       heading: 'Risk matrix',
-      intro:
-        'These are the rules your customers are judged by. A reviewer sees the score and the breakdown of how it was reached.',
-      version: 'You are editing version {version} of the matrix.',
       weight: 'Weight',
       missingPoints: 'Points for "not collected"',
-      missingPointsNote:
-        'What this factor is worth when the question was not asked — for example, because you have switched that step off.',
-      notCollectedBadge: 'Not collected',
       columnAnswer: 'Answer',
       columnPoints: 'Points',
       columnGrade: 'Risk level',
       columnFloor: 'From score',
-      valuesFor: 'The answers for {factor}',
       thresholdsHeading: 'Risk levels',
-      thresholdsIntro:
-        'The score is divided between the levels by these starting points. Each one must be higher than the one above it.',
       weightTotal: 'The weights add up to {total}. They must add up to 1.00.',
-      weightsMustAddUp:
-        'The weights must add up to 1.00. A matrix whose weights do not add up to one scores every customer against a different scale.',
       thresholdsMustNotOverlap:
         'The risk levels must start in order and must not overlap, or a score would fall into two levels at once.',
+      /*
+       * THE REQUIREMENT LINE — WHETHER THE CUSTOMER ANSWERS THE CATEGORY, OR THE
+       * PLATFORM WORKS IT OUT. It is a fact about the platform's own catalogue, and it
+       * is shown, not set.
+       */
+      requirementCustomerAnswered: 'Requirement: answered by the customer',
+      requirementDerived: 'Requirement: derived by the platform',
       save: 'Save the matrix',
-      saveNote:
-        'Applications you have already received keep the score they were given. Only new applications are judged by these rules.',
       saved: 'The risk matrix was saved',
-      savedBody:
-        'New applications will be scored with these rules. Applications you have already received keep the score and the breakdown they were given.',
       reset: 'Reset to the default',
       resetConfirm:
         'Reset the matrix to the platform default? Your current points, weights and levels will be replaced.',

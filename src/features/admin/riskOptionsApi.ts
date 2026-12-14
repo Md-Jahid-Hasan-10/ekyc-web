@@ -70,20 +70,6 @@ export interface RiskOptionRequest {
 }
 
 /**
- * THE FACTORS WHOSE OPTIONS THE CUSTOMER CHOOSES FROM.
- *
- * <p><strong>THESE THREE, AND ONLY THESE THREE.</strong> They are the questions the
- * customer answers on the CUSTOMER_INFORMATION step. The other three factors — account
- * type, branch and NID status — are DERIVED: the platform observes them, so the customer
- * is never asked.
- */
-export const CUSTOMER_OPTION_FACTORS = [
-  'PROFESSION',
-  'INCOME',
-  'SOURCE_OF_FUNDS',
-] as const;
-
-/**
  * Reads one factor's options.
  */
 export async function getRiskOptions(

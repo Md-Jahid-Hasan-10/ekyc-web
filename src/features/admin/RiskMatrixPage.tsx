@@ -4,6 +4,7 @@ import { useTranslation } from '@/i18n';
 import {
   RISK_MATRIX_CODES,
   getRiskMatrix,
+  isCustomerAnswered,
   resetRiskMatrix,
   updateRiskMatrix,
   type RiskMatrix,
@@ -12,39 +13,27 @@ import {
 } from '@/features/admin/riskMatrixApi';
 import { ErrorNotice } from '@/components/ErrorNotice';
 import { ApiError } from '@/api/client';
-import { RiskOptionsEditor } from '@/features/admin/RiskOptionsEditor';
-import { CUSTOMER_OPTION_FACTORS } from '@/features/admin/riskOptionsApi';
 
 /**
  * THE TENANT ADMINISTRATOR'S RISK MATRIX.
  *
- * <p><strong>THE MATRIX IS THE RULES THE BANK'S CUSTOMERS ARE JUDGED BY, AND CHANGING IT
- * CHANGES WHAT A REVIEWER SEES.</strong> So the page is careful about two things a
- * settings screen usually is not:
+ * <p><strong>THE PAGE IS THE CATEGORIES AND THEIR SCORING CONFIGURATION, AND NOTHING
+ * ELSE.</strong> For each category the administrator sees its name, whether the customer
+ * answers it or the platform derives it, how much of the score it carries, what an
+ * unanswered factor is worth, and what each answer is worth. That is the whole thing they
+ * can change, and the page shows exactly that.
  *
- * <ol>
- *   <li><strong>THE WEIGHTS MUST ADD UP TO ONE, AND THE PAGE SAYS SO BEFORE THE SERVER
- *       DOES.</strong> The weights are shares of the score, and a matrix whose weights add
- *       up to 0.9 is not a matrix with a slightly-off weight — it is a matrix that would
- *       score every customer against a different scale. So the page shows the running
- *       total next to the inputs and refuses to save when it is not one.</li>
- *   <li><strong>THE BANDS MUST NOT OVERLAP, AND A BAND'S FLOOR IS THE BAND BELOW IT'S
- *       CEILING.</strong> The three grades partition the score, so the floors run in
- *       order: LOW from zero, MEDIUM from LOW's floor, HIGH from MEDIUM's. An admin
- *       typing a floor out of order would produce a matrix where a score falls in two
- *       bands at once, so the page checks the order as well as the overlap.</li>
- * </ol>
+ * <p><strong>THE CATEGORIES AND THE ANSWERS ARE THE PLATFORM'S, AND THE PAGE DOES NOT
+ * OFFER TO CHANGE THEM.</strong> A category can be renamed or removed and an answer can be
+ * added or taken away only through the surface that owns them; here they are shown, and
+ * only their NUMBERS are editable. A page that let a category be renamed here would be a
+ * second place where the vocabulary of the platform's own catalogue lives, and the two
+ * would drift.
  *
- * <p><strong>AN OLD CASE KEEPS THE SCORE IT WAS GIVEN.</strong> Every application stores
- * the matrix version it was scored under and a snapshot of its breakdown, so saving a new
- * matrix here does NOT re-score the cases already decided — it changes what the NEXT
- * application is judged by. The page says so, because an admin who thinks they are
- * changing history would be badly misled.
- *
- * <p><strong>AND THE SERVER IS THE AUTHORITY ON EVERY RULE.</strong> The page checks what
- * it can check — the weight total and the band order — and the server checks everything,
- * including the things the page cannot see (that a factor code is one the platform
- * offers). When the server refuses, the refusal is shown with its own explanation.
+ * <p><strong>AND THE PAGE STILL CHECKS WHAT IT CAN CHECK BEFORE THE SERVER IS ASKED.</strong>
+ * The weights must add up to one — a matrix whose weights do not is a matrix that scores
+ * every customer against a different scale — and the bands must run in order. When the
+ * weights are wrong the total turns red and the save goes dead.
  */
 
 /**
@@ -304,7 +293,6 @@ export function RiskMatrixPage() {
         <div className="notice notice--success" role="status">
           <div className="flex-1">
             <p className="notice__title">{t('admin.riskMatrix.saved')}</p>
-            <p className="notice__body">{t('admin.riskMatrix.savedBody')}</p>
           </div>
         </div>
       ) : null}
@@ -335,12 +323,6 @@ export function RiskMatrixPage() {
       <section className="card">
         <div className="card__body">
           <h2 className="card__title">{t('admin.riskMatrix.heading')}</h2>
-          <p className="mt-1 text-sm text-ink-600">{t('admin.riskMatrix.intro')}</p>
-          {matrix.data !== undefined ? (
-            <p className="mt-1 text-sm text-ink-500">
-              {t('admin.riskMatrix.version', { version: matrix.data.version })}
-            </p>
-          ) : null}
         </div>
 
         {draft === null ? (
@@ -352,21 +334,25 @@ export function RiskMatrixPage() {
         ) : (
           <>
             {/*
-              THE FACTORS. Each one is a question the customer answered, what that
-              answer was worth, and how much of the score the question carried.
+              THE CATEGORIES. Each one is a question, whether the customer answered it
+              or the platform derived it, how much of the score it carries, and what
+              each answer is worth.
             */}
             <div className="card__body flex flex-col gap-4 border-t border-ink-200">
               {draft.factors.map((factor) => (
-                <div
-                  key={factor.code}
-                  className="rounded-lg border border-ink-200 p-3"
-                >
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 className="font-medium text-ink-900">{factor.label}</h3>
-                    <span className="text-xs tracking-wide text-ink-500 uppercase">
-                      {factor.code}
-                    </span>
-                  </div>
+                <div key={factor.code} className="rounded-lg border border-ink-200 p-3">
+                  <h3 className="font-medium text-ink-900">{factor.label}</h3>
+
+                  {/*
+                    THE REQUIREMENT. Read-only, because it is a fact about the platform's
+                    own catalogue rather than a thing the administrator sets: the
+                    customer answers this question, or the platform works it out.
+                  */}
+                  <p className="mt-1 text-sm text-ink-600">
+                    {isCustomerAnswered(factor.code)
+                      ? t('admin.riskMatrix.requirementCustomerAnswered')
+                      : t('admin.riskMatrix.requirementDerived')}
+                  </p>
 
                   <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="field">
@@ -423,31 +409,11 @@ export function RiskMatrixPage() {
                           );
                         }}
                       />
-                      <p className="field__note">
-                        {t('admin.riskMatrix.missingPointsNote')}
-                      </p>
                     </div>
                   </div>
 
-                  {/*
-                    THE CUSTOMER'S OWN OPTIONS. For the three factors the customer
-                    answers, the options are the BANK's — they are edited here rather
-                    than through the points column below, because an option has more to it
-                    than a number: a label, a place in the list, and whether it is still
-                    offered at all.
-                  */}
-                  {CUSTOMER_OPTION_FACTORS.includes(factor.code as never) ? (
-                    <RiskOptionsEditor
-                      factorCode={factor.code}
-                      factorLabel={factor.label}
-                    />
-                  ) : null}
-
                   <div className="table-wrap mt-3">
                     <table className="table">
-                      <caption className="sr-only">
-                        {t('admin.riskMatrix.valuesFor', { factor: factor.label })}
-                      </caption>
                       <thead>
                         <tr>
                           <th scope="col">{t('admin.riskMatrix.columnAnswer')}</th>
@@ -457,14 +423,7 @@ export function RiskMatrixPage() {
                       <tbody>
                         {factor.values.map((value) => (
                           <tr key={value.code}>
-                            <th scope="row">
-                              {value.label}
-                              {value.missing ? (
-                                <span className="ml-2 text-xs text-ink-500">
-                                  {t('admin.riskMatrix.notCollectedBadge')}
-                                </span>
-                              ) : null}
-                            </th>
+                            <th scope="row">{value.label}</th>
                             <td>
                               <input
                                 className="field__control"
@@ -499,15 +458,9 @@ export function RiskMatrixPage() {
             */}
             <div className="card__body border-t border-ink-200">
               <h3 className="card__title">{t('admin.riskMatrix.thresholdsHeading')}</h3>
-              <p className="mt-1 text-sm text-ink-600">
-                {t('admin.riskMatrix.thresholdsIntro')}
-              </p>
 
               <div className="table-wrap mt-3">
                 <table className="table">
-                  <caption className="sr-only">
-                    {t('admin.riskMatrix.thresholdsHeading')}
-                  </caption>
                   <thead>
                     <tr>
                       <th scope="col">{t('admin.riskMatrix.columnGrade')}</th>
@@ -549,8 +502,7 @@ export function RiskMatrixPage() {
               <p><strong>THE TOTAL IS SHOWN ALWAYS, NOT ONLY WHEN IT IS WRONG.</strong> An
               admin editing a weight needs to see the share it took from the other
               factors — that is the whole reason a weight is editable. So the running
-              total sits next to the factors, and it turns into a refusal when it is not
-              one.
+              total sits next to the factors, and it turns red when it is not one.
             */}
             <div className="card__body border-t border-ink-200">
               <p
@@ -565,11 +517,6 @@ export function RiskMatrixPage() {
                   total: weightTotal(draft.factors).toFixed(2),
                 })}
               </p>
-              {problems.includes('weights') ? (
-                <p className="mt-1 text-sm text-danger-700">
-                  {t('admin.riskMatrix.weightsMustAddUp')}
-                </p>
-              ) : null}
               {problems.includes('thresholds') ? (
                 <p className="mt-1 text-sm text-danger-700">
                   {t('admin.riskMatrix.thresholdsMustNotOverlap')}
@@ -608,8 +555,6 @@ export function RiskMatrixPage() {
               >
                 {reset.isPending ? t('app.loading') : t('admin.riskMatrix.reset')}
               </button>
-
-              <p className="text-sm text-ink-600">{t('admin.riskMatrix.saveNote')}</p>
             </div>
           </>
         )}
