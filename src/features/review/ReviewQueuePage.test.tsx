@@ -229,6 +229,61 @@ function signIn(roles: string[] = ["MAKER"]): void {
 }
 
 /**
+ * Gives the case's dialog and the lightbox a real box each.
+ *
+ * <p><strong>WHY THE BOXES HAVE TO BE FAKED, AND WHY BOTH OF THEM.</strong> The
+ * backdrop check is a click-position test: it measures the panel and asks whether the
+ * click landed outside it. jsdom does not lay out, so it reports a box of zeroes for
+ * everything — and a panel with no measurable box is treated as "not closable by a
+ * backdrop click". So without these boxes the case's dialog would NEVER close on a
+ * backdrop click, and the bug this file is about would be invisible: the test would
+ * pass because the broken path was never reached, not because the code was right.
+ *
+ * <p>The case's dialog is the outer box and the lightbox the inner one, which is how
+ * they nest on screen. A click at (900, 900) is outside both — and that is exactly
+ * where the backdrop of a full-size lightbox sits.
+ */
+function giveBothDialogsABox(): void {
+  const caseDialog = document.querySelector(
+    'dialog[data-modal-role="detail"]',
+  ) as HTMLDialogElement | null;
+
+  if (caseDialog !== null) {
+    caseDialog.getBoundingClientRect = (): DOMRect =>
+      ({
+        left: 100,
+        top: 100,
+        right: 700,
+        bottom: 600,
+        width: 600,
+        height: 500,
+        x: 100,
+        y: 100,
+        toJSON: () => ({}),
+      }) as DOMRect;
+  }
+
+  const lightbox = document.querySelector(
+    'dialog[data-modal-role="lightbox"]',
+  ) as HTMLDialogElement | null;
+
+  if (lightbox !== null) {
+    lightbox.getBoundingClientRect = (): DOMRect =>
+      ({
+        left: 200,
+        top: 200,
+        right: 600,
+        bottom: 500,
+        width: 400,
+        height: 300,
+        x: 200,
+        y: 200,
+        toJSON: () => ({}),
+      }) as DOMRect;
+  }
+}
+
+/**
  * Lets the queue load.
  *
  * <p><strong>THERE IS NOTHING TO TYPE ANYMORE.</strong> The reviewer signed in, and the
@@ -1091,5 +1146,148 @@ describe("the reviewer queue", () => {
     expect(
       callsOf(fetchMock).some((call) => call.url.includes("/decision")),
     ).toBe(false);
+  });
+
+  // THE LIGHTBOX IS A DIALOG INSIDE THE CASE'S DIALOG.
+  //
+  // The photographs are enlarged in a lightbox that is rendered inside the case
+  // detail's modal. So the lightbox's close button, its Escape key and its backdrop
+  // click all reach the case's own handlers as they bubble up — and the case would
+  // close along with the photograph. A reviewer who dismisses an enlarged face is
+  // going BACK to the case, and a case that vanished with the photograph would lose
+  // the reviewer their place in the queue.
+  // ---------------------------------------------------------------------------
+
+  it("closes ONLY the photograph when the lightbox's close button is pressed", async () => {
+    // THE BREAK: the lightbox's close button closes the case as well. The reviewer
+    // clicks the X on an enlarged face and the whole case goes with it.
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
+      if (String(url).includes("/images/")) {
+        return {
+          ok: true,
+          status: 200,
+          headers: {
+            get: (name: string) =>
+              name === "X-Correlation-Id" ? "req-1" : null,
+          },
+          blob: () =>
+            Promise.resolve(new Blob(["bytes"], { type: "image/jpeg" })),
+          json: () =>
+            Promise.resolve({ data: null, error: null, requestId: "req-1" }),
+        } as unknown as Response;
+      }
+      return (
+        answerFor(url) ??
+        envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } })
+      );
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderQueue();
+    await connect();
+
+    await waitFor(() =>
+      expect(document.body.textContent ?? "").toContain("CUST-1"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "CUST-1" }));
+
+    await waitFor(() => {
+      expect(screen.getByAltText("Selfie")).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Selfie/i }));
+
+    await waitFor(() => {
+      const lightbox = document.querySelector(
+        'dialog[data-modal-role="lightbox"]',
+      );
+      expect(lightbox?.hasAttribute("open")).toBe(true);
+    });
+
+    // THE LIGHTBOX'S OWN CLOSE BUTTON. There are two "Close" buttons on the page —
+    // the case's and the lightbox's — and the lightbox's is the later one in the DOM,
+    // because it is nested inside the case's panel.
+    giveBothDialogsABox();
+    const closeButtons = screen.getAllByRole("button", { name: "Close" });
+    fireEvent.click(closeButtons[closeButtons.length - 1] as HTMLElement);
+
+    await waitFor(() => {
+      const lightbox = document.querySelector(
+        'dialog[data-modal-role="lightbox"]',
+      );
+      expect(lightbox?.hasAttribute("open")).toBe(false);
+    });
+
+    // AND THE CASE IS STILL THERE. The reviewer closed a photograph, not a case.
+    expect(document.querySelector("dialog")?.hasAttribute("open")).toBe(true);
+    expect(document.body.textContent ?? "").toContain("Customer reference");
+  });
+
+  it("closes ONLY the photograph when the lightbox's backdrop is clicked", async () => {
+    // THE BREAK: the lightbox's backdrop click bubbles up to the case's own backdrop
+    // handler, and the case measures its own panel — which the click is also outside
+    // of. So one click on the backdrop closes the photograph AND the case.
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
+      if (String(url).includes("/images/")) {
+        return {
+          ok: true,
+          status: 200,
+          headers: {
+            get: (name: string) =>
+              name === "X-Correlation-Id" ? "req-1" : null,
+          },
+          blob: () =>
+            Promise.resolve(new Blob(["bytes"], { type: "image/jpeg" })),
+          json: () =>
+            Promise.resolve({ data: null, error: null, requestId: "req-1" }),
+        } as unknown as Response;
+      }
+      return (
+        answerFor(url) ??
+        envelope({ records: [A_RECORD], page: { page: 0, size: 25, total: 1 } })
+      );
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderQueue();
+    await connect();
+
+    await waitFor(() =>
+      expect(document.body.textContent ?? "").toContain("CUST-1"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "CUST-1" }));
+
+    await waitFor(() => {
+      expect(screen.getByAltText("Selfie")).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Selfie/i }));
+
+    await waitFor(() => {
+      const lightbox = document.querySelector(
+        'dialog[data-modal-role="lightbox"]',
+      );
+      expect(lightbox?.hasAttribute("open")).toBe(true);
+    });
+
+    // THE CLICK IS ON THE LIGHTBOX'S BACKDROP. The lightbox is given a box so that
+    // the click is genuinely outside it, and the click is placed far enough out that
+    // it is outside the CASE's panel too — which is exactly where the backdrop of a
+    // full-size lightbox sits.
+    giveBothDialogsABox();
+
+    const lightbox = document.querySelector(
+      'dialog[data-modal-role="lightbox"]',
+    ) as HTMLDialogElement;
+
+    fireEvent.click(lightbox, { clientX: 900, clientY: 900 });
+
+    await waitFor(() => {
+      expect(lightbox.hasAttribute("open")).toBe(false);
+    });
+
+    // AND THE CASE IS STILL THERE.
+    expect(document.querySelector("dialog")?.hasAttribute("open")).toBe(true);
+    expect(document.body.textContent ?? "").toContain("Customer reference");
   });
 });

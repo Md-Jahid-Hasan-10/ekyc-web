@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
-import { I18nProvider } from '@/i18n';
-import { Modal } from './Modal';
+import { describe, expect, it, vi } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
+import { I18nProvider } from "@/i18n";
+import { Modal } from "./Modal";
 
 /**
  * The modal dialog.
@@ -27,7 +27,7 @@ function renderModal(props: Partial<React.ComponentProps<typeof Modal>> = {}) {
       <Modal
         isOpen={props.isOpen ?? true}
         onClose={onClose}
-        title={props.title ?? 'The request'}
+        title={props.title ?? "The request"}
         size={props.size}
         scrollable={props.scrollable}
         role={props.role}
@@ -51,7 +51,7 @@ function renderModal(props: Partial<React.ComponentProps<typeof Modal>> = {}) {
  * here, and the click positions are chosen against it.
  */
 function giveTheDialogABox(): void {
-  const dialog = document.querySelector('dialog');
+  const dialog = document.querySelector("dialog");
   if (dialog === null) {
     return;
   }
@@ -70,38 +70,43 @@ function giveTheDialogABox(): void {
     }) as DOMRect;
 }
 
-describe('the modal', () => {
-  it('shows its title and its body', () => {
+describe("the modal", () => {
+  it("shows its title and its body", () => {
     renderModal();
 
-    expect(screen.getByText('The request')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'A control inside the modal' })).toBeTruthy();
+    expect(screen.getByText("The request")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "A control inside the modal" }),
+    ).toBeTruthy();
   });
 
-  it('closes when the close button is pressed', () => {
+  it("closes when the close button is pressed", () => {
     const { onClose } = renderModal();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('closes when the browser cancels it with Escape', () => {
+  it("closes when the browser cancels it with Escape", () => {
     // ESCAPE IS THE WAY OUT OF A DIALOG, AND EVERY REVIEWER KNOWS IT. The browser
     // fires "cancel" for it, and the page has to hear about it — otherwise React
     // still believes the dialog is open and the page comes back with its scroll
     // locked and no dialog on it.
     const { onClose } = renderModal();
 
-    const dialog = document.querySelector('dialog');
+    const dialog = document.querySelector("dialog");
     expect(dialog).not.toBeNull();
 
-    fireEvent(dialog as HTMLDialogElement, new Event('cancel', { cancelable: true }));
+    fireEvent(
+      dialog as HTMLDialogElement,
+      new Event("cancel", { cancelable: true }),
+    );
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('does NOT close when a control inside it is clicked', () => {
+  it("does NOT close when a control inside it is clicked", () => {
     // THE BREAK: the backdrop check is a click-position test, and a control inside the
     // panel is a click inside it. A modal that closed when the reviewer clicked a
     // photograph would lose the case they are reading.
@@ -109,50 +114,56 @@ describe('the modal', () => {
     giveTheDialogABox();
 
     // THE CLICK IS INSIDE THE PANEL — at (200, 200), which is within the box above.
-    fireEvent.click(screen.getByRole('button', { name: 'A control inside the modal' }), {
-      clientX: 200,
-      clientY: 200,
-    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "A control inside the modal" }),
+      {
+        clientX: 200,
+        clientY: 200,
+      },
+    );
 
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('closes when the backdrop is clicked', () => {
+  it("closes when the backdrop is clicked", () => {
     // THE CONTROL CASE FOR THE TEST ABOVE. A click outside the panel IS a click on
     // the backdrop, and a modal that cannot be dismissed by clicking around it is a
     // modal a reviewer has to hunt an Escape key for.
     const { onClose } = renderModal();
     giveTheDialogABox();
 
-    const dialog = document.querySelector('dialog');
+    const dialog = document.querySelector("dialog");
     expect(dialog).not.toBeNull();
 
-    fireEvent.click(dialog as HTMLDialogElement, { clientX: 900, clientY: 900 });
+    fireEvent.click(dialog as HTMLDialogElement, {
+      clientX: 900,
+      clientY: 900,
+    });
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('carries the role the page needs to tell it apart from a lightbox', () => {
+  it("carries the role the page needs to tell it apart from a lightbox", () => {
     // THE REVIEW QUEUE'S SHORTCUTS READ THIS ATTRIBUTE. A reviewer looking at an
     // enlarged face is not deciding about it, so the queue asks the DOM whether a
     // lightbox is on top — and the DOM is the truth, because the browser opens and
     // closes the dialog itself.
-    renderModal({ role: 'lightbox' });
+    renderModal({ role: "lightbox" });
 
-    expect(document.querySelector('dialog')?.getAttribute('data-modal-role')).toBe(
-      'lightbox',
-    );
+    expect(
+      document.querySelector("dialog")?.getAttribute("data-modal-role"),
+    ).toBe("lightbox");
   });
 
-  it('locks the page behind it while it is open', () => {
+  it("locks the page behind it while it is open", () => {
     const { unmount } = renderModal();
 
-    expect(document.body.style.overflow).toBe('hidden');
+    expect(document.body.style.overflow).toBe("hidden");
 
     unmount();
 
     // AND THE LOCK IS RELEASED. A page that stays locked after the dialog closes is a
     // page the reviewer cannot scroll.
-    expect(document.body.style.overflow).not.toBe('hidden');
+    expect(document.body.style.overflow).not.toBe("hidden");
   });
 });
