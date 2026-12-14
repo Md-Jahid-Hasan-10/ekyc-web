@@ -160,18 +160,17 @@ export function LoginPage() {
       </form>
 
       {/*
-       * THE WAY TO THE BANK-ADMINISTRATOR SIGN-UP PAGE.
+       * THE WAY TO THE INVITATION PAGE.
        *
-       * <p><strong>WHY THE ADMINISTRATOR NEEDS A LINK FROM HERE.</strong> The browser
-       * starts everyone at the sign-in page, and a bank administrator has never signed in
-       * — they have never had a password. Without this link their only route to the
-       * sign-up page is a URL somebody has to tell them.
+       * <p><strong>WHY IT IS HERE AND NOT ONLY ON THE INVITATION PAGE.</strong> The browser
+       * starts everyone at the sign-in page, and somebody who has been INVITED has never
+       * signed in — they have never had a password. Without this link their only route to
+       * the page that accepts an invitation is a URL somebody has to tell them.
        *
-       * <p><strong>AND IT POINTS AT THE ADMINISTRATOR'S PAGE, NOT THE INVITATION'S.</strong>
-       * The administrator's proof is their ADDRESS — the platform registered it when the
-       * bank was created — so their page asks for an address and a password and no code.
-       * The invitation page is for a maker or a checker who was sent a token, and that
-       * page links onward to the administrator's one.
+       * <p><strong>AND EVERY INVITEE USES THIS ONE PAGE.</strong> The platform invites the
+       * bank's administrator; the bank administrator invites its makers and checkers. Every
+       * one of those people arrives with a token, and the token is the only proof that says
+       * which bank they belong to. So there is one door, and it asks for the token.
        *
        * <p><strong>WHY IT IS BELOW THE FORM AND NOT BESIDE THE TITLE.</strong> It is the
        * secondary action on this page. A person who came here to sign in should see the
@@ -182,7 +181,7 @@ export function LoginPage() {
        * button that navigates with JavaScript cannot.
        */}
       <p className="mt-5 text-center text-sm text-ink-600">
-        <Link to="/auth/tenant-signup" className="font-semibold text-brand-800 underline">
+        <Link to="/auth/password-set" className="font-semibold text-brand-800 underline">
           {t('auth.login.signUpLink')}
         </Link>
       </p>

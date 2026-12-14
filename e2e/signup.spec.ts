@@ -152,46 +152,36 @@ test('a tenant admin signs up and lands in their console', async ({ page }) => {
 });
 
 /**
- * THE BANK ADMINISTRATOR'S SIGN-UP — NO CODE AT ALL.
+ * THERE IS NO ADDRESS-ONLY DOOR.
  *
- * <p><strong>WHY THIS IS A SEPARATE BROWSER TEST.</strong> The unit tests for the page
- * all stub {@code authApi.tenantSignUp}, so none of them can see the URL or the body —
- * and the URL is the thing that has broken before, on this very page. So this test
- * intercepts the network and asserts on what the client ACTUALLY sends.
+ * <p><strong>WHY THIS IS A BROWSER TEST AND NOT A UNIT TEST.</strong> The unit tests for
+ * the pages all stub the API functions, so none of them can see a URL — and the URL is
+ * the thing that has broken before, on this very area. So this test intercepts the
+ * network and asserts on what the client ACTUALLY sends.
  *
- * <p><strong>AND THE ASSERTION IS ON THE ABSENCE OF THE CODE.</strong> The body must
- * carry an address and a password and NOTHING ELSE. An {@code invitationToken} in there
- * would mean the administrator is being asked for a secret they were never given — which
- * is the defect this page exists to remove.
+ * <p><strong>AND WHAT IT ASSERTS IS THE ABSENCE OF A REQUEST.</strong> The client must
+ * not be able to reach {@code /api/v1/auth/tenant-signup} at all — so the test makes
+ * that route a trap: if anything posts to it, the trap fires, and the assertion says so.
+ *
+ * <p><strong>WHY THE PLATFORM'S MODEL IS THE POINT.</strong> Everybody is invited: the
+ * platform invites the tenant administrator, and the tenant administrator invites the
+ * makers and the checkers. The platform console already issues the tenant administrator
+ * an invitation token and shows it once. So an address-only sign-up would be a SECOND,
+ * WEAKER door to an account the token door already opens.
  */
-test('a bank administrator signs up with an address and a password — no code', async ({
+test('there is NO address-only sign-up door — the token is the only way in', async ({
   page,
 }) => {
-  let sentPath = '';
-  let sentBody: Record<string, unknown> | null = null;
+  const trapped: string[] = [];
 
   await page.route('**/api/v1/auth/**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
 
-    if (path === '/api/v1/auth/tenant-signup' && request.method() === 'POST') {
-      sentPath = path;
-      sentBody = JSON.parse(request.postData() ?? '{}');
-
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(
-          envelope({
-            accessToken: 'staff-access-token-e2e',
-            refreshToken: 'staff-refresh-token-e2e',
-            roles: ['TENANT_ADMIN'],
-            email: 'bank.admin@demobank.bd',
-            mustChangePassword: false,
-          }),
-        ),
-      });
-      return;
+    // THE TRAP. Anything posted to the address-only route is recorded, so the
+    // assertion below can name it.
+    if (path === '/api/v1/auth/tenant-signup') {
+      trapped.push(path);
     }
 
     await route.fulfill({
@@ -205,103 +195,38 @@ test('a bank administrator signs up with an address and a password — no code',
     });
   });
 
-  await page.route('**/dashboard/v1/**', async (route) => {
-    const path = new URL(route.request().url()).pathname;
-
-    if (path === '/dashboard/v1/client/staff') {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(
-          envelope([
-            {
-              id: 'user-e2e-2',
-              email: 'bank.admin@demobank.bd',
-              status: 'ACTIVE',
-              mustChangePassword: false,
-              createdAt: '2026-12-11T00:00:00Z',
-              lastLoginAt: null,
-              roles: ['TENANT_ADMIN'],
-            },
-          ]),
-        ),
-      });
-      return;
-    }
-
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(envelope([])),
-    });
-  });
-
   await page.setViewportSize({ width: 1280, height: 720 });
+
+  // THE OLD ROUTE IS GONE. A person who has the old URL — a bookmark, a colleague's
+  // link, a search result — must NOT land on a page that offers to create an account
+  // with an address and a password. The router has no such route, so the app's own
+  // not-found handling takes over.
   await page.goto('/auth/tenant-signup');
   await switchToBangla(page);
 
-  // THERE IS NO CODE FIELD TO FILL. That is the point of the page, and the absence is
-  // asserted rather than assumed.
-  await expect(page.getByLabel('আমন্ত্রণ কোড')).toHaveCount(0);
+  // There is no form that creates an account with an email address. The page is
+  // simply not there.
+  await expect(page.getByLabel('ইমেইল ঠিকানা')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'আমার অ্যাকাউন্ট তৈরি করুন' })).toHaveCount(0);
 
-  await page.getByLabel('ইমেইল ঠিকানা').fill('bank.admin@demobank.bd');
-  await page.getByLabel('নতুন পাসওয়ার্ড', { exact: true }).fill('a-long-enough-password');
-  await page.getByLabel('নতুন পাসওয়ার্ড নিশ্চিত করুন', { exact: true }).fill(
-    'a-long-enough-password',
-  );
-  await page.getByRole('button', { name: 'আমার অ্যাকাউন্ট তৈরি করুন' }).click();
-
-  await expect.poll(() => sentPath).toBe('/api/v1/auth/tenant-signup');
-
-  // THE BODY. An address and a password, and NOTHING ELSE — no invitation token, and
-  // no clientId, because the server resolves the bank from the address.
-  expect(sentBody).toEqual({
-    email: 'bank.admin@demobank.bd',
-    password: 'a-long-enough-password',
-  });
-
-  // THE LANDING. A TENANT_ADMIN opens the tenant console, and the console's own
-  // staff table shows the administrator who just signed up.
-  await expect(page.getByText('bank.admin@demobank.bd').first()).toBeVisible({
-    timeout: 15_000,
-  });
+  // AND NOTHING POSTED TO IT.
+  expect(trapped).toEqual([]);
 });
 
-test('the sign-in page offers a way to the sign-up page', async ({ page }) => {
+test('the sign-in page offers a way to the invitation page', async ({ page }) => {
   await page.goto('/auth/login');
   await switchToBangla(page);
 
-  // THE BANK ADMINISTRATOR ARRIVES HERE FIRST. The browser starts everyone at the
-  // sign-in page, and an administrator has never had a password — so without this link
-  // their only route to the sign-up page is a URL somebody has to tell them.
+  // THE INVITEE ARRIVES HERE FIRST. The browser starts everyone at the sign-in page,
+  // and somebody who has been invited has never had a password — so without this link
+  // their only route to the page that accepts an invitation is a URL somebody has to
+  // tell them.
   //
-  // AND IT POINTS AT THE ADMINISTRATOR'S PAGE, NOT THE INVITATION'S. The
-  // administrator's proof is their ADDRESS — the platform registered it when the bank
-  // was created — so their page asks for an address and a password and no code. The
-  // invitation page is for a maker or a checker who was sent a token.
+  // AND IT POINTS AT THE INVITATION PAGE — THE ONE DOOR. The platform's model is that
+  // everybody is invited, and the invitation carries the token that says which bank the
+  // person belongs to.
   const link = page.getByRole('link', {
-    name: 'নতুন ব্যাংকের প্রশাসক? পাসওয়ার্ড নির্ধারণ করুন',
-  });
-
-  await expect(link).toBeVisible();
-  await expect(link).toHaveAttribute('href', '/auth/tenant-signup');
-
-  await link.click();
-  await expect(
-    page.getByRole('heading', { name: 'আপনার ব্যাংকের প্রশাসকের অ্যাকাউন্ট তৈরি করুন' }),
-  ).toBeVisible();
-});
-
-test('the sign-up page offers a way to the invitation page, for somebody with a code', async ({
-  page,
-}) => {
-  await page.goto('/auth/tenant-signup');
-  await switchToBangla(page);
-
-  // A MAKER OR A CHECKER who was invited with a code has no registered address, so the
-  // administrator's page refuses them — and the other door has to be visible from here.
-  const link = page.getByRole('link', {
-    name: 'কোড দিয়ে আমন্ত্রিত? এখানে পাসওয়ার্ড নির্ধারণ করুন',
+    name: 'আমন্ত্রিত? পাসওয়ার্ড নির্ধারণ করুন',
   });
 
   await expect(link).toBeVisible();
@@ -309,6 +234,25 @@ test('the sign-up page offers a way to the invitation page, for somebody with a 
 
   await link.click();
   await expect(page.getByRole('heading', { name: 'পাসওয়ার্ড নির্ধারণ করুন' })).toBeVisible();
+});
+
+test('the sign-in page offers NO address-only sign-up door', async ({ page }) => {
+  await page.goto('/auth/login');
+  await switchToBangla(page);
+
+  // THE ABSENCE OF A LINK IS THE ASSERTION. A page that is merely hard to find is
+  // still a page, so the route has to be GONE — and the only way in for somebody
+  // without a password is the token door.
+  await expect(page.getByRole('link', { name: /নতুন ব্যাংকের প্রশাসক/ })).toHaveCount(0);
+
+  const hrefs = await page.getByRole('link').evaluateAll((nodes) =>
+    nodes.map((node) => node.getAttribute('href')),
+  );
+
+  expect(hrefs.length).toBeGreaterThan(0);
+  for (const href of hrefs) {
+    expect(href).not.toBe('/auth/tenant-signup');
+  }
 });
 
 test('the sign-up page offers a way back to signing in', async ({ page }) => {
