@@ -38,6 +38,9 @@ const A_RECORD: ReviewRecord = {
   riskGrade: "HIGH",
   riskScore: 82.5,
   branchCode: "BRANCH-1",
+  branchName: "গ্রীল্যান্ড ব্রাঞ্চ",
+  branchDistrict: "ঢাকা",
+  branchThana: "পল্টন",
   completedSteps: ["PHONE_OTP", "NATIONAL_ID"],
   failedAtStep: null,
   phoneMasked: "+8801******89",
@@ -156,8 +159,25 @@ describe("the case detail", () => {
     expect(text).toContain("+8801******89");
   });
 
-  it("offers the reason codes as a SELECT and offers no free-text reason", () => {
+  it("shows the branch by NAME, with the district and the thana it is in", () => {
     renderDetail();
+
+    // A CODE TELLS A REVIEWER NOTHING. "BRANCH-1" identifies a branch to the bank's own
+    // systems; the NAME is what the reviewer recognises, and it is the name the customer
+    // saw on their own screen — so a reviewer and the customer are looking at the same
+    // branch.
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("গ্রীল্যান্ড ব্রাঞ্চ");
+    // AND THE PLACE, because the branch decides where the application is filed, and a
+    // reviewer judging whether that is right needs to know where it is.
+    expect(text).toContain("ঢাকা");
+    expect(text).toContain("পল্টন");
+    // AND THE CODE STAYS, because a reviewer looking the branch up in the bank's own
+    // systems needs it.
+    expect(text).toContain("BRANCH-1");
+  });
+
+  it("offers the reason codes as a SELECT and offers no free-text reason", () => {    renderDetail();
 
     // THE REASON CODE IS A SELECT. There is no text input whose value is a reason.
     const selects = screen.getAllByRole("combobox");

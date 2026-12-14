@@ -79,7 +79,9 @@ export function RequestDetailBody({
               t("review.detail.status"),
               t(`review.status.${record.status}`),
             ),
-            fact(t("review.detail.branch"), record.branchCode ?? "—"),
+            fact(t("review.detail.branch"), branchLabel(record)),
+            fact(t("review.detail.branchDistrict"), record.branchDistrict ?? "—"),
+            fact(t("review.detail.branchThana"), record.branchThana ?? "—"),
             fact(t("review.detail.phone"), record.phoneMasked ?? "—"),
             fact(t("review.detail.email"), record.customerEmailMasked ?? "—"),
             fact(t("review.detail.submitted"), record.submittedAt ?? "—"),
@@ -431,6 +433,32 @@ function readServices(
   }
 
   return chosen;
+}
+
+/**
+ * The branch, as a reviewer should read it.
+ *
+ * <p><strong>WHY THE NAME IS SHOWN AND NOT ONLY THE CODE.</strong> A code like
+ * {@code BRANCH-004} identifies a branch to the bank's own systems and tells a reviewer
+ * nothing. The name is what the reviewer recognises — and it is the name the customer
+ * saw on their own screen, so a reviewer and the customer are looking at the same
+ * branch.
+ *
+ * <p><strong>AND THE CODE IS KEPT ALONGSIDE THE NAME.</strong> The code is the bank's
+ * own identifier, and a reviewer looking for the branch in the bank's systems needs it.
+ * So both are shown, and the code follows the name.
+ *
+ * @param record the record being looked at
+ * @returns the branch, as it should be read
+ */
+function branchLabel(record: ReviewRecord): string {
+  if (record.branchCode === null) {
+    return "—";
+  }
+  if (record.branchName === null || record.branchName.trim() === "") {
+    return record.branchCode;
+  }
+  return `${record.branchName} (${record.branchCode})`;
 }
 
 /**

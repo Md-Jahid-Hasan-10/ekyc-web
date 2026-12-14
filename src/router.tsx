@@ -407,11 +407,22 @@ export const routes: RouteObject[] = [
             // would match this path even without a child, and the console would render its
             // chrome with an empty outlet — a page that looks alive and shows nothing. So
             // the route names its own element.
+            //
+            // <p><strong>AND IT IS GATED TO THE TENANT ADMINISTRATOR.</strong> The API
+            // refuses a maker, a checker and a platform administrator on every route
+            // under it — and the route must refuse them too. A page that renders and
+            // then fails on every call is a worse answer than a page that is never
+            // opened: the administrator would see the bank's branches and a wall of
+            // errors, and a maker would see the branch list of a bank they work for.
+            // The navigation already offers this page to the tenant administrator
+            // alone; the URL has to agree with it.
             path: 'tenant/branches',
             element: (
-              <Suspense fallback={<RouteFallback />}>
-                <BranchesPage />
-              </Suspense>
+              <RequireRoles allowed={[STAFF_ROLES.tenantAdmin]} redirectTo={LANDINGS.platform}>
+                <Suspense fallback={<RouteFallback />}>
+                  <BranchesPage />
+                </Suspense>
+              </RequireRoles>
             ),
           },
           {
