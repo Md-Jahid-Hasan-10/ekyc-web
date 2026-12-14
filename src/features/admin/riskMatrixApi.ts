@@ -80,6 +80,35 @@ export interface RiskMatrix {
 }
 
 /**
+ * THE FACTORS THE CUSTOMER ANSWERS THEMSELVES.
+ *
+ * <p><strong>THESE THREE, AND ONLY THESE THREE.</strong> They are the questions the
+ * customer answers on the CUSTOMER_INFORMATION step. The other three factors — account
+ * type, branch and NID status — are DERIVED: the platform observes them, so the customer
+ * is never asked.
+ *
+ * <p><strong>IT LIVES HERE BECAUSE THE MATRIX PAGE IS WHAT USES IT.</strong> The page
+ * has to say, for each category, whether the customer answers it or the platform derives
+ * it — and that is a fact about the MATRIX, not about the options editor the page no
+ * longer carries.
+ */
+export const CUSTOMER_OPTION_FACTORS = [
+  'PROFESSION',
+  'INCOME',
+  'SOURCE_OF_FUNDS',
+] as const;
+
+/**
+ * Whether a factor is one the customer answers, rather than one the platform derives.
+ *
+ * @param factorCode the factor's code
+ * @returns true if the customer answers it
+ */
+export function isCustomerAnswered(factorCode: string): boolean {
+  return (CUSTOMER_OPTION_FACTORS as readonly string[]).includes(factorCode);
+}
+
+/**
  * Reads the calling tenant's risk matrix.
  */
 export async function getRiskMatrix(

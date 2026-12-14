@@ -678,65 +678,28 @@ export const bn: MessageTree = {
      * টেন্যান্ট প্রশাসকের রিস্ক ম্যাট্রিক্স।
      *
      * ফ্যাক্টরের নাম সার্ভার থেকে আসে, ব্যাংকের নিজের ভাষায়; এগুলো তার পাশের
-     * ব্যাখ্যা — ওজন কী, লেভেলগুলো কী কাজে, আগের আবেদনের স্কোর কী হয়।
+     * নাম, এবং সার্ভার প্রত্যাখ্যান করলে প্রশাসক যা পড়েন সেটি।
      */
-    riskOptions: {
-      intro:
-        'এগুলো হলো আপনার গ্রাহকরা যে উত্তর দিতে পারেন। গ্রাহক এগুলোর একটি বেছে নেন, এবং প্রতিটির নির্দিষ্ট পয়েন্ট মূল্য থাকে। পয়েন্ট যত বেশি, ঝুঁকি তত বেশি।',
-      optionsFor: '{factor}-এর উত্তরগুলো',
-      columnAnswer: 'উত্তর',
-      columnCode: 'কোড',
-      columnLabel: 'নাম',
-      columnPoints: 'পয়েন্ট',
-      columnOrder: 'ক্রম',
-      columnState: 'অবস্থা',
-      addHeading: 'একটি উত্তর যোগ করুন',
-      add: 'এই উত্তরটি যোগ করুন',
-      deactivate: 'আর দেওয়া হবে না',
-      inactive: 'দেওয়া হয় না',
-      moveUp: '{option} উপরে নিন',
-      moveDown: '{option} নিচে নিন',
-      savePoints: 'পয়েন্ট সংরক্ষণ করুন',
-      loadFailed: 'উত্তরগুলো লোড করা যায়নি।',
-      changeFailed: 'পরিবর্তনটি করা যায়নি।',
-      refusalDuplicateLabel:
-        'এই প্রশ্নের আরেকটি উত্তরে একই লেখা ব্যবহার করা হয়েছে। প্রতিটি উত্তরের নাম আলাদা হতে হবে।',
-      refusalInvalidPoints: 'পয়েন্ট ০ থেকে ১০০-এর মধ্যে হতে হবে।',
-      refusalNoActiveOption:
-        'এই প্রশ্নে অন্তত একটি উত্তর থাকতে হবে যা গ্রাহকরা বেছে নিতে পারেন।',
-      refusalUnknownOption: 'এই উত্তরটি আর নেই।',
-      refusalNotAFactor:
-        'শুধুমাত্র গ্রাহকরা নিজে যে প্রশ্নগুলোর উত্তর দেন, সেগুলোর উত্তর এখানে বদলানো যায়।',
-    },
     riskMatrix: {
       heading: 'রিস্ক ম্যাট্রিক্স',
-      intro:
-        'এই নিয়মগুলোতেই আপনার গ্রাহকদের বিচার করা হয়। রিভিউয়ার স্কোরটি দেখেন এবং সেটি কীভাবে হিসাব হলো তার বিস্তারিতও দেখেন।',
-      version: 'আপনি ম্যাট্রিক্সের {version} নম্বর সংস্করণ সম্পাদনা করছেন।',
       weight: 'ওজন',
       missingPoints: '"সংগ্রহ করা হয়নি"-এর পয়েন্ট',
-      missingPointsNote:
-        'প্রশ্নটি করা হয়নি — যেমন আপনি সেই ধাপটি বন্ধ রেখেছেন — তখন এই ফ্যাক্টরের মূল্য কত হবে।',
-      notCollectedBadge: 'সংগ্রহ করা হয়নি',
       columnAnswer: 'উত্তর',
       columnPoints: 'পয়েন্ট',
       columnGrade: 'রিস্ক লেভেল',
       columnFloor: 'কোন স্কোর থেকে',
-      valuesFor: '{factor}-এর উত্তরগুলো',
       thresholdsHeading: 'রিস্ক লেভেল',
-      thresholdsIntro:
-        'এই শুরুর পয়েন্ট দিয়ে স্কোরটি লেভেলগুলোর মধ্যে ভাগ হয়। প্রতিটির শুরুর পয়েন্ট উপরেরটির চেয়ে বেশি হতে হবে।',
       weightTotal: 'ওজনগুলোর যোগফল {total}। এটি ১.০০ হতে হবে।',
-      weightsMustAddUp:
-        'ওজনগুলোর যোগফল ১.০০ হতে হবে। যোগফল ১ না হলে প্রতিটি গ্রাহক একটি ভিন্ন মাপকাঠায় স্কোর পাবেন।',
       thresholdsMustNotOverlap:
         'রিস্ক লেভেলগুলোর শুরুর পয়েন্ট ক্রমানুসারে থাকতে হবে এবং একে অপরের সাথে মিশে যাবে না, নইলে একটি স্কোর একসাথে দুই লেভেলে পড়বে।',
+      /*
+       * শর্তের লাইন — গ্রাহক উত্তর দেয়, নাকি প্ল্যাটফর্ম নিজে বের করে। এটি
+       * প্ল্যাটফর্মের নিজের তালিকার বিষয়, তাই এটি দেখানো হয়, সেট করা হয় না।
+       */
+      requirementCustomerAnswered: 'শর্ত: গ্রাহক উত্তর দেন',
+      requirementDerived: 'শর্ত: প্ল্যাটফর্ম নিজে বের করে',
       save: 'ম্যাট্রিক্স সংরক্ষণ করুন',
-      saveNote:
-        'আপনার যে আবেদনগুলো এসেছে তার স্কোর আগের মতোই থাকবে। কেবল নতুন আবেদন এই নিয়মে বিচার করা হবে।',
       saved: 'রিস্ক ম্যাট্রিক্স সংরক্ষণ করা হয়েছে',
-      savedBody:
-        'নতুন আবেদনগুলো এই নিয়মে স্কোর হবে। আপনার যে আবেদনগুলো এসেছে তার স্কোর ও বিস্তারিত আগের মতোই থাকবে।',
       reset: 'ডিফল্টে ফিরিয়ে আনুন',
       resetConfirm:
         'ম্যাট্রিক্সটি প্ল্যাটফর্মের ডিফল্টে ফিরিয়ে আনবেন? আপনার বর্তমান পয়েন্ট, ওজন ও লেভেল প্রতিস্থাপিত হবে।',
@@ -771,9 +734,6 @@ export const bn: MessageTree = {
       steps they already completed not asked again.
     */
     resumeContinue: {
-      continue: 'আবেদন চালিয়ে যান',
-      continueHint:
-        'আগে ব্যবহৃত মোবাইল নম্বরটি দিন। আমরা একটি কোড পাঠাব, তারপর আপনি যেখানে ছিলেন সেখান থেকেই আবেদনটি চালিয়ে যেতে পারবেন।',
       /*
         THE START VIA THE BANK'S LINK.
 
@@ -796,6 +756,24 @@ export const bn: MessageTree = {
         'এই মোবাইল নম্বরে একাধিক ব্যাংকে অসম্পূর্ণ আবেদন রয়েছে। যে ব্যাংকে চালিয়ে যেতে চান সেটি বেছে নিন।',
       continueInBank: 'চালিয়ে যান',
       noBankChosen: 'চালিয়ে যেতে একটি ব্যাংক বেছে নিন।',
+      /*
+        THE TWO SCREENS OF THE RESUME PATH.
+
+        <p><strong>WHY THERE ARE TWO AND NOT ONE FORM WITH BOTH FIELDS.</strong> The code
+        does not exist until the platform has sent it, and the platform sends it only when
+        the customer gives the number. So the number comes first, on its own screen, and
+        the code is asked for on the next one — a single form with both fields would let a
+        customer type a code nobody sent them, and then refuse it and tell them it was
+        wrong, when the real problem was that it had never been sent.
+      */
+      phoneTitle: 'আপনার মোবাইল নম্বর দিন',
+      phoneHint:
+        'আপনি যেখানে ছিলেন সেখান থেকেই আবেদনটি চালিয়ে যেতে পারবেন, তার জন্য আমরা এই নম্বরে একটি যাচাইকরণ কোড পাঠাব।',
+      sendOtp: 'OTP পাঠান',
+      verifyTitle: 'যাচাইকরণ কোড দিন',
+      verifyHint: 'আমরা আপনার মোবাইল নম্বরে {length} সংখ্যার একটি কোড পাঠিয়েছি। নিচে সেটি দিন।',
+      verifyOtp: 'OTP যাচাই করুন',
+      backToPhone: 'অন্য নম্বর ব্যবহার করুন',
     },
     stepUnknown: 'এই ধাপটি এখনো উপলব্ধ নয়। শাখায় যোগাযোগ করুন।',
     /*

@@ -4,9 +4,10 @@ import { translateErrorCode } from '@/i18n/errorMessages';
 import { useContinueJourney } from '@/hooks/useContinueJourney';
 import type { ResumeBankChoice } from '@/api/verifyApi';
 import { ApiError } from '@/api/client';
+import { clearPendingResumePhone, setPendingResumePhone } from './resumePhone';
 
 /**
- * The resume panel.
+ * The resume steps — the "come back later" path.
  *
  * <p><strong>Why this exists at all.</strong> A customer's session expires when they take
  * too long, when their network drops, or when they close the tab. The alternatives are
@@ -31,15 +32,72 @@ import { ApiError } from '@/api/client';
  * <p><strong>AND THE HANDOFF LINK IS NOT THIS PANEL.</strong> The bank's handoff URL
  * ({@code /flow/{sessionId}?code=...}) is a different route — see
  * {@code HandoffPage} — and it is untouched by this change.
+ *
+ * <p><strong>WHY THE PATH IS TWO SCREENS AND NOT ONE FORM WITH BOTH FIELDS.</strong> The
+ * code does not exist until the platform has sent it, and the platform sends it only when
+ * the customer gives the number. So the number comes first, on its own screen; the code is
+ * asked for on the next one. A single form with both fields would let a customer type a
+ * code nobody sent them — and then refuse it, and tell them it was wrong, when the real
+ * problem was that it had never been sent. The two screens are
+ * {@link ResumePhoneStep} and {@link ResumeOtpStep}.
+ *
+ * <p><strong>AND THE BANK'S CHOICE IS ON THE SECOND SCREEN, NOT THE FIRST.</strong> A
+ * number can have an unfinished application in more than one bank, and the customer picks
+ * the bank. The list is fetched after the code is accepted — the code is the proof that
+ * the number is the customer's, and a number's banks are the number's business — so the
+ * choice cannot be offered until the customer is on the screen that asks for the code.
  */
-export function ResumePanel({ onResumed }: { onResumed: () => void }) {
+
+/**
+ * The first screen: the phone number, and the button that sends the code.
+ *
+ * <p><strong>WHY THE CODE IS SENT BY ITS OWN BUTTON AND NOT BY THE RESUME BUTTON.</strong>
+ * The customer is going to press ONE button, and asking for the code behind it — silently,
+ * on the first press — would make them wait for an SMS they did not ask for, and would
+ * make the button do two things. So the send is its own action, and the customer decides
+ * when it happens.
+ *
+ * <p><strong>AND WHY THIS SCREEN DOES NOT RESUME ANYTHING.</strong> There is no journey
+ * to pick up until the code has been verified, and the code cannot be verified until it
+ * has been sent. So this screen's only outcome is "the code has been sent", and the
+ * customer is handed to the next screen — where the journey is picked up.
+ *
+ * @param onCodeSent called once the code has been sent, with the number it went to
+ */
+export function ResumePhoneStep({
+  onCodeSent,
+}: {
+  onCodeSent?: (phone: string) => void;
+}) {
   const { t } = useTranslation();
+  const { requestCode, isRequestingCode } = useContinueJourney();
+
+  const [phone, setPhone] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  /**
+   * Sends the code to the number the customer typed.
+   *
+   * <p><strong>WHY THE NUMBER IS REMEMBERED HERE AND NOT ON THE SECOND SCREEN.</strong> The
+   * second screen needs the number to verify the code against. It cannot be carried
+   * in the URL and it must not be written to disk — see {@code resumePhone} for the
+   * whole argument. So the number is held in memory between the two screens, and it is
+   * cleared as soon as the journey is picked up.
+   */
+  const sendCode = async () => {
+    setError(null);
+    try {
+      await requestCode(phone);
+      setPendingResumePhone(phone);
+      onCodeSent?.(phone.trim());
+    } catch {
+      setError(t('common.error'));
+    }
+  };
 
   return (
-    <section className="mx-auto flex w-full max-w-lg flex-col gap-5" aria-labelledby="resume-title">
-      <h2 id="resume-title" className="text-xl font-bold text-ink-900">
-        {t('flow.resumeContinue.continue')}
-      </h2>
+    <div className="flex flex-col gap-4">
+      <h2 className="text-xl font-bold text-ink-900">{t('flow.resumeContinue.phoneTitle')}</h2>
 
       {/*
         THE LINE THAT POINTS AT THE BANK'S LINK.
@@ -53,35 +111,79 @@ export function ResumePanel({ onResumed }: { onResumed: () => void }) {
       */}
       <p className="text-sm text-ink-600">{t('flow.resumeContinue.startViaBank')}</p>
 
-      <ContinueForm onResumed={onResumed} />
-    </section>
+      <p className="text-sm text-ink-600">{t('flow.resumeContinue.phoneHint')}</p>
+
+      <div className="field">
+        <label className="field__label" htmlFor="continuePhone">
+          {t('common.phone')}
+        </label>
+        <input
+          id="continuePhone"
+          className="field__control"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          value={phone}
+          onChange={(event) => setPhone(event.target.value)}
+        />
+      </div>
+
+      <button
+        type="button"
+        className="btn btn--primary btn--block"
+        disabled={isRequestingCode || phone.trim() === ''}
+        onClick={() => void sendCode()}
+      >
+        {t('flow.resumeContinue.sendOtp')}
+      </button>
+
+      {error !== null ? (
+        <p className="text-sm text-danger-700" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
 /**
- * The "come back later" form — a phone number, then a code.
+ * The second screen: the code, and the button that picks the journey back up.
  *
- * <p><strong>WHY THIS IS TWO STEPS AND NOT ONE FORM WITH BOTH FIELDS.</strong> The code
- * does not exist until the platform has sent it, and the platform sends it only when the
- * customer gives the number. So the number comes first, the code is asked for, and only
- * then can the customer type the code. A single form with both fields would let a
- * customer type a code they have not been sent — and then refuse it, and tell them it was
- * wrong, when the real problem was that it had never been sent.
+ * <p><strong>WHY IT IS ITS OWN COMPONENT AND NOT A BRANCH OF THE PANEL.</strong> It
+ * carries its own step, its own in-flight state and its own error handling, and the
+ * panel above carries none of that. Folding it in would mean every branch of the panel
+ * grew a second phone field and a second code field, and the branch that uses neither
+ * would carry them anyway.
  *
- * <p><strong>WHY IT IS ITS OWN COMPONENT AND NOT A THIRD BRANCH OF THE PANEL.</strong> It
- * carries its own step, its own in-flight state and its own error handling, and the panel
- * above carries none of that. Folding it in would mean every branch of the panel grew a
- * second phone field and a second code field, and the branch that uses neither would carry
- * them anyway.
+ * <p><strong>AND WHY THE NUMBER IS NOT A FIELD ON THIS SCREEN.</strong> The customer
+ * has already given it, and the code was sent to it. Asking again would be a second
+ * chance to mistype the number — and a customer who mistypes it here is told their code
+ * is wrong when the real fault is the number. So the number is read from memory and
+ * shown as a reminder, not asked for.
+ *
+ * <p><strong>AND WHY THERE IS A WAY BACK TO THE NUMBER.</strong> The number may have
+ * been mistyped on the first screen — and the code then never arrives, and the customer
+ * is left waiting for an SMS that was sent to a number that is not theirs. Without a way
+ * back, that customer has no recovery short of clearing their browser and starting over.
+ * So there is a link that takes them back to the number screen.
+ *
+ * @param phone the number the code was sent to, if the caller knows it
+ * @param onResumed called once the journey has been picked up
+ * @param onBack called when the customer asks to change the number
  */
-function ContinueForm({ onResumed }: { onResumed: () => void }) {
-  const { t, locale } = useTranslation();
-  const { requestCode, continueJourney, requestChoices, continueInBank, isContinuing, isRequestingCode } =
-    useContinueJourney();
+export function ResumeOtpStep({
+  phone,
+  onResumed,
+  onBack,
+}: {
+  phone?: string;
+  onResumed: () => void;
+  onBack?: () => void;
+}) {
+  const { t, locale, numeral } = useTranslation();
+  const { requestChoices, continueJourney, continueInBank, isContinuing } = useContinueJourney();
 
-  const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
-  const [codeSent, setCodeSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Whether the bank ALREADY HOLDS this application. A boolean, and not the status
   // string — see the note where it is set.
@@ -104,23 +206,15 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
   const [chosenBankId, setChosenBankId] = useState<string | null>(null);
 
   /**
-   * Sends the code to the number the customer typed.
+   * The number the code was sent to.
    *
-   * <p><strong>WHY THE CODE IS REQUESTED EXPLICITLY RATHER THAN AUTOMATICALLY.</strong> The
-   * customer typed a number and a code, and they are going to press ONE button. Asking for
-   * the code behind that button — silently, on the first press — would make the customer
-   * wait for an SMS they did not ask for, and would make the button do two things. So the
-   * code is sent by its own button, and the RESUME button is the one that resumes.
+   * <p><strong>WHY IT IS FALL BACK TO THE CALLER'S.</strong> The in-memory holder is
+   * empty when the customer arrives straight at this screen — a reload, or a bookmarked
+   * URL — and the caller may know the number from elsewhere. Neither is a reason to
+   * refuse the customer a way in: the server will refuse a code sent to a different
+   * number anyway, and it says so clearly.
    */
-  const askForCode = async () => {
-    setError(null);
-    try {
-      await requestCode(phone);
-      setCodeSent(true);
-    } catch {
-      setError(t('common.error'));
-    }
-  };
+  const target = phone?.trim() ?? '';
 
   /**
    * Asks which banks this number has an unfinished application in.
@@ -136,7 +230,7 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
    * unless there are several, and null means "no choice was offered".
    */
   const askForBankChoices = async () => {
-    const choices = await requestChoices(phone, code);
+    const choices = await requestChoices(target, code);
 
     setBankChoices(choices.length > 1 ? choices : null);
 
@@ -185,7 +279,8 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
         // EXACTLY ONE BANK. There is no choice to make, so the journey is continued
         // there — and the bank is named so the continuation is made in the bank the
         // list said the customer is at.
-        await continueInBank(phone, code, only.clientId);
+        await continueInBank(target, code, only.clientId);
+        clearPendingResumePhone();
         onResumed();
         return;
       }
@@ -193,7 +288,9 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
       // NO LIVE JOURNEY AT ALL. The plain continuation is asked, because it can report
       // the refusals the choice list cannot — a submitted application, an expired
       // window — and the customer needs to be told which.
-      await continueJourney(phone, code);
+      await continueJourney(target, code);
+      // The number has done its work. It is not held any longer than it needs to be.
+      clearPendingResumePhone();
       onResumed();
     } catch (caught) {
       // AN ALREADY-SUBMITTED APPLICATION IS NOT AN ERROR. It is a FACT about the
@@ -206,7 +303,7 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
       // has not failed at all: it is sitting with the bank.
       if (caught instanceof ApiError && caught.is('session.resume_already_submitted')) {
         // THE SERVER HAS SAID THE APPLICATION IS WITH THE BANK, AND THAT IS THE FACT
-        // THE SCREEN IS ABOUT. The STATUS IS NOT SHOWN.
+        // THE SCREEN IS ABOUT. THE STATUS IS NOT SHOWN.
         //
         // <p><strong>WHY THE STATUS IS NOT WHAT TURNS THE SCREEN ON.</strong> Gating the
         // thank-you on the status string meant that a server which named the code but
@@ -249,7 +346,8 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
 
     setError(null);
     try {
-      await continueInBank(phone, code, chosenBankId);
+      await continueInBank(target, code, chosenBankId);
+      clearPendingResumePhone();
       onResumed();
     } catch (caught) {
       if (caught instanceof ApiError && caught.is('session.resume_already_submitted')) {
@@ -269,12 +367,12 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
   //
   // <p><strong>WHY IT REPLACES THE FORM RATHER THAN SITTING ABOVE IT.</strong> The
   // form's only purpose is to open a journey, and this journey cannot be opened. A
-  // customer left staring at a phone field they may not use would keep typing into it.
+  // customer left staring at a code field they may not use would keep typing into it.
   //
   // <p><strong>AND WHY THERE IS NO STATUS ON IT.</strong> The server's status is the
   // bank's internal workflow — whether it is at the maker stage or the checker stage. The
-  // customer is told the bank has their application and will contact them, and that is
-  // the whole of what they need to know. Showing "PENDING_MAKER" would put the bank's
+  // customer is told the bank has their application and will contact them, and that is the
+  // whole of what they need to know. Showing "PENDING_MAKER" would put the bank's
   // staffing pipeline in front of a customer who has no business knowing it.
   //
   // <p><strong>AND WHY IT IS THE SAME COPY AS THE POST-SUBMIT THANK-YOU.</strong> A
@@ -293,8 +391,8 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm text-ink-600">{t('flow.resumeContinue.continueHint')}</p>
+    <div className="flex flex-col gap-4">
+      <h2 className="text-xl font-bold text-ink-900">{t('flow.resumeContinue.verifyTitle')}</h2>
 
       {bankChoices !== null && bankChoices.length > 0 ? (
         <BankChoiceList
@@ -307,20 +405,9 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
         />
       ) : null}
 
-      <div className="field">
-        <label className="field__label" htmlFor="continuePhone">
-          {t('common.phone')}
-        </label>
-        <input
-          id="continuePhone"
-          className="field__control"
-          type="tel"
-          inputMode="tel"
-          autoComplete="tel"
-          value={phone}
-          onChange={(event) => setPhone(event.target.value)}
-        />
-      </div>
+      <p className="text-sm text-ink-600">
+        {t('flow.resumeContinue.verifyHint', { length: numeral(6) })}
+      </p>
 
       <div className="field">
         <label className="field__label" htmlFor="continueCode">
@@ -338,32 +425,28 @@ function ContinueForm({ onResumed }: { onResumed: () => void }) {
         />
       </div>
 
-      {/*
-        THE CODE REQUEST. It is a button of its own, and it is always there — the
-        customer's code may not have arrived, or they may have cleared the screen.
-
-        <p><strong>WHY IT IS NOT THE RESUME BUTTON.</strong> The Resume button's job is to
-        pick the journey up, and it is the only button that does that. Folding the code
-        request into it would mean the button's meaning depended on whether a code
-        happened to be typed.
-      */}
-      <button
-        type="button"
-        className="btn btn--secondary btn--block"
-        disabled={isRequestingCode || phone.trim() === ''}
-        onClick={() => void askForCode()}
-      >
-        {codeSent ? t('flow.otp.resend') : t('flow.otp.send')}
-      </button>
-
       <button
         type="button"
         className="btn btn--primary btn--block"
         disabled={isContinuing || code.trim() === ''}
         onClick={() => void submit()}
       >
-        {t('flow.resumeContinue.continue')}
+        {t('flow.resumeContinue.verifyOtp')}
       </button>
+
+      {/*
+        THE WAY BACK TO THE NUMBER.
+
+        <p><strong>WHY IT IS A GHOST BUTTON AND NOT A LINK.</strong> A link navigates the
+        browser, and the number is held in memory — so a plain anchor would leave the
+        page, lose the number, and land on a screen with no number in it. A button runs
+        the app's own navigation, and the number survives the round trip.
+      */}
+      {onBack !== undefined ? (
+        <button type="button" className="btn btn--ghost btn--block" onClick={onBack}>
+          {t('flow.resumeContinue.backToPhone')}
+        </button>
+      ) : null}
 
       {error !== null ? (
         <p className="text-sm text-danger-700" role="alert">

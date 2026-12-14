@@ -7,10 +7,17 @@ import { RiskMatrixPage } from './RiskMatrixPage';
 /**
  * The risk matrix settings page's test.
  *
- * <p><strong>WHAT IS BEING PROVEN HERE.</strong> This page decides what makes a bank's
- * customers risky, so the properties that matter are:
+ * <p><strong>WHAT IS BEING PROVEN HERE.</strong>
  *
  * <ol>
+ *   <li><strong>THE PAGE OFFERS THE ADMIN EXACTLY WHAT THEY MAY CHANGE, AND NOTHING
+ *       ELSE.</strong> The categories and the answers are the platform's; the numbers are
+ *       the admin's. So the page must show no way to add, rename or remove an answer, and
+ *       no way to rename a category. A control that let an admin change the platform's
+ *       vocabulary here would be a second place where that vocabulary lives.</li>
+ *   <li><strong>THE PAGE CARRIES NO EXPLANATIONS.</strong> The page is the categories and
+ *       their scoring configuration. A page that still carries the intro, the notes and
+ *       the paragraphs is not the simplified page.</li>
  *   <li><strong>THE WEIGHTS MUST ADD UP TO ONE, AND THE PAGE SAYS SO BEFORE THE SERVER
  *       DOES.</strong> A matrix whose weights add up to 0.9 is not a matrix with a
  *       slightly-off weight — it is a matrix that scores every customer against a
@@ -18,9 +25,9 @@ import { RiskMatrixPage } from './RiskMatrixPage';
  *   <li><strong>THE BANDS MUST RUN IN ORDER AND MUST NOT OVERLAP.</strong> The three
  *       grades partition the score; a band that overlaps another means a score falls in
  *       two bands at once.</li>
- *   <li><strong>THE WHOLE MATRIX GOES ON EVERY SAVE.</strong> A matrix is a set of rules
- *       that only mean anything together, so the request is the whole thing and not a
- *       patch.</li>
+ *   <li><strong>THE WHOLE MATRIX GOES ON EVERY SAVE, WITH THE ADMIN'S EDITS IN IT.</strong>
+ *       A matrix is a set of rules that only mean anything together, so the request is
+ *       the whole thing and not a patch.</li>
  *   <li><strong>AND THE SERVER'S REFUSALS ARE SHOWN IN THE PAGE'S OWN LANGUAGE.</strong>
  *       The server's sentences are in English; the page's are not.</li>
  * </ol>
@@ -81,6 +88,11 @@ function bodyOf(call: { init?: RequestInit }): Record<string, unknown> {
  * <p><strong>THE WEIGHTS ADD UP TO ONE, SO THE PAGE STARTS IN A SAVEABLE STATE.</strong>
  * A fixture whose weights were wrong would make every test about the save button a test
  * about the wrong thing.
+ *
+ * <p><strong>AND IT CARRIES BOTH KINDS OF FACTOR.</strong> {@code PROFESSION} and
+ * {@code INCOME} are questions the customer answers; {@code ACCOUNT_TYPE} is one the
+ * platform derives. A fixture with only customer-answered factors could not tell a
+ * requirement line that works from one that always prints the same two words.
  */
 const A_MATRIX = {
   version: 1,
@@ -89,7 +101,7 @@ const A_MATRIX = {
     {
       code: 'PROFESSION',
       label: 'Profession',
-      weight: 0.6,
+      weight: 0.4,
       missingPoints: 0,
       values: [
         { code: 'TEACHER', label: 'Teacher', points: 20, missing: false },
@@ -100,10 +112,20 @@ const A_MATRIX = {
     {
       code: 'INCOME',
       label: 'Monthly income',
-      weight: 0.4,
+      weight: 0.35,
       missingPoints: 0,
       values: [
         { code: 'LOW', label: 'Below 25,000', points: 10, missing: false },
+        { code: 'MISSING', label: 'Not collected', points: 0, missing: true },
+      ],
+    },
+    {
+      code: 'ACCOUNT_TYPE',
+      label: 'Account type',
+      weight: 0.25,
+      missingPoints: 0,
+      values: [
+        { code: 'SAVINGS', label: 'Savings', points: 5, missing: false },
         { code: 'MISSING', label: 'Not collected', points: 0, missing: true },
       ],
     },
@@ -141,7 +163,7 @@ async function connect(): Promise<void> {
     expect(globalThis.fetch).toHaveBeenCalled();
   });
   await waitFor(() => {
-    expect(document.body.textContent ?? '').toContain('PROFESSION');
+    expect(document.body.textContent ?? '').toContain('Profession');
   });
 }
 
@@ -195,11 +217,202 @@ describe('the risk matrix settings page', () => {
     expect(text).toContain('Teacher');
     expect(text).toContain('Business owner');
     expect(text).toContain('Monthly income');
+    expect(text).toContain('Account type');
 
-    // AND THE "NOT COLLECTED" ANSWER IS SHOWN AS WHAT IT IS. It is not the same as an
-    // answer worth zero points — it is the absence, and the admin has to see that they
-    // are being asked to price an absence.
+    // AND THE "NOT COLLECTED" ANSWER IS SHOWN AS WHAT IT IS — it is the answer the
+    // matrix carries for a question that was never asked, and the admin has to see it.
     expect(text).toContain('Not collected');
+  });
+
+  it('offers NO way to add, rename or remove an answer', async () => {
+    renderPage();
+    await connect();
+
+    await waitFor(() => {
+      expect(document.body.textContent ?? '').toContain('Profession');
+    });
+
+    const text = document.body.textContent ?? '';
+
+    // THE ANSWERS ARE THE PLATFORM'S. The page must not offer to change their number,
+    // their order or whether they are offered at all — only their points.
+    expect(text).not.toContain('Add an answer');
+    expect(text).not.toContain('Add this answer');
+    expect(text).not.toContain('Stop offering this');
+    expect(text).not.toContain('Not offered');
+    expect(text).not.toContain('Save points');
+
+    // NO REORDERING EITHER. There is no up or down control on any answer.
+    expect(text).not.toContain('Move Teacher up');
+    expect(text).not.toContain('Move Teacher down');
+
+    // AND NO BUTTON AT ALL beyond the page's own two — save and reset.
+    const buttons = screen.getAllByRole('button').map((button) => button.textContent ?? '');
+    expect(buttons).toEqual(['Save the matrix', 'Reset to the default']);
+  });
+
+  it('shows no explanations — the page is the configuration and nothing else', async () => {
+    renderPage();
+    await connect();
+
+    await waitFor(() => {
+      expect(document.body.textContent ?? '').toContain('Profession');
+    });
+
+    const text = document.body.textContent ?? '';
+
+    // THE INTRO, THE VERSION LINE, THE MISSING-POINTS NOTE, THE THRESHOLDS INTRO, THE
+    // SAVE NOTE AND THE WEIGHTS PARAGRAPH ARE ALL GONE.
+    expect(text).not.toContain('These are the rules your customers are judged by');
+    expect(text).not.toContain('You are editing version');
+    expect(text).not.toContain('What this factor is worth when the question was not asked');
+    expect(text).not.toContain('The score is divided between the levels');
+    expect(text).not.toContain('Applications you have already received keep the score');
+    expect(text).not.toContain('A matrix whose weights do not add up to one');
+  });
+
+  it('says, for each category, whether the customer answers it or the platform derives it', async () => {
+    renderPage();
+    await connect();
+
+    await waitFor(() => {
+      expect(document.body.textContent ?? '').toContain('Profession');
+    });
+
+    const text = document.body.textContent ?? '';
+
+    // THE CUSTOMER-ANSWERED CATEGORIES.
+    expect(text).toContain('Requirement: answered by the customer');
+
+    // AND THE DERIVED ONE. The platform observes the account type, so the customer is
+    // never asked it — and the page says so.
+    expect(text).toContain('Requirement: derived by the platform');
+  });
+
+  it('does NOT let the category name be edited', async () => {
+    renderPage();
+    await connect();
+
+    await waitFor(() => {
+      expect(document.body.textContent ?? '').toContain('Profession');
+    });
+
+    // THE CATEGORY NAME IS THE PLATFORM'S. There is NO FREE-TEXT INPUT ANYWHERE ON THE
+    // PAGE — every input is a number — so there is nowhere for a name to be typed. This
+    // is the assertion with teeth: a future edit that added a label input would add a
+    // textbox, and this would fail.
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+
+    // AND EVERY INPUT IS ONE OF THE FOUR NUMBERS THE ADMIN OWNS: the weights, the
+    // missing points, the answer points and the band floors.
+    const numbers = screen.getAllByRole('spinbutton');
+    expect(numbers.length).toBeGreaterThan(0);
+    for (const input of numbers) {
+      expect(input).toHaveAttribute('type', 'number');
+    }
+
+    // AND THE NAME IS SHOWN AS TEXT.
+    expect(document.body.textContent ?? '').toContain('Profession');
+    expect(document.body.textContent ?? '').toContain('Account type');
+  });
+
+  it('saves a changed weight, and shows the weight the server holds afterwards', async () => {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        // THE SERVER'S ANSWER CARRIES THE SAVED MATRIX BACK — the round trip.
+        const body = JSON.parse(String(init?.body)) as {
+          factors: { code: string; weight: number }[];
+        };
+        return envelope({
+          ...A_MATRIX,
+          version: 2,
+          factors: A_MATRIX.factors.map((factor) => {
+            const edited = body.factors.find((sent) => sent.code === factor.code);
+            return edited === undefined ? factor : { ...factor, weight: edited.weight };
+          }),
+        });
+      }
+      return envelope(A_MATRIX);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() => {
+      expect(document.body.textContent ?? '').toContain('Profession');
+    });
+
+    // THE ADMIN CHANGES THE WEIGHT. The share has to come from somewhere, so the other
+    // weight moves the other way and the total stays at one — which is what the page
+    // demands before it will save.
+    fireEvent.change(weightInput('PROFESSION'), { target: { value: '0.5' } });
+    fireEvent.change(weightInput('INCOME'), { target: { value: '0.25' } });
+
+    await waitFor(() => {
+      expect(weightInput('PROFESSION')).toHaveValue(0.5);
+    });
+
+    expect(document.body.textContent ?? '').toContain('The weights add up to 1.00');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save the matrix' }));
+
+    await waitFor(() => {
+      expect(callsOf(fetchMock).filter((call) => call.init?.method === 'PUT')).toHaveLength(1);
+    });
+
+    // THE NEW WEIGHT GOES IN THE BODY.
+    const put = callsOf(fetchMock).find((call) => call.init?.method === 'PUT');
+    const body = bodyOf(put!);
+    const factors = body.factors as { code: string; weight: number }[];
+    expect(factors.find((factor) => factor.code === 'PROFESSION')?.weight).toBe(0.5);
+    expect(factors.find((factor) => factor.code === 'INCOME')?.weight).toBe(0.25);
+
+    // AND THE PAGE NOW SHOWS WHAT THE SERVER HOLDS — the round trip. The saved matrix
+    // came back at version 2, and the input carries the weight the server sent.
+    await waitFor(() => {
+      expect(weightInput('PROFESSION')).toHaveValue(0.5);
+    });
+    expect(weightInput('INCOME')).toHaveValue(0.25);
+    expect(document.body.textContent ?? '').toContain('The risk matrix was saved');
+  });
+
+  it('saves an answer\'s points', async () => {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        return envelope(A_MATRIX);
+      }
+      return envelope(A_MATRIX);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() => {
+      expect(document.body.textContent ?? '').toContain('Profession');
+    });
+
+    // THE ADMIN REPRICES AN ANSWER.
+    fireEvent.change(pointsInput('Business owner'), { target: { value: '55' } });
+
+    await waitFor(() => {
+      expect(pointsInput('Business owner')).toHaveValue(55);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save the matrix' }));
+
+    await waitFor(() => {
+      expect(callsOf(fetchMock).filter((call) => call.init?.method === 'PUT')).toHaveLength(1);
+    });
+
+    const put = callsOf(fetchMock).find((call) => call.init?.method === 'PUT');
+    const body = bodyOf(put!);
+
+    // THE NEW POINTS ARE IN THE MATRIX THAT GOES UP.
+    const factors = body.factors as { code: string; values: { code: string; points: number }[] }[];
+    const profession = factors.find((factor) => factor.code === 'PROFESSION');
+    expect(profession?.values.find((value) => value.code === 'BUSINESS')?.points).toBe(55);
   });
 
   it('shows the weight total, and refuses to save when the weights do not add up', async () => {
@@ -217,13 +430,13 @@ describe('the risk matrix settings page', () => {
     // took from the other factors.
     expect(document.body.textContent ?? '').toContain('The weights add up to 1.00');
 
-    // AND NOW THE BREAK: a weight that does not add up. The save button goes dead and
-    // the page says why — BEFORE the server is asked, so the admin is not told they
-    // were wrong for a rounding artefact.
+    // AND NOW THE BREAK: a weight that does not add up. The save button goes dead
+    // BEFORE the server is asked, so the admin is not told they were wrong for a
+    // rounding artefact.
     fireEvent.change(weightInput('PROFESSION'), { target: { value: '0.5' } });
 
     await waitFor(() => {
-      expect(document.body.textContent ?? '').toContain('The weights must add up to 1.00');
+      expect(document.body.textContent ?? '').toContain('The weights add up to 1.10');
     });
 
     const save = screen.getByRole('button', { name: 'Save the matrix' });
@@ -295,10 +508,11 @@ describe('the risk matrix settings page', () => {
 
     // AND THE FACTORS THE ADMIN DID NOT TOUCH ARE STILL THERE.
     expect(factors.find((factor) => factor.code === 'INCOME')).toBeDefined();
+    expect(factors.find((factor) => factor.code === 'ACCOUNT_TYPE')).toBeDefined();
     expect(body.thresholds).toHaveLength(3);
   });
 
-  it('confirms a successful save and says what it does NOT change', async () => {
+  it('confirms a successful save', async () => {
     const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
       if (init?.method === 'PUT') {
         return envelope(A_MATRIX);
@@ -320,12 +534,6 @@ describe('the risk matrix settings page', () => {
     await waitFor(() => {
       expect(document.body.textContent ?? '').toContain('The risk matrix was saved');
     });
-
-    // AND THE ADMIN IS TOLD THAT THE CASES THEY ALREADY HAVE KEEP THEIR SCORE. An
-    // admin who thought they were re-writing history would be badly misled.
-    expect(document.body.textContent ?? '').toContain(
-      'Applications you have already received keep the score they were given',
-    );
   });
 
   it('shows the server\'s refusal in the page\'s own language', async () => {
@@ -460,6 +668,24 @@ describe('the risk matrix settings page', () => {
     );
     expect(headers.every((sent) => sent['X-API-Key'] === undefined)).toBe(true);
     expect(headers.every((sent) => sent.Authorization === 'Bearer staff-jwt')).toBe(true);
+  });
+
+  it('never calls the options routes — the page has one surface, not two', async () => {
+    const fetchMock = vi.fn(async () => envelope(A_MATRIX));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() => {
+      expect(document.body.textContent ?? '').toContain('Profession');
+    });
+
+    // THE WHOLE MATRIX IS THE ONLY WRITER. A second surface editing the same numbers is
+    // the confusion this page no longer has — so it must not reach for the options
+    // routes at all.
+    const urls = callsOf(fetchMock).map((call) => call.url);
+    expect(urls.some((url) => url.includes('/risk-matrix/options'))).toBe(false);
   });
 
   it('renders in Bangla', async () => {

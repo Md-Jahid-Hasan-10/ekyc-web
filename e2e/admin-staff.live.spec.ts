@@ -110,6 +110,28 @@ test.describe('the live staff hiring', () => {
       .fill(`live.two.${stamp}@demobank.bd`);
     await page.getByLabel(/ভূমিকা|^Role/i).last().selectOption('CHECKER');
 
+    // AND THE BRANCH ON EACH. A maker is hired AT a branch — the API refuses one that
+    // names none — so the row's branch select is REQUIRED. An unfilled required select
+    // makes the browser refuse to submit, and the request never leaves the page: the
+    // wait below then times out on a request that was never made.
+    //
+    // THE BRANCH IS TAKEN FROM THE FIRST OPEN ONE THE PAGE OFFERS, so the proof does
+    // not depend on a branch code that a rename would change.
+    const branchOptions = await page
+      .getByLabel(/শাখা|^Branch/i)
+      .last()
+      .locator('option')
+      .evaluateAll((options) =>
+        options
+          .map((option) => (option as HTMLOptionElement).value)
+          .filter((value) => value !== ''),
+      );
+    expect(branchOptions.length).toBeGreaterThan(0);
+
+    const branchSelects = page.getByLabel(/শাখা|^Branch/i);
+    await branchSelects.nth(0).selectOption(branchOptions[0]);
+    await branchSelects.nth(1).selectOption(branchOptions[0]);
+
     // THE REQUEST IS ONE, CARRYING BOTH ROWS.
     const bulkCalls: unknown[] = [];
     page.on('request', (request) => {
@@ -128,8 +150,8 @@ test.describe('the live staff hiring', () => {
     expect(bulkCalls.length).toBe(1);
     expect(bulkCalls[0]).toEqual({
       invitations: [
-        { email: `live.one.${stamp}@demobank.bd`, role: 'MAKER' },
-        { email: `live.two.${stamp}@demobank.bd`, role: 'CHECKER' },
+        { email: `live.one.${stamp}@demobank.bd`, role: 'MAKER', branchCode: branchOptions[0] },
+        { email: `live.two.${stamp}@demobank.bd`, role: 'CHECKER', branchCode: branchOptions[0] },
       ],
     });
 

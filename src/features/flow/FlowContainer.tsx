@@ -5,7 +5,7 @@ import { useFlowStore } from '@/stores/flowStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useTranslation } from '@/i18n';
 import { isConnectionError } from '@/api/connectionError';
-import { ResumePanel } from './ResumePanel';
+import { ResumePhoneStep } from './ResumeSteps';
 import { stepComponentFor } from './stepRegistry';
 import { SubmitStep } from './SubmitStep';
 import { postStatusToParent, type FlowStatus } from './parentMessaging';
@@ -224,8 +224,23 @@ export function FlowContainer() {
 
   // The session is gone. The customer resumes — they are NOT sent to a login page they
   // have no credentials for. That dead end is a failed customer.
+  //
+  // <p><strong>WHY IT IS THE PHONE SCREEN AND NOT THE WHOLE PANEL.</strong> The resume
+  // path is two screens — the number, then the code — and the code is asked for on
+  // {@code /resume/verify}. So the expired-session case sends the customer to the same
+  // first screen the resume page shows, and the second screen is reached the same way
+  // from both: by the route. The customer who was mid-journey and the customer who
+  // cancelled are on the same path, and they see the same screens.
   if (needsResume) {
-    return <ResumePanel onResumed={() => void refresh()} />;
+    return (
+      <section className="mx-auto flex w-full max-w-lg flex-col gap-5">
+        <ResumePhoneStep
+          onCodeSent={() => {
+            navigate('/resume/verify');
+          }}
+        />
+      </section>
+    );
   }
 
   /*

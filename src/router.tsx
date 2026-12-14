@@ -49,6 +49,12 @@ const FlowContainer = lazy(() => import('@/features/flow/FlowContainer'));
 const ResumePage = lazy(() => import('@/features/flow/ResumePage'));
 
 /**
+ * The resume verification page — the second screen of the resume path, where the
+ * customer types the code that was sent to their number.
+ */
+const ResumeVerifyPage = lazy(() => import('@/features/flow/ResumeVerifyPage'));
+
+/**
  * The staff reviewer app. Lazy, and never loaded by a customer.
  */
 const ReviewLayout = lazy(() => import('@/features/review/ReviewLayout'));
@@ -208,6 +214,26 @@ export const routes: RouteObject[] = [
         element: (
           <Suspense fallback={<RouteFallback />}>
             <ResumePage />
+          </Suspense>
+        ),
+      },
+      {
+        // THE RESUME VERIFICATION PAGE — the second screen of the resume path.
+        //
+        // <p><strong>WHY IT IS ITS OWN ROUTE AND NOT A STEP INSIDE THE RESUME PAGE.</strong>
+        // The customer gives their number on one screen and types the code on the next.
+        // Two screens, two URLs, and the browser's Back button then means what a customer
+        // expects: Back from the code screen returns to the number screen, where they can
+        // correct a mistyped number without hunting for a control.
+        //
+        // <p><strong>AND WHY IT IS NOT A CHILD OF {@code resume}.</strong> A child route
+        // would render inside the parent's outlet — and the parent has no outlet; it is a
+        // page. A child of a page is a page with no place to draw, and the blank screen
+        // that follows is the same shape as the bug the admin console's splat once had.
+        path: 'resume/verify',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <ResumeVerifyPage />
           </Suspense>
         ),
       },
