@@ -696,9 +696,24 @@ export const en: MessageTree = {
       steps they already completed not asked again.
     */
     resumeContinue: {
-      continue: 'Resume application',
-      continueHint:
-        'Enter the mobile number you used. We will send a code, and you can pick your application up where you left it.',
+      /*
+        THE TWO SCREENS OF THE RESUME PATH.
+
+        <p><strong>WHY THERE ARE TWO AND NOT ONE FORM WITH BOTH FIELDS.</strong> The code
+        does not exist until the platform has sent it, and the platform sends it only when
+        the customer gives the number. So the number comes first, on its own screen, and
+        the code is asked for on the next one — a single form with both fields would let a
+        customer type a code nobody sent them, and then refuse it and tell them it was
+        wrong, when the real problem was that it had never been sent.
+      */
+      phoneTitle: 'Enter your mobile number',
+      phoneHint:
+        'We will send a verification code to this number so you can pick your application up where you left it.',
+      sendOtp: 'Send OTP',
+      verifyTitle: 'Enter the verification code',
+      verifyHint: 'We sent a {length}-digit code to your mobile number. Enter it below.',
+      verifyOtp: 'Verify OTP',
+      backToPhone: 'Use a different number',
     },
     stepUnknown: 'This step is not available yet. Please contact the branch.',
     /*

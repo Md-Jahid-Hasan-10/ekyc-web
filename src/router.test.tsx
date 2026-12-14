@@ -122,6 +122,31 @@ describe('the landing map and the router', () => {
   });
 });
 
+describe('the resume path is two pages', () => {
+  it('opens the NUMBER screen at a PAGE', () => {
+    expectOpensAPage('/resume');
+  });
+
+  it('opens the CODE screen at a PAGE', () => {
+    // THE SAME RULE. A route that renders a LAYOUT with an empty outlet is a page that
+    // looks alive and shows nothing — and the resume path's second screen is exactly
+    // where a customer would notice, because they have just asked for a code and are
+    // waiting for the field to type it into.
+    expectOpensAPage('/resume/verify');
+  });
+
+  it('does NOT swallow the CODE screen into the NUMBER screen', () => {
+    // THE TRAP. "/resume/verify" is a CHILD path of "/resume", and a router that
+    // matched the parent's own element for it would render the NUMBER screen again —
+    // a customer who asked for a code would be shown the number field, and the code
+    // they were sent would have nowhere to go.
+    const chain = match('/resume/verify');
+    const leaf = chain[chain.length - 1];
+
+    expect(leaf?.route.path).toBe('resume/verify');
+  });
+});
+
 describe('the review route is gated on the reviewers alone', () => {
   /**
    * The roles the review route's own guard admits.

@@ -682,9 +682,24 @@ export const bn: MessageTree = {
       steps they already completed not asked again.
     */
     resumeContinue: {
-      continue: 'আবেদন চালিয়ে যান',
-      continueHint:
-        'আগে ব্যবহৃত মোবাইল নম্বরটি দিন। আমরা একটি কোড পাঠাব, তারপর আপনি যেখানে ছিলেন সেখান থেকেই আবেদনটি চালিয়ে যেতে পারবেন।',
+      /*
+        THE TWO SCREENS OF THE RESUME PATH.
+
+        <p><strong>WHY THERE ARE TWO AND NOT ONE FORM WITH BOTH FIELDS.</strong> The code
+        does not exist until the platform has sent it, and the platform sends it only when
+        the customer gives the number. So the number comes first, on its own screen, and
+        the code is asked for on the next one — a single form with both fields would let a
+        customer type a code nobody sent them, and then refuse it and tell them it was
+        wrong, when the real problem was that it had never been sent.
+      */
+      phoneTitle: 'আপনার মোবাইল নম্বর দিন',
+      phoneHint:
+        'আপনি যেখানে ছিলেন সেখান থেকেই আবেদনটি চালিয়ে যেতে পারবেন, তার জন্য আমরা এই নম্বরে একটি যাচাইকরণ কোড পাঠাব।',
+      sendOtp: 'OTP পাঠান',
+      verifyTitle: 'যাচাইকরণ কোড দিন',
+      verifyHint: 'আমরা আপনার মোবাইল নম্বরে {length} সংখ্যার একটি কোড পাঠিয়েছি। নিচে সেটি দিন।',
+      verifyOtp: 'OTP যাচাই করুন',
+      backToPhone: 'অন্য নম্বর ব্যবহার করুন',
     },
     stepUnknown: 'এই ধাপটি এখনো উপলব্ধ নয়। শাখায় যোগাযোগ করুন।',
     /*
