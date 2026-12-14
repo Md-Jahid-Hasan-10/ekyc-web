@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from '@/i18n';
 import { createKycSession, type CreatedSessionLink } from '@/features/admin/adminApi';
+import { listBranches } from '@/features/admin/branchesApi';
 import { ErrorNotice } from '@/components/ErrorNotice';
 
 /**
@@ -65,6 +66,35 @@ export function StartSessionPage() {
   });
 
   /**
+   * The bank's own branches, read to answer ONE question: can this bank offer a
+   * customer a branch at all?
+   *
+   * <p><strong>THE BRANCH LIST IS READ HERE BECAUSE THE CUSTOMER WILL ASK FOR A
+   * BRANCH.</strong> The customer's journey asks which district and which thana, so a
+   * bank whose every branch is closed or has no place cannot offer one — and the
+   * administrator is about to hand a customer a link that will run into that. Telling
+   * them here, before the link is made, is the difference between a fixable minute and a
+   * support ticket.
+   *
+   * <p><strong>AND THE ANSWER IS NOT "HAS THE BANK ANY BRANCHES".</strong> It is "has the
+   * bank any branch the customer can actually be offered" — so a branch with no district
+   * and no thana does not count, because it is in no cascade and cannot be picked.
+   */
+  const branches = useQuery({
+    queryKey: ['tenant', 'branches'],
+    queryFn: () => listBranches(),
+  });
+
+  const hasOfferableBranch = (branches.data ?? []).some(
+    (branch) =>
+      branch.status === 'ACTIVE' &&
+      branch.districtCode !== null &&
+      branch.districtCode !== '' &&
+      branch.thanaCode !== null &&
+      branch.thanaCode !== '',
+  );
+
+  /**
    * Whether the link has been copied.
    *
    * <p><strong>IT RESETS ITSELF AFTER A MOMENT.</strong> A "Copied" label that never goes
@@ -95,6 +125,24 @@ export function StartSessionPage() {
     <div className="mt-6 flex flex-col gap-6">
       {create.error ? (
         <ErrorNotice error={create.error} title={t('admin.startSession.createFailed')} />
+      ) : null}
+
+      {/*
+        THE BANK HAS NO BRANCH THE CUSTOMER CAN PICK, AND THE ADMINISTRATOR IS TOLD
+        BEFORE THE LINK IS MADE.
+
+        The button is not disabled — the administrator may still want a link, and the
+        journey's own steps decide what the customer is asked. But the link is about
+        to be handed to a real person, and the one thing that will stop them is the
+        branch step. So the message is here, where the link is made.
+      */}
+      {branches.isSuccess && !hasOfferableBranch ? (
+        <div className="notice notice--warning" role="status">
+          <div className="flex-1">
+            <p className="notice__title">{t('admin.branches.noOfferableTitle')}</p>
+            <p className="notice__body">{t('admin.startSession.noBranchWarning')}</p>
+          </div>
+        </div>
       ) : null}
 
       <section className="card">

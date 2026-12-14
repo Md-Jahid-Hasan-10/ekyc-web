@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { I18nProvider } from '@/i18n';
 import { StartSessionPage } from './StartSessionPage';
 import * as adminApi from './adminApi';
+import * as branchesApi from './branchesApi';
 import { ApiError } from '@/api/client';
 
 /**
@@ -194,5 +195,60 @@ describe('the Start session page', () => {
     expect(
       screen.getByText('Send this link to the customer. It works for one customer.'),
     ).toBeInTheDocument();
+  });
+
+  it('BREAK: the administrator is told when the bank has NO branch the customer can pick', async () => {
+    // THE BRANCH WITH NO PLACE IS NOT COUNTED. The customer is asked which district and
+    // which thana, so a branch in neither cannot be offered — and the administrator is
+    // about to hand out a link that will run into exactly that.
+    vi.spyOn(branchesApi, 'listBranches').mockResolvedValue([
+      {
+        code: 'BRANCH-001',
+        name: 'ঢাকা প্রধান শাখা',
+        nameEn: null,
+        district: 'ঢাকা',
+        districtCode: null,
+        thana: null,
+        thanaCode: null,
+        address: null,
+        status: 'ACTIVE',
+        createdAt: '2026-12-01T00:00:00Z',
+        updatedAt: '2026-12-01T00:00:00Z',
+      },
+    ]);
+    renderPage();
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Add at least one branch before starting customer sessions\./),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it('BREAK: the warning is NOT shown when the bank HAS a branch the customer can pick', async () => {
+    vi.spyOn(branchesApi, 'listBranches').mockResolvedValue([
+      {
+        code: 'BRANCH-001',
+        name: 'ঢাকা প্রধান শাখা',
+        nameEn: null,
+        district: 'ঢাকা',
+        districtCode: 'D01',
+        thana: 'ধানমন্ডি',
+        thanaCode: 'D01-0007',
+        address: null,
+        status: 'ACTIVE',
+        createdAt: '2026-12-01T00:00:00Z',
+        updatedAt: '2026-12-01T00:00:00Z',
+      },
+    ]);
+    renderPage();
+
+    await waitFor(() => {
+      expect(branchesApi.listBranches).toHaveBeenCalled();
+    });
+
+    expect(
+      screen.queryByText(/Add at least one branch before starting customer sessions\./),
+    ).toBeNull();
   });
 });

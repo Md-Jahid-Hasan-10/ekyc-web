@@ -188,6 +188,54 @@ export const en: MessageTree = {
     },
 
     /*
+     * THE THREE DROPDOWNS' OWN ANSWERS, IN ENGLISH.
+     *
+     * <p><strong>WHY THE CUSTOMER'S THREE QUESTIONS NEED THEIR OWN ANSWERS HERE.</strong>
+     * The bank edits its risk matrix in the console, and the option's LABEL there is the
+     * one the reviewer reads. The customer answers the same question on their phone, and
+     * the platform's own wording for an answer is the one that reads like a bank form.
+     *
+     * <p><strong>AND THE OPTION'S CODE IS THE KEY, NOT ITS TEXT.</strong> A bank may
+     * rename an option, and the platform must not show a stale name for an answer the
+     * bank has changed — so the customer's label is looked up by the option's CODE, and
+     * the bank's own label is what the customer sees when the code is not one the
+     * platform knows. The bank's text is never lost; it is the fallback.
+     */
+    riskOptions: {
+      profession: {
+        SALARIED_PRIVATE: 'Salaried (private)',
+        GOVERNMENT_SERVICE: 'Government service',
+        BUSINESS_OWNER: 'Business owner',
+        SELF_EMPLOYED_FREELANCER: 'Self-employed / Freelancer',
+        PROFESSIONAL: 'Professional (doctor, engineer, lawyer)',
+        STUDENT: 'Student',
+        HOMEMAKER: 'Homemaker',
+        FARMER: 'Farmer',
+        RETIRED: 'Retired',
+        POLITICIAN_SPO: 'Politician / senior public official',
+        UNEMPLOYED: 'Unemployed',
+        OTHER: 'Other',
+      },
+      monthlyIncome: {
+        BELOW_25K: 'Below 25,000',
+        BETWEEN_25K_50K: '25,000 to 50,000',
+        BETWEEN_50K_100K: '50,001 to 100,000',
+        BETWEEN_100K_200K: '100,001 to 200,000',
+        ABOVE_200K: 'Above 200,000',
+      },
+      sourceOfFunds: {
+        SALARY: 'Salary',
+        BUSINESS_INCOME: 'Business income',
+        REMITTANCE: 'Remittance',
+        SAVINGS: 'Savings',
+        INVESTMENT: 'Investment',
+        INHERITANCE_OR_GIFT: 'Inheritance or gift',
+        AGRICULTURE: 'Agriculture',
+        OTHER: 'Other',
+      },
+    },
+
+    /*
      * THE REVIEWER'S STRINGS (task 9.12).
      *
      * <p><strong>WHY THE REVIEWER'S COPY IS IN THE SAME CATALOGUE AS THE CUSTOMER'S.</strong>
@@ -241,6 +289,8 @@ export const en: MessageTree = {
       customerReference: 'Customer reference',
       status: 'Status',
       branch: 'Branch',
+      branchDistrict: 'District',
+      branchThana: 'Thana',
       phone: 'Phone',
       email: 'Email',
       submitted: 'Submitted',
@@ -478,6 +528,14 @@ export const en: MessageTree = {
       copy: 'Copy link',
       copied: 'Copied',
       open: 'Open in new tab',
+      /*
+       * THE CUSTOMER WILL BE ASKED FOR A BRANCH, AND THIS BANK HAS NONE TO OFFER.
+       *
+       * The link is about to be handed to a real person, and the one thing that will
+       * stop them is the branch step. So the message is here, where the link is made.
+       */
+      noBranchWarning:
+        'Add at least one branch before starting customer sessions. A customer is asked which district and which thana they are in, and a branch with no district and no thana cannot be offered.',
     },
 
     tenants: {
@@ -736,6 +794,61 @@ export const en: MessageTree = {
         'The code cannot be changed once the branch exists — the applications already filed under it are named by it.',
       formIntro:
         'The code is what the customer chooses the branch by, so it must be short and readable.',
+      /*
+       * THE SEARCH AND THE FILTER.
+       *
+       * A bank's branch list grows, and an administrator who knows the branch as
+       * "Dhanmondi" or as "BR-003" is looking for the same branch. The filter offers
+       * only the districts this bank has a branch in — a district with no branch of
+       * this bank would show an empty table, which reads as "this bank has no
+       * branches" and is the opposite of the truth.
+       */
+      search: 'Search branches',
+      filterByDistrict: 'Filter by district',
+      allDistricts: 'Every district',
+      noMatches: 'No branch matches that search.',
+      /*
+       * THE THANA, WHICH IS THE DISTRICT'S OWN THANAS.
+       */
+      thana: 'Thana',
+      chooseDistrict: 'Choose a district',
+      chooseThana: 'Choose a thana',
+      chooseDistrictFirst: 'Choose a district first',
+      /*
+       * WHERE THE BRANCH IS, IN WORDS A CUSTOMER CAN USE.
+       */
+      address: 'Address',
+      addressNote:
+        'Optional. Shown to the customer so they can check they are going to the right place.',
+      /*
+       * THE LEGACY BRANCHES, AND WHY THEY ARE MARKED.
+       *
+       * They were seeded before the platform knew about thanas, so they are in no
+       * district and no thana — and the customer, who is asked which district and
+       * which thana, cannot be offered them at all. They stay in the table because
+       * the applications already filed under them still name them.
+       */
+      setLocation: 'Set district and thana',
+      /*
+       * THE BANK HAS NOTHING THE CUSTOMER CAN CHOOSE.
+       *
+       * Every branch is either closed or has no place, so the customer reaches the
+       * branch step and finds an empty picker. The administrator has to know that
+       * here, not from a customer's complaint.
+       */
+      noOfferableTitle: 'No branch can be offered to customers yet',
+      noOfferableBody:
+        'Customers are asked which district and which thana they are in, so a branch with no district and no thana cannot be offered at all. Edit each branch and give it a district and a thana, or add a new branch.',
+      /*
+       * THE TWO PLACEMENT REFUSALS.
+       *
+       * Both are the administrator's own doing and both need a sentence that says
+       * what to do next, rather than the server's English.
+       */
+      thanaNotInDistrict:
+        'That thana is not in the district you chose. Pick a thana from the district, or change the district.',
+      duplicateName:
+        'This bank already has a branch with that name in that thana. Choose another name, or another thana.',
     },
 
     /*
@@ -957,6 +1070,8 @@ export const en: MessageTree = {
       required: 'This must be filled in.',
       invalid: 'This is not in the right form. Please check it.',
       sameAsPresentApplied: 'Your permanent address is the same as your present address.',
+      stepUnavailable:
+        'This step is not available right now. Please go back and try again, or contact your bank.',
       customerInformation: {
         description:
           'Tell us about yourself. We have filled in what we read from your identity card — please check it and correct anything that is wrong.',
@@ -996,8 +1111,7 @@ export const en: MessageTree = {
           'A nominee under 18 needs a guardian named. Please fill in the guardian details.',
       },
       serviceEnrollment: {
-        description:
-          'Choose the services you want on the account, and accept the terms and conditions.',
+        description: 'Choose the services you want on this account.',
       },
     },
     nid: {
@@ -1148,6 +1262,36 @@ export const en: MessageTree = {
       search: 'Search for a branch',
       required: 'Please choose a branch.',
       noResults: 'No branch was found under that name. Please try another name.',
+      noBranches: 'This bank has no branches available yet. Please contact the bank.',
+      noBranchAssigned:
+        'The bank has not told us which branch to use yet. Please contact the bank.',
+      /*
+       * THE THREE QUESTIONS.
+       *
+       * A branch is a PLACE, and a place is a district and a thana. The customer is
+       * asked where they are, then which thana, then which branch — so every answer
+       * leads to another, and the customer is never shown a branch they have to
+       * recognise.
+       */
+      district: 'District',
+      districtRequired: 'Please choose your district.',
+      chooseDistrict: 'Choose your district',
+      chooseDistrictFirst: 'Choose a district first',
+      thana: 'Thana',
+      thanaRequired: 'Please choose your thana.',
+      chooseThana: 'Choose your thana',
+      chooseThanaFirst: 'Choose a district and a thana first.',
+      branch: 'Branch',
+      /*
+       * THE SAVED BRANCH IS GONE.
+       *
+       * The bank closed it, or moved it, since the customer chose it. Their answer is
+       * still what the platform holds until they make a new one — but it cannot be
+       * submitted, because the bank no longer takes applications there.
+       */
+      savedBranchGoneTitle: 'The branch you chose is no longer available',
+      savedBranchGoneBody:
+        'This bank does not take applications at that branch any more. Please choose another one.',
     },
     submit: {
       title: 'Submit your details',

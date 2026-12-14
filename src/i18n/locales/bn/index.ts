@@ -198,6 +198,56 @@ export const bn: MessageTree = {
     },
 
     /*
+     * THE THREE DROPDOWNS' OWN ANSWERS, IN BANGLA.
+     *
+     * <p><strong>WHY THE CUSTOMER'S THREE QUESTIONS NEED THEIR OWN ANSWERS HERE.</strong>
+     * The bank edits its risk matrix in the console, and the option's LABEL there is the
+     * one the reviewer reads — an administrator writing "Salaried (private)" means exactly
+     * that. But the customer answers the same question on their phone, in their own
+     * language, and "Salaried (private)" in an English string on a Bangla screen is a
+     * question a Bangla customer cannot answer confidently.
+     *
+     * <p><strong>AND THE OPTION'S CODE IS THE KEY, NOT ITS TEXT.</strong> A bank may
+     * rename an option, and the platform must not show a stale name for an answer the
+     * bank has changed — so the customer's label is looked up by the option's CODE, and
+     * the bank's own label is what the customer sees when the code is not one the
+     * platform knows. The bank's text is never lost; it is the fallback.
+     */
+    riskOptions: {
+      profession: {
+        SALARIED_PRIVATE: 'বেসলিক চাকরিজীবী',
+        GOVERNMENT_SERVICE: 'সরকারি চাকরিজীবী',
+        BUSINESS_OWNER: 'ব্যবসার মালিক',
+        SELF_EMPLOYED_FREELANCER: 'স্বনির্ভরশীল / ফ্রিল্যান্সার',
+        PROFESSIONAL: 'পেশাদার (ডাক্তার, প্রকৌশলী, আইনজীবী)',
+        STUDENT: 'শিক্ষার্থী',
+        HOMEMAKER: 'গৃহকর্মী',
+        FARMER: 'কৃষক',
+        RETIRED: 'অবসরপ্রাপ্ত',
+        POLITICIAN_SPO: 'রাজনীতিবিদ / সরকারি উচ্চপদে',
+        UNEMPLOYED: 'বেকার',
+        OTHER: 'অন্যান্য',
+      },
+      monthlyIncome: {
+        BELOW_25K: '২৫,০০০ টাকার কম',
+        BETWEEN_25K_50K: '২৫,০০০ থেকে ৫০,০০০ টাকা',
+        BETWEEN_50K_100K: '৫০,০০১ থেকে ১,০০,০০০ টাকা',
+        BETWEEN_100K_200K: '১,০০,০০১ থেকে ২,০০,০০০ টাকা',
+        ABOVE_200K: '২,০০,০০০ টাকার বেশি',
+      },
+      sourceOfFunds: {
+        SALARY: 'বেতন',
+        BUSINESS_INCOME: 'ব্যবসার আয়',
+        REMITTANCE: 'রেমিট্যান্স',
+        SAVINGS: 'সঞ্চয়',
+        INVESTMENT: 'বিনিয়োগ',
+        INHERITANCE_OR_GIFT: 'উত্তরাধিকার বা উৎসাহ',
+        AGRICULTURE: 'কৃষি',
+        OTHER: 'অন্যান্য',
+      },
+    },
+
+    /*
      * THE REVIEWER'S STRINGS (task 9.12).
      *
      * <p><strong>WHY THE REVIEWER'S COPY IS IN THE SAME CATALOGUE AS THE CUSTOMER'S.</strong>
@@ -251,6 +301,8 @@ export const bn: MessageTree = {
       customerReference: 'গ্রাহকের পরিচিতি',
       status: 'অবস্থা',
       branch: 'শাখা',
+      branchDistrict: 'জেলা',
+      branchThana: 'থানা',
       phone: 'ফোন',
       email: 'ইমেইল',
       submitted: 'জমার সময়',
@@ -477,6 +529,14 @@ export const bn: MessageTree = {
       copy: 'লিংক কপি করুন',
       copied: 'কপি হয়েছে',
       open: 'নতুন ট্যাবে খুলুন',
+      /*
+       * গ্রাহককে শাখা জিজ্ঞেস করা হবে, অথচ এই ব্যাংকের এমন কোনো শাখা নেই।
+       *
+       * লিংকটি এখন একজন সত্যিকারের মানুষের হাতে যাচ্ছে, আর তাঁকে থামাবে একমাত্র শাখার
+       * ধাপ। তাই বার্তাটি এখানেই, যেখানে লিংক তৈরি হয়।
+       */
+      noBranchWarning:
+        'গ্রাহকের সেশন শুরু করার আগে অন্তত একটি শাখা যোগ করুন। গ্রাহককে জিজ্ঞেস করা হয় তিনি কোন জেলা ও কোন থানায় — আর জেলা ও থানা নেই এমন শাখা দেখানো যায় না।',
     },
 
     tenants: {
@@ -729,6 +789,58 @@ export const bn: MessageTree = {
         'শাখাটি তৈরি হওয়ার পর কোড বদলানো যায় না — ইতিমধ্যে দাখিল করা আবেদনগুলো সেই কোডেই নামিত।',
       formIntro:
         'গ্রাহক শাখা বেছে নেন কোডটি দেখে, তাই কোডটি ছোট ও পড়ার-যোগ্য হতে হবে।',
+      /*
+       * অনুসন্ধান ও ছাঁকনি।
+       *
+       * ব্যাংকের শাখাগুলো বাড়ে; "ধানমন্ডি" বা "BR-003" নামে চেনা প্রশাসক একই শাখাই খুঁজছেন।
+       * ছাঁকনিতে কেবল সেই জেলাগুলো আসে যেখানে এই ব্যাংকের শাখা আছে — এই ব্যাংকের শাখা নেই
+       * এমন জেলা দেখালে টেবিল খালি দেখাবে, যা মানে হয় "এই ব্যাংকের কোনো শাখা নেই" — আর
+       * তার ঠিক উল্টোটাই সত্য।
+       */
+      search: 'শাখা খুঁজুন',
+      filterByDistrict: 'জেলা দিয়ে ছাঁকুন',
+      allDistricts: 'সব জেলা',
+      noMatches: 'এই অনুসন্ধানের সাথে কোনো শাখা মেলেনি।',
+      /*
+       * থানা, যা জেলার নিজের থানাগুলো।
+       */
+      thana: 'থানা',
+      chooseDistrict: 'জেলা বেছে নিন',
+      chooseThana: 'থানা বেছে নিন',
+      chooseDistrictFirst: 'আগে জেলা বেছে নিন',
+      /*
+       * শাখা কোথায়, গ্রাহকের বোধগম্য ভাষায়।
+       */
+      address: 'ঠিকানা',
+      addressNote:
+        'ঐচ্ছিক। গ্রাহক যেন সঠিক জায়গায় যাচ্ছেন তা যাচাই করতে পারেন, তার জন্য দেখানো হয়।',
+      /*
+       * পুরোনো শাখাগুলো, এবং কেন সেগুলো চিহ্নিত থাকে।
+       *
+       * থানার ধারণা আসার আগে সেগুলো সিড করা হয়েছিল, তাই সেগুলো কোনো জেলায় বা থানায় নেই — আর
+       * গ্রাহককে যেখানে জেলা ও থানা জিজ্ঞেস করা হয়, তাঁকে সেগুলো দেখানোই যায় না। সেগুলো টেবিলে
+       * থাকে, কারণ ইতিমধ্যে দাখিল করা আবেদনগুলো সেগুলোর নামে রয়েছে।
+       */
+      setLocation: 'জেলা ও থানা নির্ধারণ করুন',
+      /*
+       * গ্রাহককে বেছে নেওয়ার মতো কোনো শাখা নেই।
+       *
+       * প্রতিটি শাখা হয় বন্ধ, অথবা তার জায়গা নেই — তাই গ্রাহক শাখার ধাপে এসে খালি তালিকা পান।
+       * প্রশাসককে তা এখানেই জানতে হবে, গ্রাহকের অভিযোগ থেকে নয়।
+       */
+      noOfferableTitle: 'গ্রাহককে দেখানোর মতো কোনো শাখা নেই',
+      noOfferableBody:
+        'গ্রাহককে জিজ্ঞেস করা হয় তিনি কোন জেলা ও কোন থানায় — তাই জেলা ও থানা নেই এমন শাখা দেখানোই যায় না। প্রতিটি শাখা সম্পাদনা করে তার জেলা ও থানা দিন, অথবা নতুন শাখা যোগ করুন।',
+      /*
+       * জায়গা সংক্রান্ত দুটি প্রত্যাখ্যান।
+       *
+       * দুটিই প্রশাসকের নিজের করা, তাই দুটিই কী করতে হবে তা বলে দেওয়া দরকার — সার্ভারের
+       * ইংরেজি বাক্য নয়।
+       */
+      thanaNotInDistrict:
+        'এই থানাটি আপনার বেছে নেওয়া জেলার মধ্যে নেই। ঐ জেলার থানা বেছে নিন, অথবা জেলা বদলান।',
+      duplicateName:
+        'এই ব্যাংকের এই থানায় এই নামের শাখা আগে থেকেই আছে। অন্য নাম বেছে নিন, অথবা অন্য থানা বেছে নিন।',
     },
 
     /*
@@ -933,6 +1045,8 @@ export const bn: MessageTree = {
       required: 'এই তথ্যটি পূরণ করা আবশ্যক।',
       invalid: 'তথ্যটি সঠিক আকারে নেই। দয়া করে দেখুন।',
       sameAsPresentApplied: 'আপনার স্থায়ী ঠিকানা বর্তমান ঠিকানার মতোই রাখা হয়েছে।',
+      stepUnavailable:
+        'এই ধাপটি এখন উপলব্ধ নেই। পিছনে গিয়ে আবার চেষ্টা করুন, অথবা আপনার ব্যাংকের সাথে যোগাযোগ করুন।',
       customerInformation: {
         description:
           'আপনার সম্পর্কে বলুন। আপনার পরিচয়পত্র থেকে যা পড়েছি তা আমরা ইতিমধ্যে বসিয়ে দিয়েছি — দয়া করে দেখে নিন এবং ভুল থাকলে সংশোধন করুন।',
@@ -972,8 +1086,7 @@ export const bn: MessageTree = {
           '১৮ বছরের কম বয়সী নমিনির জন্য অভিভাবকের নাম দিতে হবে। দয়া করে অভিভাবকের তথ্য দিন।',
       },
       serviceEnrollment: {
-        description:
-          'অ্যাকাউন্টে যে সেবাগুলো চান তা বেছে নিন এবং শর্তাবলিতে সম্মতি দিন।',
+        description: 'এই অ্যাকাউন্টে যে সেবাগুলো চান তা বেছে নিন।',
       },
     },
     nid: {
@@ -1116,6 +1229,34 @@ export const bn: MessageTree = {
       search: 'শাখা খুঁজুন',
       required: 'একটি শাখা বেছে নিন।',
       noResults: 'এই নামে কোনো শাখা পাওয়া যায়নি। অন্য নামে খুঁজুন।',
+      noBranches: 'এই ব্যাংকে এখনো কোনো শাখা নেই। অনুগ্রহ করে ব্যাংকের সাথে যোগাযোগ করুন।',
+      noBranchAssigned:
+        'ব্যাংক এখনো কোন শাখা ব্যবহার করতে হবে তা জানায়নি। অনুগ্রহ করে ব্যাংকের সাথে যোগাযোগ করুন।',
+      /*
+       * তিনটি প্রশ্ন।
+       *
+       * শাখা একটি জায়গা, আর জায়গা হলো জেলা ও থানা। গ্রাহককে জিজ্ঞেস করা হয় তিনি কোথায়,
+       * তারপর কোন থানায়, তারপর কোন শাখায় — তাই প্রতিটি উত্তরের পর আরেকটি উত্তর আসে, আর
+       * গ্রাহককে এমন শাখা দেখানো হয় না যা তাকে চিনতে হবে।
+       */
+      district: 'জেলা',
+      districtRequired: 'আপনার জেলা বেছে নিন।',
+      chooseDistrict: 'আপনার জেলা বেছে নিন',
+      chooseDistrictFirst: 'আগে জেলা বেছে নিন',
+      thana: 'থানা',
+      thanaRequired: 'আপনার থানা বেছে নিন।',
+      chooseThana: 'আপনার থানা বেছে নিন',
+      chooseThanaFirst: 'আগে জেলা ও থানা বেছে নিন।',
+      branch: 'শাখা',
+      /*
+       * যে শাখা বেছে নিয়েছিলেন সেটি আর নেই।
+       *
+       * ব্যাংক সেটি বন্ধ করেছে, বা সরিয়েছে। গ্রাহক নতুন কিছু বেছে না না পর্যন্ত তাঁর উত্তর
+       * যা ছিল তাই থাকে — কিন্তু তা জমা দেওয়া যায় না, কারণ ব্যাংক আর সেখানে আবেদন নেয় না।
+       */
+      savedBranchGoneTitle: 'আপনার বেছে নেওয়া শাখাটি আর নেই',
+      savedBranchGoneBody:
+        'এই ব্যাংক আর সেই শাখায় আবেদন নেয় না। অনুগ্রহ করে অন্য একটি শাখা বেছে নিন।',
     },
     submit: {
       title: 'আপনার তথ্য জমা দিন',
