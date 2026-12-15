@@ -127,7 +127,10 @@ test.describe('the persistent staff session', () => {
     await signIn(page);
     await expect(page).toHaveURL(/\/review/, { timeout: 15_000 });
 
-    // THE SIGN-OUT BUTTON IS IN THE HEADER.
+    // THE SIGN-OUT BUTTON IS INSIDE THE PROFILE MENU, UNDER THE SETTINGS LINK. It used
+    // to sit in the header beside the profile button, so the menu has to be opened
+    // before the button is on the page at all.
+    await page.getByRole('button', { name: /অ্যাকাউন্ট|Account/i }).first().click();
     await page.getByRole('button', { name: /সাইন আউট|sign out|log ?out/i }).first().click();
 
     await expect(page).toHaveURL(/\/auth\/login/, { timeout: 15_000 });

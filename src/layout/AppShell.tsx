@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from '@/i18n';
 import { LanguageSwitcher } from '@/i18n/LanguageSwitcher';
-import { SignOutButton } from '@/features/auth/SignOutButton';
 import { ProfileMenu } from '@/features/settings/ProfileMenu';
 import { isStaffRoute } from '@/auth/routeAudience';
 import { useStaffStore } from '@/stores/staffStore';
@@ -32,7 +31,7 @@ import { useStaffStore } from '@/stores/staffStore';
 export function AppShell() {
   const { t } = useTranslation();
   const location = useLocation();
-  // THE SIGN-OUT BUTTON IS FOR STAFF ONLY, AND ONLY ON A STAFF ROUTE.
+  // THE STAFF CHROME IS FOR STAFF ONLY, AND ONLY ON A STAFF ROUTE.
   //
   // <p><strong>WHY THE ROUTE IS PART OF THE TEST AND NOT JUST THE SIGN-IN STATE.</strong>
   // The staff access token lives in a module-level variable and the staff store is plain
@@ -42,6 +41,11 @@ export function AppShell() {
   // "Sign out" button, whose only job is to revoke the REVIEWER's refresh token. Measured
   // on 13 Dec 2026: the customer's document-camera screen carried a button that would have
   // thrown the reviewer out of their console.
+  //
+  // <p><strong>AND NOW THE PROFILE MENU CARRIES THE SIGN-OUT TOO.</strong> The menu is
+  // the one thing that gathers what belongs to the person's own account, so the sign-out
+  // sits inside it — below the settings link — rather than beside it in the header. The
+  // gate is unchanged, and it now gates the whole menu, sign-out included.
   //
   // <p>The customer holds a session token and the staff hold a staff credential, so the
   // SURFACE decides. {@link isStaffRoute} names the reviewer's queue and the two admin
@@ -119,15 +123,16 @@ export function AppShell() {
               <p><strong>AND WHY IT IS NOT DRAWN FOR THE CUSTOMER.</strong> The same
               argument the sign-out button's gate makes: a customer holds no staff
               credential, has no profile to manage, and every pixel of the customer's
-              header is a pixel the customer's document camera does not get. So both staff
-              controls are behind the same test — signed in, and on a staff route.
+              header is a pixel the customer's document camera does not get. So the
+              staff controls are behind the same test — signed in, and on a staff route.
+
+              <p><strong>AND WHY THE SIGN-OUT IS NOT BESIDE IT.</strong> It used to be a
+              second button here, next to the profile button, and the header said two
+              unrelated things at once. The sign-out lives INSIDE the menu now, under the
+              settings link, so the header carries one control and the menu gathers
+              everything that belongs to the person's own account.
             */}
-            {signedIn && onStaffRoute ? (
-              <>
-                <ProfileMenu />
-                <SignOutButton />
-              </>
-            ) : null}
+            {signedIn && onStaffRoute ? <ProfileMenu /> : null}
             <LanguageSwitcher />
           </div>
         </div>

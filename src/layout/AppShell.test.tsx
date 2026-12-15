@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { I18nProvider } from '@/i18n';
 import { setStaffAccessToken, setStaffRefreshToken } from '@/api/client';
@@ -10,8 +11,8 @@ import { AppShell } from './AppShell';
  * The shell's test.
  *
  * <p><strong>WHAT IS BEING PROVEN HERE.</strong> The shell is the frame every screen sits
- * in, and the sign-out button is the only thing in it that depends on who is looking at
- * it. The property that matters:
+ * in, and the staff chrome is the only thing in it that depends on who is looking at it.
+ * The property that matters:
  *
  * <ul>
  *   <li><strong>A CUSTOMER NEVER SEES THE SIGN-OUT BUTTON.</strong> A customer never
@@ -22,6 +23,11 @@ import { AppShell } from './AppShell';
  *       who cannot end their own session cannot hand a shared branch machine on to the
  *       next person.</li>
  * </ul>
+ *
+ * <p><strong>AND THE SIGN-OUT IS INSIDE THE PROFILE MENU NOW.</strong> It used to be a
+ * second button in the header, beside the profile button. So every assertion about the
+ * sign-out has to OPEN the menu first — otherwise it is asserting on a closed menu, and
+ * a closed menu is not where the button lives.
  */
 
 /**
@@ -41,6 +47,14 @@ function renderShell(path = '/') {
       </MemoryRouter>
     </I18nProvider>,
   );
+}
+
+/**
+ * Opens the profile menu, which is where the sign-out button lives.
+ */
+async function openProfileMenu(): Promise<void> {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Account' }));
 }
 
 describe('the shell', () => {
@@ -75,7 +89,7 @@ describe('the shell', () => {
     expect(screen.getByText('the page')).toBeTruthy();
   });
 
-  it('shows the sign-out button to a signed-in staff user on a staff route', () => {
+  it('shows the sign-out button to a signed-in staff user on a staff route', async () => {
     // THE SIGN-IN IS INSIDE act(), because the store's update re-renders the shell, and
     // a state update outside act() warns about work the assertion did not wait for.
     act(() => {
@@ -83,6 +97,11 @@ describe('the shell', () => {
     });
 
     renderShell('/review');
+
+    // AND THE MENU IS OPENED FIRST. The sign-out lives INSIDE the profile menu now, so
+    // a closed menu has no sign-out in it — and asserting on a closed menu would prove
+    // nothing about where the button actually is.
+    await openProfileMenu();
 
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
@@ -111,17 +130,22 @@ describe('the shell', () => {
     // THE RESUME PAGE. The customer's too.
     renderShell('/resume');
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+
+    // AND THE PROFILE MENU IS NOT THERE EITHER, so the sign-out cannot be reached by
+    // opening it. The gate now covers the whole menu, not just the button.
+    expect(screen.queryByRole('button', { name: 'Account' })).toBeNull();
   });
 
   /**
    * AND THE SAME ON THE ADMIN CONSOLES, WHICH ARE STAFF ROUTES.
    */
-  it('shows the sign-out button on the admin consoles', () => {
+  it('shows the sign-out button on the admin consoles', async () => {
     act(() => {
       useStaffStore.getState().signIn({ email: 'admin@demobank.bd', roles: ['TENANT_ADMIN'] });
     });
 
     renderShell('/admin/tenant');
+    await openProfileMenu();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 
@@ -192,7 +216,7 @@ describe('the shell', () => {
    * settings page would be the ONE staff page whose own chrome disappeared the moment
    * it opened.
    */
-  it('shows the profile menu ON the settings page', () => {
+  it('shows the profile menu ON the settings page', async () => {
     act(() => {
       useStaffStore.getState().signIn({ email: 'maker@demobank.bd', roles: ['MAKER'] });
     });
@@ -200,6 +224,32 @@ describe('the shell', () => {
     renderShell('/settings');
 
     expect(screen.getByRole('button', { name: 'Account' })).toBeTruthy();
+    // AND THE SIGN-OUT IS IN THE MENU WITH IT.
+    await openProfileMenu();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+  });
+
+  /**
+   * THE HEADER CARRIES ONE STAFF CONTROL, NOT TWO.
+   *
+   * <p>The sign-out used to be a second button in the header, beside the profile button.
+   * The header said two unrelated things at once — who you are, and you may leave — and
+   * the header is the most crowded strip on the page. So the sign-out moved INTO the menu,
+   * under the settings link.
+   */
+  it('does NOT draw the sign-out button in the header itself', async () => {
+    act(() => {
+      useStaffStore.getState().signIn({ email: 'maker@demobank.bd', roles: ['MAKER'] });
+    });
+
+    renderShell('/review');
+
+    // THE MENU IS CLOSED, SO THERE IS NO SIGN-OUT ANYWHERE ON THE PAGE. The header used
+    // to carry one of its own.
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+
+    // AND OPENING THE MENU IS WHAT BRINGS IT BACK — which is where it lives now.
+    await openProfileMenu();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 });

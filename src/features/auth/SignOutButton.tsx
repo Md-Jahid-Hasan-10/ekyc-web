@@ -22,6 +22,12 @@ import { useStaffStore } from '@/stores/staffStore';
  * would otherwise carry this button into the customer's journey, where pressing it would
  * revoke the reviewer's own session.
  *
+ * <p><strong>AND WHY IT LIVES INSIDE THE PROFILE MENU.</strong> It used to be a second
+ * button in the header, beside the profile button. The menu is what gathers everything
+ * belonging to the person's own account — identity, role, settings — and signing out is
+ * the last thing a person does with their own account. So the button sits below the
+ * settings link, inside the menu, and the header carries one control instead of two.
+ *
  * <p><strong>WHY THE SERVER IS TOLD, AND WHY THE BROWSER IS CLEANED REGARDLESS.</strong>
  * The server's sign-out route revokes the REFRESH token — the only credential it can
  * revoke, because a JWT cannot be withdrawn. But the local state is cleared EVEN IF THAT
@@ -68,8 +74,9 @@ export function SignOutButton() {
         void onClick();
       }}
       disabled={isSigningOut}
-      className="rounded-lg border border-ink-300 bg-white px-3 py-2 text-sm font-medium
-        text-ink-700 transition-colors hover:bg-ink-100 disabled:opacity-60"
+      className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium
+        text-ink-800 transition-colors hover:bg-ink-100 focus-visible:outline-2
+        focus-visible:outline-offset-2 disabled:opacity-60"
     >
       {isSigningOut ? t('app.loading') : t('app.signOut')}
     </button>
