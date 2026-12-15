@@ -7,6 +7,7 @@ import { useFlowStore } from '@/stores/flowStore';
 import type { StepComponentProps } from '../stepRegistry';
 import { StepShell } from '../StepShell';
 import { ConfiguredFieldInput } from './ConfiguredFieldInput';
+import { StepHasNoFields } from './StepHasNoFields';
 import { readFields, readFieldErrors, type FormValues } from './accountSteps';
 
 /**
@@ -164,6 +165,24 @@ export function CustomerInformationStep({
   };
 
   const hasSaved = Object.keys(initialValues).length > 0;
+
+  // THE STEP HAS NO FIELDS AT ALL, AND THE CUSTOMER IS TOLD SO.
+  //
+  // A step whose configuration names no fields renders its title and its sentence and
+  // no inputs — a page that looks broken rather than a page that is asking the customer
+  // nothing. The customer is told the step is unavailable and given a way back, and the
+  // server's log says which tenant and which step.
+  if (fields.length === 0) {
+    return (
+      <StepHasNoFields
+        stepType="CUSTOMER_INFORMATION"
+        index={index}
+        total={total}
+        onBack={onBack}
+        onCancel={onCancel}
+      />
+    );
+  }
 
   return (
     <StepShell

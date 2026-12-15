@@ -49,6 +49,19 @@ export interface ReviewRecord {
   riskScore: number | null;
   /** The branch, or null. */
   branchCode: string | null;
+  /**
+   * The branch's name, or null.
+   *
+   * <p><strong>WHY THE NAME IS CARRIED AND NOT RESOLVED BY THE APP.</strong> The branch
+   * list is the tenant's, and it is read on the client pool — a pool the review console
+   * does not hold a privilege on. So the platform resolves the name where it can reach
+   * the branch, and the app shows what it was given.
+   */
+  branchName: string | null;
+  /** The district the customer named, or null. */
+  branchDistrict: string | null;
+  /** The thana the customer named, or null. */
+  branchThana: string | null;
   /** The steps that completed successfully. */
   completedSteps: string[];
   /** The step the journey failed at, or null. */

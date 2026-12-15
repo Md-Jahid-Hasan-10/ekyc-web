@@ -8,9 +8,11 @@ import {
   canOpenReview,
   canOpenStaff,
   canOpenTenant,
+  canStartSession,
   STAFF_ROLES,
 } from '@/auth/landingFor';
 import { AdminNav } from '@/features/admin/AdminNav';
+import { BankNameBanner } from '@/features/admin/BankNameBanner';
 
 /**
  * The admin console's layout.
@@ -84,6 +86,13 @@ export function AdminLayout() {
   // administrator is not offered the link either.
   const monitoringAllowed = canMonitorTenantRequests(roles);
 
+  // AND THE START-SESSION PAGE IS NARROWER STILL. Starting a customer's journey is the
+  // bank's own act — the administrator opens a journey for a customer who called. A maker
+  // and a checker work on cases that have already been opened, and a platform
+  // administrator is not tied to any one bank. So the API refuses all three on the route,
+  // and the navigation must not offer them the link either.
+  const startSessionAllowed = canStartSession(roles);
+
   // NEITHER TIER. A MAKER or a CHECKER has no admin console at all, and the honest answer
   // is the reviewer queue — which is where a sign-in would have put them anyway.
   if (!platformAllowed && !tenantAllowed) {
@@ -98,12 +107,23 @@ export function AdminLayout() {
         staffAllowed={staffAllowed}
         reviewAllowed={reviewAllowed}
         monitoringAllowed={monitoringAllowed}
+        startSessionAllowed={startSessionAllowed}
       />
 
       <div className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-6xl">
-          <h1 className="text-2xl font-bold text-ink-900">{t('admin.title')}</h1>
-          <Outlet />
+          {/*
+            THE BANK'S NAME IS THE BANNER ABOVE THE CONSOLE'S OWN HEADING.
+
+            It is the FIRST thing in the content column, on every page of the console,
+            because it is what tells the administrator whose console they are in.
+          */}
+          <BankNameBanner />
+
+          <div className="mt-6">
+            <h1 className="text-2xl font-bold text-ink-900">{t('admin.title')}</h1>
+            <Outlet />
+          </div>
         </div>
       </div>
     </div>

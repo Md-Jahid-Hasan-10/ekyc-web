@@ -34,6 +34,12 @@ import { clearPendingResumePhone, getPendingResumePhone } from './resumePhone';
  * next. A single screen with both fields would let a customer type a code nobody sent
  * them — and then refuse it, and tell them it was wrong, when the real problem was that
  * it had never been sent. The tests below hold each screen to its own field.
+ *
+ * <p><strong>AND WHY THE CHOICE IS ASKED FOR BEFORE THE JOURNEY IS PICKED UP.</strong>
+ * The server's own continuation picks the NEWEST live journey when the customer names no
+ * bank, so a customer with unfinished applications in two banks would land in one of them
+ * — silently, and without being asked. The choice list is the one call that says "exactly
+ * one" or "several", so it comes first, and the customer picks.
  */
 
 /**
@@ -90,6 +96,22 @@ function continuationResponse() {
   };
 }
 
+/**
+ * Mocks the choice list the client asks for before it continues.
+ *
+ * <p><strong>WHY THE CLIENT ASKS FIRST.</strong> The server's own continuation picks the
+ * newest live journey when the customer names no bank, so the client cannot tell whether
+ * it continued the journey the customer meant. The choice list is the one call that says
+ * "exactly one" or "several", so the client asks for it before it continues anything.
+ *
+ * <p><strong>AN EMPTY LIST IS THE "NOTHING TO PICK UP" ANSWER.</strong> A number with no
+ * live journey gets an empty list, and the client then falls back to the plain
+ * continuation — which is where the submitted and expired refusals come from.
+ */
+function mockChoices(banks: { clientId: string; displayName: string }[] = []): void {
+  vi.spyOn(verifyApi, 'requestContinuationChoices').mockResolvedValue({ banks });
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
   useFlowStore.setState({ steps: [], answers: {} });
@@ -140,6 +162,13 @@ describe('the resume phone step', () => {
     });
   });
 
+  /**
+   * REMEMBERS the number, so the next screen can verify the code against it.
+   *
+   * <p><strong>WHY IT IS NOT IN THE URL AND NOT ON DISK.</strong> The number is a piece
+   * of personal data, and the second screen only needs it to verify the code against. It
+   * is held in memory, between the two screens, and nowhere else.
+   */
   it('REMEMBERS the number, so the next screen can verify the code against it', async () => {
     vi.spyOn(verifyApi, 'requestContinuationCode').mockResolvedValue({
       expiresAt: '2026-12-11T12:00:00Z',
@@ -196,6 +225,46 @@ describe('the resume phone step', () => {
     // AND THE CUSTOMER IS NOT MOVED ON. There is no code, so there is nothing to verify.
     expect(onCodeSent).not.toHaveBeenCalled();
   });
+
+  /**
+   * THE LINE THAT POINTS AT THE BANK'S LINK.
+   *
+   * <p><strong>WHY THIS IS HERE.</strong> The customer does not start an application on
+   * this page — the bank's administrator sends them a link, and that link is the only
+   * way in. A customer who arrives without a link needs to be told where the journey
+   * begins.
+   *
+   * <p><strong>AND WHY IT IS NOT A BUTTON.</strong> A "Start KYC" button would have to
+   * start something, and there is nothing here that can: the tenant is not known, and a
+   * customer cannot pick their own bank. So the line says where to go and stops there.
+   */
+  it('tells the customer to use the link their bank sent them', () => {
+    renderPhoneStep();
+
+    expect(document.body.textContent ?? '').toContain(
+      'To start a new KYC, use the link your bank sent you.',
+    );
+  });
+
+  /**
+   * NO BANK DROPDOWN, AND NO START BUTTON.
+   *
+   * <p><strong>THE CONTROL CASE FOR THE LINE ABOVE.</strong> The line says where a
+   * customer starts — but a line that points at a bank is no reason to put the banks on
+   * the page. A dropdown would let an unauthenticated visitor read the platform's banks,
+   * and a start button would let them open a session in a bank they did not choose.
+   */
+  it('shows NO bank dropdown and NO start button', () => {
+    renderPhoneStep();
+
+    // NO CHOICE OF BANK, AND NO WAY TO START.
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: /start/i })).toBeNull();
+
+    // AND NO BANK'S NAME IS ON THE PAGE BEFORE THE CUSTOMER PROVES THE NUMBER.
+    expect(document.body.textContent ?? '').not.toContain('Bank One');
+  });
 });
 
 describe('the resume OTP step', () => {
@@ -228,22 +297,10 @@ describe('the resume OTP step', () => {
     expect(screen.getByRole('button', { name: /verify otp/i })).toBeEnabled();
   });
 
-  it('verifies the code against the number the customer gave', async () => {
-    const verify = vi
-      .spyOn(verifyApi, 'continueJourney')
-      .mockResolvedValue(continuationResponse());
-
-    renderOtpStep('01700000000');
-
-    await userEvent.type(screen.getByLabelText(/verification code/i), '111111');
-    await userEvent.click(screen.getByRole('button', { name: /verify otp/i }));
-
-    await waitFor(() => {
-      expect(verify).toHaveBeenCalledWith({ phone: '01700000000', code: '111111' });
-    });
-  });
-
   it('shows the thank-you and NO STATUS when the application was already submitted', async () => {
+    // THE SERVER REFUSES THE CONTINUATION AND NAMES THE STATUS.
+    mockChoices();
+
     vi.spyOn(verifyApi, 'continueJourney').mockRejectedValue(
       new ApiError(
         'session.resume_already_submitted',
@@ -285,6 +342,8 @@ describe('the resume OTP step', () => {
   });
 
   it('shows the thank-you and NO STATUS for an ACCEPTED application too', async () => {
+    mockChoices();
+
     vi.spyOn(verifyApi, 'continueJourney').mockRejectedValue(
       new ApiError(
         'session.resume_already_submitted',
@@ -324,6 +383,8 @@ describe('the resume OTP step', () => {
    * is the one that must turn the screen on.
    */
   it('shows the thank-you even when the server names no status', async () => {
+    mockChoices();
+
     vi.spyOn(verifyApi, 'continueJourney').mockRejectedValue(
       new ApiError(
         'session.resume_already_submitted',
@@ -352,6 +413,8 @@ describe('the resume OTP step', () => {
   });
 
   it('does NOT reopen the journey when the application was already submitted', async () => {
+    mockChoices();
+
     vi.spyOn(verifyApi, 'continueJourney').mockRejectedValue(
       new ApiError(
         'session.resume_already_submitted',
@@ -380,6 +443,8 @@ describe('the resume OTP step', () => {
   });
 
   it('shows a WRONG CODE as an error the customer can retry', async () => {
+    mockChoices();
+
     vi.spyOn(verifyApi, 'continueJourney').mockRejectedValue(
       new ApiError(
         'session.resume_otp_invalid',
@@ -407,6 +472,8 @@ describe('the resume OTP step', () => {
   });
 
   it('calls back when the journey has been picked up', async () => {
+    mockChoices();
+
     vi.spyOn(verifyApi, 'continueJourney').mockResolvedValue(continuationResponse());
 
     const onResumed = vi.fn();
@@ -433,5 +500,163 @@ describe('the resume OTP step', () => {
     await userEvent.click(screen.getByRole('button', { name: /use a different number/i }));
 
     expect(onBack).toHaveBeenCalled();
+  });
+
+  /**
+   * ONE APPLICATION, IN ONE BANK — NO CHOICE IS OFFERED.
+   *
+   * <p><strong>WHY THE LIST IS NOT SHOWN FOR ONE BANK.</strong> The customer has nothing
+   * to decide, and a list of one would ask them to confirm something they did not need
+   * to. So the journey continues directly.
+   */
+  it('continues directly when the number has an application in ONE bank', async () => {
+    mockChoices([{ clientId: 'bank-one', displayName: 'Bank One' }]);
+
+    const continueInBank = vi
+      .spyOn(verifyApi, 'continueJourneyInBank')
+      .mockResolvedValue(continuationResponse() as never);
+
+    const onResumed = vi.fn();
+    renderOtpStep('01700000000', onResumed);
+
+    await userEvent.type(screen.getByLabelText(/verification code/i), '111111');
+    await userEvent.click(screen.getByRole('button', { name: /verify otp/i }));
+
+    await waitFor(() => {
+      expect(onResumed).toHaveBeenCalled();
+    });
+
+    // THE JOURNEY IS CONTINUED IN THE BANK THE LIST NAMED.
+    expect(continueInBank).toHaveBeenCalledWith({
+      phone: '01700000000',
+      code: '111111',
+      clientId: 'bank-one',
+    });
+
+    // AND NO CHOICE IS PUT IN FRONT OF THE CUSTOMER.
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
+
+  /**
+   * SEVERAL BANKS — THE CUSTOMER IS OFFERED THE CHOICE.
+   */
+  it('offers the banks when the number has an application in MORE THAN ONE bank', async () => {
+    mockChoices([
+      { clientId: 'bank-one', displayName: 'Bank One' },
+      { clientId: 'bank-two', displayName: 'Bank Two' },
+    ]);
+
+    const onResumed = vi.fn();
+    renderOtpStep('01700000000', onResumed);
+
+    await userEvent.type(screen.getByLabelText(/verification code/i), '111111');
+    await userEvent.click(screen.getByRole('button', { name: /verify otp/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('radio', { name: 'Bank One' })).toBeInTheDocument();
+    });
+
+    // BOTH BANKS ARE NAMED, AND BY THEIR DISPLAY NAMES.
+    expect(screen.getByRole('radio', { name: 'Bank One' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Bank Two' })).toBeInTheDocument();
+
+    // AND NOTHING IS CONTINUED YET — the customer has not chosen.
+    expect(onResumed).not.toHaveBeenCalled();
+  });
+
+  /**
+   * THE LIST CARRIES THE BANKS' NAMES AND NOTHING ELSE.
+   *
+   * <p><strong>WHY THIS MATTERS.</strong> The choice list is shown to a customer who has
+   * proved they own a phone number. The list must not become a window onto the
+   * platform's other customers — so it carries no customer reference, no session id and
+   * no phone number, only the banks' display names.
+   */
+  it('shows the bank NAMES only — no reference, no session id, no phone number', async () => {
+    mockChoices([
+      { clientId: 'bank-one', displayName: 'Bank One' },
+      { clientId: 'bank-two', displayName: 'Bank Two' },
+    ]);
+
+    renderOtpStep('01700000000');
+
+    await userEvent.type(screen.getByLabelText(/verification code/i), '111111');
+    await userEvent.click(screen.getByRole('button', { name: /verify otp/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('radio', { name: 'Bank One' })).toBeInTheDocument();
+    });
+
+    const text = document.body.textContent ?? '';
+
+    expect(text).not.toContain('bank-one');
+    expect(text).not.toContain('bank-two');
+    expect(text).not.toContain('01700000000');
+  });
+
+  /**
+   * THE CUSTOMER PICKS, AND THE JOURNEY CONTINUES IN THAT BANK.
+   */
+  it('continues in the bank the customer picked', async () => {
+    mockChoices([
+      { clientId: 'bank-one', displayName: 'Bank One' },
+      { clientId: 'bank-two', displayName: 'Bank Two' },
+    ]);
+
+    const continueInBank = vi
+      .spyOn(verifyApi, 'continueJourneyInBank')
+      .mockResolvedValue(continuationResponse() as never);
+
+    const onResumed = vi.fn();
+    renderOtpStep('01700000000', onResumed);
+
+    await userEvent.type(screen.getByLabelText(/verification code/i), '111111');
+    await userEvent.click(screen.getByRole('button', { name: /verify otp/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('radio', { name: 'Bank Two' })).toBeInTheDocument();
+    });
+
+    // THE CUSTOMER PICKS THE SECOND BANK.
+    await userEvent.click(screen.getByRole('radio', { name: 'Bank Two' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    await waitFor(() => {
+      expect(onResumed).toHaveBeenCalled();
+    });
+
+    // AND THE CONTINUATION IS MADE IN THAT BANK.
+    expect(continueInBank).toHaveBeenCalledWith({
+      phone: '01700000000',
+      code: '111111',
+      clientId: 'bank-two',
+    });
+  });
+
+  /**
+   * THE CHOICE IS BEHIND THE CODE.
+   *
+   * <p><strong>WHY THIS IS THE CONTROL CASE FOR THE WHOLE LIST.</strong> The list names
+   * the banks a phone number is known to, so without the code it would be an oracle:
+   * anybody who knew a customer's number could learn which banks that customer had
+   * applied to. The code is the proof, so the list is only asked for once the code has
+   * been given — and the request carries it.
+   */
+  it('asks for the banks WITH the code', async () => {
+    const choices = vi
+      .spyOn(verifyApi, 'requestContinuationChoices')
+      .mockResolvedValue({ banks: [] });
+
+    renderOtpStep('01700000000');
+
+    await userEvent.type(screen.getByLabelText(/verification code/i), '111111');
+    await userEvent.click(screen.getByRole('button', { name: /verify otp/i }));
+
+    await waitFor(() => {
+      expect(choices).toHaveBeenCalledWith({
+        phone: '01700000000',
+        code: '111111',
+      });
+    });
   });
 });

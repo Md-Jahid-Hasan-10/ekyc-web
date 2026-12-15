@@ -232,7 +232,7 @@ describe('the account information step', () => {
     expect(document.body.textContent ?? '').toContain('1000000');
   });
 
-  it('offers the operating modes and the statement preferences', () => {
+  it('offers the operating modes, and does NOT offer the removed questions', () => {
     arrangeStep('ACCOUNT_INFORMATION', {
       currency: 'BDT',
       currencies: ['BDT'],
@@ -244,11 +244,16 @@ describe('the account information step', () => {
     // stand when the bank named none.
     expect(screen.getByLabelText('SINGLE')).toBeDefined();
     expect(screen.getByLabelText('JOINT')).toBeDefined();
-    expect(screen.getByLabelText('E_STATEMENT')).toBeDefined();
-    expect(screen.getByLabelText('PAPER')).toBeDefined();
+
+    // THE STATEMENT PREFERENCE AND THE SMS ALERT ARE NOT ASKED ANY MORE.
+    //
+    // The step does not pose the questions, so the customer is not offered them — and
+    // a question with no answer would be a form the customer could not finish.
+    expect(screen.queryByLabelText('E_STATEMENT')).toBeNull();
+    expect(screen.queryByLabelText('PAPER')).toBeNull();
   });
 
-  it('sends the deposit as a NUMBER and the SMS alert as a BOOLEAN', async () => {
+  it('sends the deposit as a NUMBER', async () => {
     arrangeStep('ACCOUNT_INFORMATION', {
       currency: 'BDT',
       currencies: ['BDT'],
@@ -268,8 +273,6 @@ describe('the account information step', () => {
     // EVERY REQUIRED CHOICE IS ANSWERED — the client's own rules refuse a form that is
     // missing one, and a refusal is not a submission.
     await userEvent.click(screen.getByLabelText('SINGLE'));
-    await userEvent.click(screen.getByLabelText('E_STATEMENT'));
-    await userEvent.click(screen.getByLabelText('Yes'));
 
     await userEvent.click(continueButton());
 
@@ -282,6 +285,43 @@ describe('the account information step', () => {
     const payload = JSON.stringify((submit.mock.calls[0] as unknown[])[1] ?? {});
     expect(payload).toContain('5000');
     expect(payload).not.toContain('"5000"');
+  });
+
+  it('does NOT submit the removed questions, even when a saved answer still holds them', async () => {
+    // AN APPLICATION ANSWERED BEFORE THE REMOVAL STILL CARRIES THE OLD VALUES.
+    //
+    // <p><strong>AND A RESUMED CUSTOMER MUST NOT RE-SUBMIT THEM.</strong> The step no
+    // longer asks the questions, so the platform must not record them as answers the
+    // customer gave this time. The old answers stay where they are — on the application
+    // the bank already holds.
+    useFlowStore.setState({
+      answers: {
+        ACCOUNT_INFORMATION: {
+          currency: 'BDT',
+          initialDeposit: 5000,
+          modeOfOperation: 'SINGLE',
+          statementPreference: 'E_STATEMENT',
+          smsAlert: true,
+        },
+      },
+    });
+
+    const submit = vi.spyOn(verifyApi, 'submitStep').mockResolvedValue({
+      ...PASSED,
+      stepType: 'ACCOUNT_INFORMATION',
+    });
+
+    renderStep(AccountInformationStep, 'ACCOUNT_INFORMATION');
+
+    await userEvent.click(continueButton());
+
+    await waitFor(() => {
+      expect(submit).toHaveBeenCalled();
+    });
+
+    const payload = JSON.stringify((submit.mock.calls[0] as unknown[])[1] ?? {});
+    expect(payload).not.toContain('statementPreference');
+    expect(payload).not.toContain('smsAlert');
   });
 });
 
@@ -634,33 +674,150 @@ describe('the service enrollment step', () => {
     arrangeStep('SERVICE_ENROLLMENT', {
       services: [
         { name: 'internetBanking', label: 'ইন্টারনেট ব্যাংকিং', labelEn: 'Internet banking' },
-        { name: 'mobileBanking', label: 'মোবাইল ব্যাংকিং', labelEn: 'Mobile banking' },
         { name: 'debitCard', label: 'ডেবিট কার্ড', labelEn: 'Debit card' },
+        { name: 'cheque', label: 'চেক', labelEn: 'Cheque' },
       ],
     });
 
     renderStep(ServiceEnrollmentStep, 'SERVICE_ENROLLMENT');
 
     // THE ENGLISH CUSTOMER MUST NOT BE SHOWN THE BANGLA LABEL.
-    for (const label of ['Internet banking', 'Mobile banking', 'Debit card']) {
+    for (const label of ['Internet banking', 'Debit card', 'Cheque']) {
       expect(screen.getByText(label)).toBeDefined();
     }
 
+    // THREE SERVICES, TWO ANSWERS EACH.
     const radios = Array.from(
       document.querySelectorAll('input[type="radio"]'),
     ) as HTMLInputElement[];
     expect(radios).toHaveLength(6);
+
+    // AND NOTHING IS PRE-TICKED — a radio group with a choice already made in it
+    // records the customer's answer without the customer giving it.
     for (const radio of radios) {
       expect(radio.checked).toBe(false);
     }
   });
 
-  it('will not submit without the terms being accepted', async () => {
+  it('does NOT offer the terms, and does NOT offer the removed services', () => {
     arrangeStep('SERVICE_ENROLLMENT', {
-      services: [{ name: 'internetBanking', label: 'ইন্টারনেট ব্যাংকিং', labelEn: 'Internet banking' }],
+      services: [
+        { name: 'internetBanking', label: 'ইন্টারনেট ব্যাংকিং', labelEn: 'Internet banking' },
+        { name: 'debitCard', label: 'ডেবিট কার্ড', labelEn: 'Debit card' },
+        { name: 'cheque', label: 'চেক', labelEn: 'Cheque' },
+      ],
       termsAccepted: {
         label: 'শর্তাবলীতে সম্মতি আছি',
         labelEn: 'I accept the terms and conditions',
+      },
+    });
+
+    renderStep(ServiceEnrollmentStep, 'SERVICE_ENROLLMENT');
+
+    // THE TERMS BOX IS NOT ASKED ANY MORE — the step does not pose the question, so
+    // the customer is not offered it.
+    expect(screen.queryByLabelText(/^I accept the terms/)).toBeNull();
+
+    // AND THE REMOVED SERVICES ARE NOT OFFERED EITHER.
+    expect(screen.queryByText('Mobile banking')).toBeNull();
+    expect(screen.queryByText('SMS banking')).toBeNull();
+    expect(screen.queryByText('E-statement')).toBeNull();
+  });
+
+  it('will not submit until every service is answered', async () => {
+    arrangeStep('SERVICE_ENROLLMENT', {
+      services: [
+        { name: 'internetBanking', label: 'ইন্টারনেট ব্যাংকিং', labelEn: 'Internet banking' },
+        { name: 'debitCard', label: 'ডেবিট কার্ড', labelEn: 'Debit card' },
+        { name: 'cheque', label: 'চেক', labelEn: 'Cheque' },
+      ],
+    });
+
+    const submit = vi.spyOn(verifyApi, 'submitStep').mockResolvedValue({
+      ...PASSED,
+      stepType: 'SERVICE_ENROLLMENT',
+    });
+
+    renderStep(ServiceEnrollmentStep, 'SERVICE_ENROLLMENT');
+
+    // ONLY ONE OF THE THREE IS ANSWERED. A service left unanswered is a service the
+    // platform does not know about, so the client's own rule refuses the form.
+    await userEvent.click(screen.getAllByLabelText('Yes')[0] as HTMLElement);
+
+    await userEvent.click(continueButton());
+
+    await waitFor(() => {
+      expect(submit).not.toHaveBeenCalled();
+    });
+  });
+
+  it('submits each service as a BOOLEAN once every one is answered', async () => {
+    arrangeStep('SERVICE_ENROLLMENT', {
+      services: [
+        { name: 'internetBanking', label: 'ইন্টারনেট ব্যাংকিং', labelEn: 'Internet banking' },
+        { name: 'debitCard', label: 'ডেবিট কার্ড', labelEn: 'Debit card' },
+        { name: 'cheque', label: 'চেক', labelEn: 'Cheque' },
+      ],
+    });
+
+    const submit = vi.spyOn(verifyApi, 'submitStep').mockResolvedValue({
+      ...PASSED,
+      stepType: 'SERVICE_ENROLLMENT',
+    });
+
+    renderStep(ServiceEnrollmentStep, 'SERVICE_ENROLLMENT');
+
+    const yesButtons = screen.getAllByLabelText('Yes');
+    const noButtons = screen.getAllByLabelText('No');
+
+    await userEvent.click(yesButtons[0] as HTMLElement);
+    await userEvent.click(noButtons[1] as HTMLElement);
+    await userEvent.click(yesButtons[2] as HTMLElement);
+
+    await userEvent.click(continueButton());
+
+    await waitFor(() => {
+      expect(submit).toHaveBeenCalled();
+    });
+
+    const payload = JSON.stringify((submit.mock.calls[0] as unknown[])[1] ?? {});
+    expect(payload).toContain('"internetBanking":true');
+    expect(payload).toContain('"debitCard":false');
+    expect(payload).toContain('"cheque":true');
+
+    // AND THE REMOVED QUESTIONS ARE NOT SUBMITTED, EVEN IF A SAVED ANSWER CARRIES THEM.
+    expect(payload).not.toContain('termsAccepted');
+    expect(payload).not.toContain('mobileBanking');
+    expect(payload).not.toContain('smsBanking');
+    expect(payload).not.toContain('eStatement');
+  });
+
+  it('does NOT submit the removed questions, even when a saved answer carries them', async () => {
+    // AN APPLICATION ANSWERED BEFORE THE REMOVAL STILL CARRIES THE OLD VALUES.
+    //
+    // <p><strong>AND A RESUMED CUSTOMER MUST NOT RE-SUBMIT THEM.</strong> The step does
+    // not ask those questions now, so the platform must not record them as answers the
+    // customer gave this time. The old answers stay where they are — on the application
+    // the bank already holds.
+    arrangeStep('SERVICE_ENROLLMENT', {
+      services: [
+        { name: 'internetBanking', label: 'ইন্টারনেট ব্যাংকিং', labelEn: 'Internet banking' },
+        { name: 'debitCard', label: 'ডেবিট কার্ড', labelEn: 'Debit card' },
+        { name: 'cheque', label: 'চেক', labelEn: 'Cheque' },
+      ],
+    });
+
+    useFlowStore.setState({
+      answers: {
+        SERVICE_ENROLLMENT: {
+          internetBanking: true,
+          debitCard: false,
+          cheque: true,
+          termsAccepted: true,
+          mobileBanking: true,
+          smsBanking: false,
+          eStatement: true,
+        },
       },
     });
 
@@ -674,31 +831,13 @@ describe('the service enrollment step', () => {
     await userEvent.click(continueButton());
 
     await waitFor(() => {
-      expect(submit).not.toHaveBeenCalled();
-    });
-  });
-
-  it('does NOT pre-tick the terms, even when a saved answer carries them', () => {
-    // A PRE-TICKED BOX IS NOT AN AGREEMENT. The saved answer says the customer agreed
-    // BEFORE — the box on THIS screen starts empty, because the agreement the bank
-    // holds is the one they made then.
-    arrangeStep('SERVICE_ENROLLMENT', {
-      services: [{ name: 'internetBanking', label: 'ইন্টারনেট ব্যাংকিং', labelEn: 'Internet banking' }],
-      termsAccepted: {
-        label: 'শর্তাবলীতে সম্মতি আছি',
-        labelEn: 'I accept the terms and conditions',
-      },
+      expect(submit).toHaveBeenCalled();
     });
 
-    useFlowStore.setState({
-      answers: { SERVICE_ENROLLMENT: { termsAccepted: true } },
-    });
-
-    renderStep(ServiceEnrollmentStep, 'SERVICE_ENROLLMENT');
-
-    // THE TERMS BOX IS THE ONE THAT IS ABOUT THE TERMS — the step's own title is not
-    // a label for an input.
-    const terms = screen.getByLabelText(/^I accept the terms/) as HTMLInputElement;
-    expect(terms.checked).toBe(false);
+    const payload = JSON.stringify((submit.mock.calls[0] as unknown[])[1] ?? {});
+    expect(payload).not.toContain('termsAccepted');
+    expect(payload).not.toContain('mobileBanking');
+    expect(payload).not.toContain('smsBanking');
+    expect(payload).not.toContain('eStatement');
   });
 });

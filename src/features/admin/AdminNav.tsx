@@ -33,12 +33,14 @@ export function AdminNav({
   staffAllowed,
   reviewAllowed,
   monitoringAllowed,
+  startSessionAllowed,
 }: {
   platformAllowed: boolean;
   settingsAllowed: boolean;
   staffAllowed: boolean;
   reviewAllowed: boolean;
   monitoringAllowed: boolean;
+  startSessionAllowed: boolean;
 }) {
   const { t } = useTranslation();
   const email = useStaffStore((state) => state.email);
@@ -85,6 +87,37 @@ export function AdminNav({
               }
             >
               {t('admin.nav.staff')}
+            </NavLink>
+          </li>
+        ) : null}
+
+        {startSessionAllowed ? (
+          <li>
+            {/*
+              THE START-SESSION LINK IS THE TENANT ADMINISTRATOR'S ALONE.
+
+              <p><strong>IT IS NOT UNDER THE SETTINGS SWITCH, AND THAT IS DELIBERATE.</strong>
+              The settings switch is shared by the platform administrator and the tenant
+              administrator, because a bank that has just been onboarded has to be
+              configurable by somebody. Starting a customer's journey has no such shared
+              case: the platform administrator is not tied to one bank, so there is no bank
+              whose customer this would be, and the API refuses them on the route.
+
+              <p><strong>AND IT IS NOT A SETTING.</strong> It is the bank's own act —
+              opening a journey for a customer who called — and it belongs in the console
+              next to the other things a bank administrator does.
+            */}
+            <NavLink
+              to="/admin/tenant/start-session"
+              className={({ isActive }) =>
+                `block rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  isActive
+                    ? 'bg-brand-50 text-brand-800'
+                    : 'text-ink-700 hover:bg-ink-100'
+                }`
+              }
+            >
+              {t('admin.nav.startSession')}
             </NavLink>
           </li>
         ) : null}

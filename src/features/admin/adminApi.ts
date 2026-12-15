@@ -63,6 +63,19 @@ export interface StaffMember {
    * value.
    */
   branchCode: string | null;
+  /**
+   * The branch's name, or null.
+   *
+   * <p><strong>THE NAME IS CARRIED BESIDE THE CODE, BECAUSE A CODE IS NOT A PLACE.</strong>
+   * "BR002" tells an administrator which branch in a list of codes, but "Rangpur Sadar
+   * Branch" is what they read out loud to a member of staff. The code is what a case
+   * carries; the name is what a person says.
+   *
+   * <p><strong>AND IT IS NULL WHEN THE CODE IS NULL — AND ALSO WHEN THE BANK NO LONGER
+   * HAS THAT BRANCH.</strong> A branch the bank deleted leaves the assignment pointing at
+   * nothing, and the code alone is the honest answer in that case.
+   */
+  branchName: string | null;
 }
 
 /**
@@ -223,6 +236,41 @@ export async function listOwnStaff(
   return apiRequest<StaffMember[]>({
     ...options,
     path: '/dashboard/v1/client/staff',
+    method: 'GET',
+    auth: 'staff',
+  });
+}
+
+/**
+ * The signed-in staff member's own bank.
+ */
+export interface OwnTenant {
+  /**
+   * The bank's identifier, or null when the caller works for every bank.
+   *
+   * <p><strong>NULL IS A FACT, NOT AN ABSENCE.</strong> A platform administrator works for
+   * every bank, so there is no one bank to name — and the value says so.
+   */
+  id: string | null;
+  /**
+   * The bank's display name, or null when the caller works for every bank.
+   *
+   * <p>The name comes from the CALLER'S OWN tenant, which the server's row-level
+   * security makes the only row the caller can read. A staff member of one bank is
+   * never shown another's name.
+   */
+  name: string | null;
+}
+
+/**
+ * Reads the bank the signed-in staff member works for.
+ */
+export async function getOwnTenant(
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body'>> = {},
+): Promise<OwnTenant> {
+  return apiRequest<OwnTenant>({
+    ...options,
+    path: '/dashboard/v1/tenant/me',
     method: 'GET',
     auth: 'staff',
   });
@@ -422,6 +470,50 @@ export async function updateKycSteps(
     path: '/dashboard/v1/settings/kyc-steps',
     method: 'PUT',
     body: { enabledSteps },
+    auth: 'staff',
+  });
+}
+
+/**
+ * A customer's verification, as the administrator's console shows it.
+ *
+ * <p><strong>THERE IS NO HANDOFF CODE FIELD, AND NO LINK FIELD EITHER.</strong> The code is
+ * inside the link, and the link is the thing the administrator SENDS. A table that showed
+ * the link again would show a live credential in a list of ten rows, for no benefit — the
+ * administrator has the link on the page they created it on, and the code is spent the
+ * moment the customer opens it.
+ */
+export interface CreatedSessionLink {
+  /** The session's identifier. */
+  sessionId: string;
+  /** The link to send to the customer. */
+  handoffUrl: string;
+  /** The reference the session carries — the bank's own label for the customer. */
+  customerReference: string;
+  /** When the session expires. */
+  expiresAt: string;
+}
+
+/**
+ * Starts a customer's verification and returns the link to send them.
+ *
+ * <p><strong>THE TENANT IS THE JWT'S CLAIM AND NOT A PARAMETER.</strong> There is no
+ * tenant in the path and no tenant in the body — a tenant administrator can only ever
+ * start a journey for their own bank, and there is no field they could aim at another.
+ *
+ * @param customerReference the bank's own reference for the customer, or null to have one
+ *   generated
+ * @returns the created session and its link
+ */
+export async function createKycSession(
+  customerReference: string | null,
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body'>> = {},
+): Promise<CreatedSessionLink> {
+  return apiRequest<CreatedSessionLink>({
+    ...options,
+    path: '/dashboard/v1/kyc-sessions',
+    method: 'POST',
+    body: { customerReference },
     auth: 'staff',
   });
 }

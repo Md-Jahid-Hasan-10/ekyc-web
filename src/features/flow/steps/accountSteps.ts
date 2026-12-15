@@ -24,6 +24,7 @@
  */
 
 import type { Locale } from '@/i18n';
+import { translate } from '@/i18n';
 
 /**
  * The kinds of control a configured field can be rendered as.
@@ -126,6 +127,27 @@ const FIELD_KINDS: Record<string, FieldKind> = {
 };
 
 /**
+ * The field that answers each customer-answered risk factor.
+ *
+ * <p><strong>THE PLATFORM'S THREE QUESTIONS, AND THE FIELDS THEY ARE ANSWERED BY.</strong>
+ * The bank edits its risk matrix in the console, and the option's LABEL there is the one
+ * the reviewer reads. But the customer answers the same question on their phone, in their
+ * own language, and a Bangla screen showing an English answer is a question a Bangla
+ * customer cannot answer confidently.
+ *
+ * <p><strong>AND THE OPTION'S CODE IS THE KEY, NOT ITS TEXT.</strong> A bank may rename
+ * an option, and the platform must not show a stale name for an answer the bank has
+ * changed. So the customer's label is looked up by the option's CODE, and the bank's own
+ * label is what the customer sees when the code is not one the platform knows — the
+ * bank's text is never lost, it is the fallback.
+ */
+const RISK_OPTION_NAMESPACE_BY_FIELD: Record<string, string> = {
+  profession: 'riskOptions.profession',
+  monthlyIncome: 'riskOptions.monthlyIncome',
+  sourceOfFunds: 'riskOptions.sourceOfFunds',
+};
+
+/**
  * Reads one configured field.
  *
  * @param raw    the field as the configuration holds it
@@ -160,7 +182,7 @@ function readField(raw: unknown, locale: Locale): ConfiguredField | null {
       }
       options.push({
         value,
-        label: readLocalised(option, locale) ?? value,
+        label: readOptionLabel(name, option, locale),
       });
     }
   }
@@ -174,6 +196,42 @@ function readField(raw: unknown, locale: Locale): ConfiguredField | null {
     placeholderLabel: readString(record, 'placeholderLabel') ?? '',
     prefilledFrom: readString(record, 'prefilledFrom'),
   };
+}
+
+/**
+ * The label a dropdown option is shown with.
+ *
+ * <p><strong>THE PLATFORM'S OWN WORDING FOR AN ANSWER THE PLATFORM KNOWS.</strong> The
+ * three customer-answered questions have a fixed set of answers, and the platform knows
+ * what each one is called in the customer's language. So the customer's label is looked
+ * up by the option's CODE.
+ *
+ * <p><strong>AND THE BANK'S OWN LABEL IS THE FALLBACK.</strong> A bank that added an
+ * option of its own wrote a label for it, and that label is what its customer reads —
+ * the platform must not replace it with the option's code.
+ *
+ * @param fieldName the field the option belongs to
+ * @param option    the option, as the configuration holds it
+ * @param locale    the customer's language
+ * @returns the label
+ */
+function readOptionLabel(
+  fieldName: string,
+  option: Record<string, unknown>,
+  locale: Locale,
+): string {
+  const namespace = RISK_OPTION_NAMESPACE_BY_FIELD[fieldName];
+  const value = readString(option, 'value');
+
+  if (namespace !== undefined && value !== null) {
+    const localised = translate(locale, `${namespace}.${value}`);
+    // A MISSING TRANSLATION RETURNS THE KEY, AND A KEY IS NOT A LABEL.
+    if (localised !== `${namespace}.${value}`) {
+      return localised;
+    }
+  }
+
+  return readLocalised(option, locale) ?? value ?? '';
 }
 
 /**
@@ -230,13 +288,76 @@ export function readOptions(
 }
 
 /**
+ * The account types the PLATFORM offers, when the bank names none.
+ *
+ * <p><strong>WHY THESE ARE THE SAME FIVE THE SERVER ACCEPTS.</strong> The server's
+ * validator falls back to this exact set when the step's configuration names no account
+ * types — so a customer may answer with any of them. A client that rendered nothing
+ * would be showing the customer a step they cannot answer, on a step the server would
+ * have accepted an answer for. The two lists must not drift, because one is what the
+ * customer is offered and the other is what the server will take.
+ *
+ * <p><strong>AND THE ORDER IS THE ORDER THEY ARE OFFERED IN.</strong> A bank that
+ * configures its own list decides its own order; a bank that names none gets the
+ * platform's, in the platform's order.
+ */
+export const DEFAULT_ACCOUNT_TYPES = [
+  'SAVINGS',
+  'CURRENT',
+  'STUDENT',
+  'FIXED_DEPOSIT',
+  'DPS',
+] as const;
+
+/**
+ * The Bangla names of the platform's default account types.
+ *
+ * <p><strong>WHY THE PLATFORM CARRIES NAMES FOR ITS OWN DEFAULTS.</strong> The tenant
+ * that configured no labels still needs its customers to read a label rather than an
+ * identifier. These are the same words the bank that DID configure labels sends, so a
+ * customer who changes bank mid-journey sees no difference.
+ */
+const DEFAULT_ACCOUNT_TYPE_LABELS_BN: Record<string, string> = {
+  SAVINGS: 'সঞ্চয়',
+  CURRENT: 'চলতি',
+  STUDENT: 'শিক্ষার্থী',
+  FIXED_DEPOSIT: 'ফিক্সড ডিপোজিট',
+  DPS: 'ডিপিএস',
+};
+
+/**
+ * The English names of the platform's default account types.
+ */
+const DEFAULT_ACCOUNT_TYPE_LABELS_EN: Record<string, string> = {
+  SAVINGS: 'Savings',
+  CURRENT: 'Current',
+  STUDENT: 'Student',
+  FIXED_DEPOSIT: 'Fixed deposit',
+  DPS: 'DPS',
+};
+
+/**
  * The account types the bank offers.
+ *
+ * <p><strong>WHY AN EMPTY CONFIGURATION DOES NOT MEAN AN EMPTY LIST.</strong> A tenant
+ * onboarded through the platform's default journey has a published configuration that
+ * names no account types — and the step then rendered its legend and NO options at all.
+ * The customer was asked a question with no answers, on a step the server was perfectly
+ * willing to accept an answer for. So an empty configuration falls back to the
+ * platform's default list, which is the same list the server falls back to.
+ *
+ * <p><strong>AND A BANK THAT WANTS FEWER TYPES SAYS SO.</strong> The fallback is for the
+ * tenant that said nothing. A tenant that names two types gets two.
  *
  * @param config the step's configuration
  * @returns the account types, in the bank's order
  */
 export function readAccountTypes(config: Record<string, unknown> | undefined): string[] {
-  return readOptions(config, 'accountTypes');
+  const configured = readOptions(config, 'accountTypes');
+  if (configured.length > 0) {
+    return configured;
+  }
+  return [...DEFAULT_ACCOUNT_TYPES];
 }
 
 /**
@@ -274,7 +395,14 @@ export function accountTypeLabel(
       }
     }
   }
-  return value;
+
+  // THE BANK NAMED NO LABEL, AND THE RAW VALUE IS NOT A LABEL.
+  //
+  // "SAVINGS" is an internal identifier. A customer reads a label, and a customer shown
+  // "FIXED_DEPOSIT" is being shown the bank's plumbing. So the platform's own labels
+  // are used — the same words the bank that DID configure labels sends.
+  const fallback = locale === 'bn' ? DEFAULT_ACCOUNT_TYPE_LABELS_BN : DEFAULT_ACCOUNT_TYPE_LABELS_EN;
+  return fallback[value] ?? value;
 }
 
 /**
@@ -291,7 +419,80 @@ export interface ConfiguredService {
 }
 
 /**
+ * THE PLATFORM'S THREE SERVICES, AND THEIR LABELS.
+ *
+ * <p><strong>EXACTLY THREE, AND THESE ARE THE SAME THREE THE SERVER ACCEPTS.</strong>
+ * Internet banking, a debit card and a cheque. The terms checkbox and the mobile
+ * banking, SMS banking and e-statement services were removed from this step, so they
+ * are not offered — and the server does not ask for them either.
+ *
+ * <p><strong>AND THE LABELS ARE THE CUSTOMER'S, NOT THE FIELD NAMES.</strong> A customer
+ * reads "Internet banking", not "internetBanking". A radio group labelled with the
+ * field's own name is the platform's plumbing shown to a person, and a customer who
+ * cannot read the question cannot answer it.
+ */
+const DEFAULT_SERVICES: ReadonlyArray<{ name: string; label: string; labelEn: string }> = [
+  { name: 'internetBanking', label: 'ইন্টারনেট ব্যাংকিং', labelEn: 'Internet banking' },
+  { name: 'debitCard', label: 'ডেবিট কার্ড', labelEn: 'Debit card' },
+  { name: 'cheque', label: 'চেক', labelEn: 'Cheque' },
+];
+
+/**
+ * The platform's currencies, in the order they are offered.
+ *
+ * <p><strong>BDT FIRST, AND THE SECOND IS USD.</strong> A Bangladesh bank opens its
+ * accounts in taka, and a remittance account is opened in dollars often enough to be
+ * worth offering.
+ *
+ * <p><strong>AND THIS IS THE SAME LIST THE SERVER ACCEPTS.</strong> The client must not
+ * offer a currency the server would refuse, and the server must not refuse a currency
+ * the client offered — so the list is the same one on both sides.
+ */
+export const DEFAULT_CURRENCIES = ['BDT', 'USD'] as const;
+
+/**
+ * The platform's three services, as the form shows them.
+ *
+ * @param locale the customer's language
+ * @returns the services
+ */
+function defaultServices(locale: Locale): ConfiguredService[] {
+  return DEFAULT_SERVICES.map((service) => ({
+    name: service.name,
+    label: locale === 'bn' ? service.label : service.labelEn,
+  }));
+}
+
+/**
+ * Reads the currency list.
+ *
+ * <p><strong>AN EMPTY CONFIGURATION DOES NOT MEAN AN EMPTY LIST.</strong> A dropdown with
+ * no options opens onto nothing, and the customer cannot choose an account's currency
+ * at all. So the platform's own list stands when the bank named none — and the bank's
+ * list replaces it when the bank named some.
+ *
+ * @param config the step's configuration
+ * @returns the currencies, in the bank's order
+ */
+export function readCurrencies(config: Record<string, unknown> | undefined): string[] {
+  const configured = readOptions(config, 'currencies');
+  if (configured.length > 0) {
+    return configured;
+  }
+  return [...DEFAULT_CURRENCIES];
+}
+
+/**
  * Reads the service list.
+ *
+ * <p><strong>AN EMPTY CONFIGURATION DOES NOT MEAN AN EMPTY LIST EITHER.</strong> The step
+ * asks three questions and the server demands three answers, so a step that renders no
+ * radio group is a step the customer cannot complete — and the server would have
+ * accepted every one of the three. So the platform's own three stand when the bank
+ * named none.
+ *
+ * <p><strong>AND THE BANK'S OWN LIST WINS WHEN IT NAMES ONE.</strong> A bank that
+ * configures its own services gets its own services.
  *
  * @param config the step's configuration
  * @param locale the customer's language
@@ -302,12 +503,12 @@ export function readServices(
   locale: Locale = 'en',
 ): ConfiguredService[] {
   if (config === undefined) {
-    return [];
+    return defaultServices(locale);
   }
 
   const raw = config['services'];
   if (!Array.isArray(raw)) {
-    return [];
+    return defaultServices(locale);
   }
 
   const services: ConfiguredService[] = [];
@@ -325,6 +526,11 @@ export function readServices(
       label: readLocalised(record, locale) ?? name,
     });
   }
+
+  if (services.length === 0) {
+    return defaultServices(locale);
+  }
+
   return services;
 }
 
@@ -353,30 +559,6 @@ function readLocalised(
   const fallback = locale === 'bn' ? 'labelEn' : 'label';
 
   return readString(record, localised) ?? readString(record, fallback);
-}
-
-/**
- * The terms-and-conditions box.
- *
- * @param config the step's configuration
- * @param locale the customer's language
- * @returns the label for the terms, or null when there is no terms box
- */
-export function readTermsLabel(
-  config: Record<string, unknown> | undefined,
-  locale: Locale = 'en',
-): string | null {
-  if (config === undefined) {
-    return null;
-  }
-
-  const raw = config['termsAccepted'];
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
-    return null;
-  }
-
-  const record = raw as Record<string, unknown>;
-  return readLocalised(record, locale);
 }
 
 /**

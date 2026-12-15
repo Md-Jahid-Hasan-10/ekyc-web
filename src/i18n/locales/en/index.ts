@@ -240,6 +240,54 @@ export const en: MessageTree = {
     },
 
     /*
+     * THE THREE DROPDOWNS' OWN ANSWERS, IN ENGLISH.
+     *
+     * <p><strong>WHY THE CUSTOMER'S THREE QUESTIONS NEED THEIR OWN ANSWERS HERE.</strong>
+     * The bank edits its risk matrix in the console, and the option's LABEL there is the
+     * one the reviewer reads. The customer answers the same question on their phone, and
+     * the platform's own wording for an answer is the one that reads like a bank form.
+     *
+     * <p><strong>AND THE OPTION'S CODE IS THE KEY, NOT ITS TEXT.</strong> A bank may
+     * rename an option, and the platform must not show a stale name for an answer the
+     * bank has changed — so the customer's label is looked up by the option's CODE, and
+     * the bank's own label is what the customer sees when the code is not one the
+     * platform knows. The bank's text is never lost; it is the fallback.
+     */
+    riskOptions: {
+      profession: {
+        SALARIED_PRIVATE: 'Salaried (private)',
+        GOVERNMENT_SERVICE: 'Government service',
+        BUSINESS_OWNER: 'Business owner',
+        SELF_EMPLOYED_FREELANCER: 'Self-employed / Freelancer',
+        PROFESSIONAL: 'Professional (doctor, engineer, lawyer)',
+        STUDENT: 'Student',
+        HOMEMAKER: 'Homemaker',
+        FARMER: 'Farmer',
+        RETIRED: 'Retired',
+        POLITICIAN_SPO: 'Politician / senior public official',
+        UNEMPLOYED: 'Unemployed',
+        OTHER: 'Other',
+      },
+      monthlyIncome: {
+        BELOW_25K: 'Below 25,000',
+        BETWEEN_25K_50K: '25,000 to 50,000',
+        BETWEEN_50K_100K: '50,001 to 100,000',
+        BETWEEN_100K_200K: '100,001 to 200,000',
+        ABOVE_200K: 'Above 200,000',
+      },
+      sourceOfFunds: {
+        SALARY: 'Salary',
+        BUSINESS_INCOME: 'Business income',
+        REMITTANCE: 'Remittance',
+        SAVINGS: 'Savings',
+        INVESTMENT: 'Investment',
+        INHERITANCE_OR_GIFT: 'Inheritance or gift',
+        AGRICULTURE: 'Agriculture',
+        OTHER: 'Other',
+      },
+    },
+
+    /*
      * THE REVIEWER'S STRINGS (task 9.12).
      *
      * <p><strong>WHY THE REVIEWER'S COPY IS IN THE SAME CATALOGUE AS THE CUSTOMER'S.</strong>
@@ -293,6 +341,8 @@ export const en: MessageTree = {
       customerReference: 'Customer reference',
       status: 'Status',
       branch: 'Branch',
+      branchDistrict: 'District',
+      branchThana: 'Thana',
       phone: 'Phone',
       email: 'Email',
       submitted: 'Submitted',
@@ -470,6 +520,35 @@ export const en: MessageTree = {
     title: 'Administration',
 
     /*
+     * THE BANK'S NAME, ABOVE THE CONSOLE.
+     *
+     * <p><strong>THIS IS A LABEL FOR THE NAME, NOT THE NAME ITSELF.</strong> The bank's
+     * name comes from the server — it is the bank's own — so it is never written here.
+     */
+    bankName: {
+      label: 'Your bank',
+      /*
+       * A MAKER OR A CHECKER WITH NO BRANCH.
+       *
+       * <p><strong>THIS IS A FACT THE BANK CAN FIX, NOT A BROKEN SCREEN.</strong> A maker
+       * who has not been assigned to a branch yet still signs in and still works — they
+       * simply have no queue to be routed to. The line says so in words, so they know to
+       * ask their administrator rather than to think the console has failed.
+       */
+      noBranch: 'No branch assigned',
+      /*
+       * THE HEADER'S OWN WAIT, AND ITS OWN FAILURE.
+       *
+       * <p><strong>NEITHER ONE BLOCKS THE PAGE.</strong> The role and the branch are a
+       * convenience on top of a console that works without them. A failed read shows a
+       * small retry here, in the header — not an error banner across every page of the
+       * console, and not a page that stops working.
+       */
+      loadingProfile: 'Loading your details…',
+      profileFailed: 'Your role and branch could not be loaded.',
+    },
+
+    /*
      * THE ADMIN CONSOLE'S STRINGS.
      *
      * <p><strong>TWO TIERS, ONE CATALOGUE.</strong> The platform tier manages every bank;
@@ -490,6 +569,44 @@ export const en: MessageTree = {
       kycSteps: 'KYC steps',
       riskMatrix: 'Risk matrix',
       branches: 'Branches',
+      startSession: 'Start session',
+    },
+
+    /*
+     * THE TENANT ADMINISTRATOR'S "START SESSION" PAGE.
+     *
+     * <p><strong>THE NOTE IS THE POINT OF THE PAGE.</strong> An administrator is about to
+     * hand a live link to a customer — over SMS, over a message, or on paper — and the
+     * sentence under the button tells them what the link is for and that it is for one
+     * customer. Without it, an administrator has no way to know whether the link is
+     * reusable.
+     */
+    startSession: {
+      heading: 'Start a customer verification',
+      intro:
+        'Create a link and send it to your customer. It works for one customer, and it expires.',
+      reference: 'Customer reference',
+      referencePlaceholder: 'Optional — leave blank and the platform will generate one',
+      referenceNote:
+        "Your own file reference for this customer. It is what your bank will see on the case.",
+      create: 'Create link',
+      createFailed: 'The link could not be created.',
+      sendNote: 'Send this link to the customer. It works for one customer.',
+      linkHeading: 'Link created',
+      linkNote: 'Send this link to the customer. It works for one customer.',
+      link: 'Link',
+      expires: 'Expires at',
+      copy: 'Copy link',
+      copied: 'Copied',
+      open: 'Open in new tab',
+      /*
+       * THE CUSTOMER WILL BE ASKED FOR A BRANCH, AND THIS BANK HAS NONE TO OFFER.
+       *
+       * The link is about to be handed to a real person, and the one thing that will
+       * stop them is the branch step. So the message is here, where the link is made.
+       */
+      noBranchWarning:
+        'Add at least one branch before starting customer sessions. A customer is asked which district and which thana they are in, and a branch with no district and no thana cannot be offered.',
     },
 
     tenants: {
@@ -503,6 +620,13 @@ export const en: MessageTree = {
       adminEmail: "First administrator's email",
       adminEmailNote:
         'They receive an invitation and set their own password. The invitation token is shown once.',
+      /*
+       * THE DUPLICATE ADDRESS REFUSAL.
+       *
+       * The API refuses an address that any bank already holds, and it refuses without
+       * naming the owning bank — so this sentence says what to do and nothing more.
+       */
+      adminEmailTaken: 'This email is already in use. Use a different email.',
       identifier: 'Identifier',
       empty: 'No banks have been onboarded yet.',
       loadFailed: 'The list of banks could not be loaded.',
@@ -552,6 +676,13 @@ export const en: MessageTree = {
       invite: 'Invite a staff member',
       cancel: 'Cancel',
       email: 'Email address',
+      /*
+       * THE DUPLICATE ADDRESS REFUSAL.
+       *
+       * The API refuses an address that any bank already holds, and it refuses without
+       * naming the owning bank — so this sentence says what to do and nothing more.
+       */
+      emailTaken: 'This email is already in use. Use a different email.',
       role: 'Role',
       roleNote:
         'A maker prepares a case and a checker decides it. They must be two different people.',
@@ -607,6 +738,17 @@ export const en: MessageTree = {
       branchChoose: 'Choose a branch',
       branchNote:
         'A maker or a checker works at one branch. The cases they review are the ones raised there.',
+      /*
+       * MOVING SOMEBODY TO ANOTHER BRANCH.
+       *
+       * A maker hired at one branch may be moved to another — a transfer, a promotion, a
+       * branch that lost its reviewer. The move is offered only to the people who work a
+       * queue, because an administrator belongs to the whole bank and has no branch to be
+       * moved to.
+       */
+      changeBranch: 'Change branch',
+      saveBranch: 'Save branch',
+      branchChangeFailed: 'The branch could not be changed.',
       branchNoneOpen:
         'This bank has no open branch. Open a branch before hiring a maker or a checker.',
       /*
@@ -778,6 +920,61 @@ export const en: MessageTree = {
         'The code cannot be changed once the branch exists — the applications already filed under it are named by it.',
       formIntro:
         'The code is what the customer chooses the branch by, so it must be short and readable.',
+      /*
+       * THE SEARCH AND THE FILTER.
+       *
+       * A bank's branch list grows, and an administrator who knows the branch as
+       * "Dhanmondi" or as "BR-003" is looking for the same branch. The filter offers
+       * only the districts this bank has a branch in — a district with no branch of
+       * this bank would show an empty table, which reads as "this bank has no
+       * branches" and is the opposite of the truth.
+       */
+      search: 'Search branches',
+      filterByDistrict: 'Filter by district',
+      allDistricts: 'Every district',
+      noMatches: 'No branch matches that search.',
+      /*
+       * THE THANA, WHICH IS THE DISTRICT'S OWN THANAS.
+       */
+      thana: 'Thana',
+      chooseDistrict: 'Choose a district',
+      chooseThana: 'Choose a thana',
+      chooseDistrictFirst: 'Choose a district first',
+      /*
+       * WHERE THE BRANCH IS, IN WORDS A CUSTOMER CAN USE.
+       */
+      address: 'Address',
+      addressNote:
+        'Optional. Shown to the customer so they can check they are going to the right place.',
+      /*
+       * THE LEGACY BRANCHES, AND WHY THEY ARE MARKED.
+       *
+       * They were seeded before the platform knew about thanas, so they are in no
+       * district and no thana — and the customer, who is asked which district and
+       * which thana, cannot be offered them at all. They stay in the table because
+       * the applications already filed under them still name them.
+       */
+      setLocation: 'Set district and thana',
+      /*
+       * THE BANK HAS NOTHING THE CUSTOMER CAN CHOOSE.
+       *
+       * Every branch is either closed or has no place, so the customer reaches the
+       * branch step and finds an empty picker. The administrator has to know that
+       * here, not from a customer's complaint.
+       */
+      noOfferableTitle: 'No branch can be offered to customers yet',
+      noOfferableBody:
+        'Customers are asked which district and which thana they are in, so a branch with no district and no thana cannot be offered at all. Edit each branch and give it a district and a thana, or add a new branch.',
+      /*
+       * THE TWO PLACEMENT REFUSALS.
+       *
+       * Both are the administrator's own doing and both need a sentence that says
+       * what to do next, rather than the server's English.
+       */
+      thanaNotInDistrict:
+        'That thana is not in the district you chose. Pick a thana from the district, or change the district.',
+      duplicateName:
+        'This bank already has a branch with that name in that thana. Choose another name, or another thana.',
     },
 
     /*
@@ -849,6 +1046,28 @@ export const en: MessageTree = {
       steps they already completed not asked again.
     */
     resumeContinue: {
+      /*
+        THE START VIA THE BANK'S LINK.
+
+        The customer does NOT start an application here — the bank's administrator sends
+        them a link, and the link is the only way in. So the line is there to say where the
+        customer should go if they have no link in front of them, and it is a line and
+        not a button, because there is nothing on this page that can start a journey.
+      */
+      startViaBank: 'To start a new KYC, use the link your bank sent you.',
+      /*
+        THE MULTI-BANK CHOICE.
+
+        A number can have an unfinished application in more than one bank. The customer
+        chooses the BANK, and the list carries the bank's display name only — no
+        customer reference, no session id, no phone number. The banks named are the ones
+        this number has something in, and no others.
+      */
+      chooseBankTitle: 'Choose the bank to continue with',
+      chooseBankHint:
+        'This mobile number has an unfinished application in more than one bank. Choose the one you want to continue.',
+      continueInBank: 'Continue',
+      noBankChosen: 'Choose a bank to continue.',
       /*
         THE TWO SCREENS OF THE RESUME PATH.
 
@@ -976,8 +1195,9 @@ export const en: MessageTree = {
       chooseOne: 'Please choose one',
       required: 'This must be filled in.',
       invalid: 'This is not in the right form. Please check it.',
-      termsRequired: 'You must accept the terms and conditions to continue.',
       sameAsPresentApplied: 'Your permanent address is the same as your present address.',
+      stepUnavailable:
+        'This step is not available right now. Please go back and try again, or contact your bank.',
       customerInformation: {
         description:
           'Tell us about yourself. We have filled in what we read from your identity card — please check it and correct anything that is wrong.',
@@ -992,8 +1212,6 @@ export const en: MessageTree = {
         initialDeposit: 'Opening deposit',
         maximum: 'The most we can accept is {maximum}.',
         modeOfOperation: 'Who will operate the account?',
-        statementPreference: 'How would you like your statements?',
-        smsAlert: 'Would you like SMS alerts on every transaction?',
       },
       nominee: {
         description:
@@ -1019,8 +1237,7 @@ export const en: MessageTree = {
           'A nominee under 18 needs a guardian named. Please fill in the guardian details.',
       },
       serviceEnrollment: {
-        description:
-          'Choose the services you want on the account, and accept the terms and conditions.',
+        description: 'Choose the services you want on this account.',
       },
     },
     nid: {
@@ -1171,6 +1388,36 @@ export const en: MessageTree = {
       search: 'Search for a branch',
       required: 'Please choose a branch.',
       noResults: 'No branch was found under that name. Please try another name.',
+      noBranches: 'This bank has no branches available yet. Please contact the bank.',
+      noBranchAssigned:
+        'The bank has not told us which branch to use yet. Please contact the bank.',
+      /*
+       * THE THREE QUESTIONS.
+       *
+       * A branch is a PLACE, and a place is a district and a thana. The customer is
+       * asked where they are, then which thana, then which branch — so every answer
+       * leads to another, and the customer is never shown a branch they have to
+       * recognise.
+       */
+      district: 'District',
+      districtRequired: 'Please choose your district.',
+      chooseDistrict: 'Choose your district',
+      chooseDistrictFirst: 'Choose a district first',
+      thana: 'Thana',
+      thanaRequired: 'Please choose your thana.',
+      chooseThana: 'Choose your thana',
+      chooseThanaFirst: 'Choose a district and a thana first.',
+      branch: 'Branch',
+      /*
+       * THE SAVED BRANCH IS GONE.
+       *
+       * The bank closed it, or moved it, since the customer chose it. Their answer is
+       * still what the platform holds until they make a new one — but it cannot be
+       * submitted, because the bank no longer takes applications there.
+       */
+      savedBranchGoneTitle: 'The branch you chose is no longer available',
+      savedBranchGoneBody:
+        'This bank does not take applications at that branch any more. Please choose another one.',
     },
     submit: {
       title: 'Submit your details',
@@ -1258,6 +1505,18 @@ export const en: MessageTree = {
       */
       step_application_submitted:
         'Your application has already been submitted, so it cannot be changed. Its status is {status}.',
+      /*
+        THE ONE-KYC-PER-BANK CODE.
+
+        <p>The customer proved they own a number that already has an application at
+        THIS bank. They are told the application exists and what state it is in — the
+        status is the bank's own vocabulary, and the customer asked what happens to
+        their application. Another bank is not mentioned: it is not this screen's
+        business, and naming another bank's application would leak another tenant's
+        relationship with this customer.
+      */
+      kyc_already_completed:
+        'A KYC has already been completed for this mobile number in this bank, so a new one cannot be started. Its status is {status}.',
       /*
         THE OTP CODES, AND WHY THEY ARE HERE.
 

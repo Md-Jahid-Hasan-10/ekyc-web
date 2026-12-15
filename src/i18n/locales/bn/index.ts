@@ -249,6 +249,56 @@ export const bn: MessageTree = {
     },
 
     /*
+     * THE THREE DROPDOWNS' OWN ANSWERS, IN BANGLA.
+     *
+     * <p><strong>WHY THE CUSTOMER'S THREE QUESTIONS NEED THEIR OWN ANSWERS HERE.</strong>
+     * The bank edits its risk matrix in the console, and the option's LABEL there is the
+     * one the reviewer reads — an administrator writing "Salaried (private)" means exactly
+     * that. But the customer answers the same question on their phone, in their own
+     * language, and "Salaried (private)" in an English string on a Bangla screen is a
+     * question a Bangla customer cannot answer confidently.
+     *
+     * <p><strong>AND THE OPTION'S CODE IS THE KEY, NOT ITS TEXT.</strong> A bank may
+     * rename an option, and the platform must not show a stale name for an answer the
+     * bank has changed — so the customer's label is looked up by the option's CODE, and
+     * the bank's own label is what the customer sees when the code is not one the
+     * platform knows. The bank's text is never lost; it is the fallback.
+     */
+    riskOptions: {
+      profession: {
+        SALARIED_PRIVATE: 'বেসলিক চাকরিজীবী',
+        GOVERNMENT_SERVICE: 'সরকারি চাকরিজীবী',
+        BUSINESS_OWNER: 'ব্যবসার মালিক',
+        SELF_EMPLOYED_FREELANCER: 'স্বনির্ভরশীল / ফ্রিল্যান্সার',
+        PROFESSIONAL: 'পেশাদার (ডাক্তার, প্রকৌশলী, আইনজীবী)',
+        STUDENT: 'শিক্ষার্থী',
+        HOMEMAKER: 'গৃহকর্মী',
+        FARMER: 'কৃষক',
+        RETIRED: 'অবসরপ্রাপ্ত',
+        POLITICIAN_SPO: 'রাজনীতিবিদ / সরকারি উচ্চপদে',
+        UNEMPLOYED: 'বেকার',
+        OTHER: 'অন্যান্য',
+      },
+      monthlyIncome: {
+        BELOW_25K: '২৫,০০০ টাকার কম',
+        BETWEEN_25K_50K: '২৫,০০০ থেকে ৫০,০০০ টাকা',
+        BETWEEN_50K_100K: '৫০,০০১ থেকে ১,০০,০০০ টাকা',
+        BETWEEN_100K_200K: '১,০০,০০১ থেকে ২,০০,০০০ টাকা',
+        ABOVE_200K: '২,০০,০০০ টাকার বেশি',
+      },
+      sourceOfFunds: {
+        SALARY: 'বেতন',
+        BUSINESS_INCOME: 'ব্যবসার আয়',
+        REMITTANCE: 'রেমিট্যান্স',
+        SAVINGS: 'সঞ্চয়',
+        INVESTMENT: 'বিনিয়োগ',
+        INHERITANCE_OR_GIFT: 'উত্তরাধিকার বা উৎসাহ',
+        AGRICULTURE: 'কৃষি',
+        OTHER: 'অন্যান্য',
+      },
+    },
+
+    /*
      * THE REVIEWER'S STRINGS (task 9.12).
      *
      * <p><strong>WHY THE REVIEWER'S COPY IS IN THE SAME CATALOGUE AS THE CUSTOMER'S.</strong>
@@ -302,6 +352,8 @@ export const bn: MessageTree = {
       customerReference: 'গ্রাহকের পরিচিতি',
       status: 'অবস্থা',
       branch: 'শাখা',
+      branchDistrict: 'জেলা',
+      branchThana: 'থানা',
       phone: 'ফোন',
       email: 'ইমেইল',
       submitted: 'জমার সময়',
@@ -474,6 +526,34 @@ export const bn: MessageTree = {
     title: 'প্রশাসন',
 
     /*
+     * ব্যাংকের নাম — কনসোলের উপরে।
+     *
+     * <p><strong>এটি নামের জন্য একটি লেবেল, নাম নয়।</strong> ব্যাংকের নাম সার্ভার থেকে আসে —
+     * এটি ব্যাংকের নিজের নাম — তাই এখানে কখনও লেখা হয় না।
+     */
+    bankName: {
+      label: 'আপনার ব্যাংক',
+      /*
+       * মেকার বা চেকারের কোনো শাখা নেই।
+       *
+       * <p><strong>এটি ব্যাংক ঠিক করতে পারে এমন একটি তথ্য, কোনো ভাঙা পর্দা নয়।</strong> যে
+       * মেকারকে এখনও কোনো শাখায় নিয়োগ দেওয়া হয়নি, তিনিও সাইন ইন করেন ও কাজ করেন — তাঁর
+       * শুধু এমন কোনো সারি নেই যেখানে কেস পাঠানো যেত। এই লাইনটি তা কথাতেই বলে, যাতে তিনি
+       * কনসোল ভাঙা ভেবে না বসে প্রশাসককে বলেন।
+       */
+      noBranch: 'কোনো শাখা নিয়োগ দেওয়া হয়নি',
+      /*
+       * হেডারের নিজের অপেক্ষা, এবং নিজের ব্যর্থতা।
+       *
+       * <p><strong>দুটোই পাতাকে আটকে রাখে না।</strong> ভূমিকা ও শাখা হলো কনসোলের উপরে একটি
+       * সুবিধা, যার ছাড়াও কনসোল চলে। পড়া ব্যর্থ হলে এখানে, হেডারে, ছোট একটি "আবার চেষ্টা"
+       * দেখায় — কনসোলের প্রতিটি পাতায় বড় একটি ত্রুটি-ব্যানার নয়, আর পাতা থেমে যাওয়াও নয়।
+       */
+      loadingProfile: 'আপনার তথ্য লোড হচ্ছে…',
+      profileFailed: 'আপনার ভূমিকা ও শাখা লোড করা যায়নি।',
+    },
+
+    /*
      * দুই স্তর, এক ক্যাটালগ।
      *
      * প্ল্যাটফর্ম স্তর সব ব্যাংক পরিচালনা করে; টেন্যান্ট স্তর একটি ব্যাংক।
@@ -490,6 +570,42 @@ export const bn: MessageTree = {
       kycSteps: 'কেওয়াইসি ধাপ',
       riskMatrix: 'রিস্ক ম্যাট্রিক্স',
       branches: 'শাখাসমূহ',
+      startSession: 'সেশন শুরু করুন',
+    },
+
+    /*
+     * টেন্যান্ট প্রশাসকের "সেশন শুরু করুন" পাতা।
+     *
+     * <p><strong>নোটটিই এই পাতার মূল কথা।</strong> প্রশাসক একটি লিভ লিংক একজন
+     * গ্রাহককে দিতে চলেছেন — এসএমএসে, বার্তায়, কিংবা কাগজে — এবং বাটনের নিচের
+     * বাক্য জানায় লিংকটি কী এবং এটি একজন গ্রাহকের জন্যই।
+     */
+    startSession: {
+      heading: 'গ্রাহকের যাচাইকরণ শুরু করুন',
+      intro:
+        'একটি লিংক তৈরি করে গ্রাহককে পাঠান। এটি একজন গ্রাহকের জন্য কাজ করে এবং মেয়াদ শেষ হয়ে যায়।',
+      reference: 'গ্রাহক রেফারেন্স',
+      referencePlaceholder: 'ঐচ্ছিক — খালি রাখলে প্ল্যাটফর্ম নিজে একটি তৈরি করবে',
+      referenceNote:
+        'আপনার নিজের ফাইল রেফারেন্স। কেসে আপনার ব্যাংক এটিই দেখবে।',
+      create: 'লিংক তৈরি করুন',
+      createFailed: 'লিংক তৈরি করা যায়নি।',
+      sendNote: 'এই লিংকটি গ্রাহককে পাঠান। এটি একজন গ্রাহকের জন্য কাজ করে।',
+      linkHeading: 'লিংক তৈরি হয়েছে',
+      linkNote: 'এই লিংকটি গ্রাহককে পাঠান। এটি একজন গ্রাহকের জন্য কাজ করে।',
+      link: 'লিংক',
+      expires: 'মেয়াদ শেষ হবে',
+      copy: 'লিংক কপি করুন',
+      copied: 'কপি হয়েছে',
+      open: 'নতুন ট্যাবে খুলুন',
+      /*
+       * গ্রাহককে শাখা জিজ্ঞেস করা হবে, অথচ এই ব্যাংকের এমন কোনো শাখা নেই।
+       *
+       * লিংকটি এখন একজন সত্যিকারের মানুষের হাতে যাচ্ছে, আর তাঁকে থামাবে একমাত্র শাখার
+       * ধাপ। তাই বার্তাটি এখানেই, যেখানে লিংক তৈরি হয়।
+       */
+      noBranchWarning:
+        'গ্রাহকের সেশন শুরু করার আগে অন্তত একটি শাখা যোগ করুন। গ্রাহককে জিজ্ঞেস করা হয় তিনি কোন জেলা ও কোন থানায় — আর জেলা ও থানা নেই এমন শাখা দেখানো যায় না।',
     },
 
     tenants: {
@@ -503,6 +619,13 @@ export const bn: MessageTree = {
       adminEmail: 'প্রথম প্রশাসকের ইমেইল',
       adminEmailNote:
         'তিনি আমন্ত্রণ পেয়ে নিজের পাসওয়ার্ড নির্ধারণ করবেন। আমন্ত্রণ কোড একবারই দেখা যাবে।',
+      /*
+       * ডুপ্লিকেট ইমেইল প্রত্যাখ্যান।
+       *
+       * API যে ইমেইলটি ইতিমধ্যে অন্য কোনো ব্যাংক ব্যবহার করছে তা প্রত্যাখ্যান করে, আর প্রত্যাখ্যানের
+       * সময় কোন ব্যাংকের নাম বলে না — তাই এই বাক্যটি কী করতে হবে তা বলে, আর কিছু বলে না।
+       */
+      adminEmailTaken: 'এই ইমেইলটি ইতিমধ্যে ব্যবহার করা হচ্ছে। অন্য একটি ইমেইল ব্যবহার করুন।',
       identifier: 'পরিচয়',
       empty: 'এখনো কোনো ব্যাংক যুক্ত করা হয়নি।',
       loadFailed: 'ব্যাংকের তালিকা লোড করা যায়নি।',
@@ -551,6 +674,13 @@ export const bn: MessageTree = {
       invite: 'কর্মকর্তা আমন্ত্রণ করুন',
       cancel: 'বাতিল',
       email: 'ইমেইল ঠিকানা',
+      /*
+       * ডুপ্লিকেট ইমেইল প্রত্যাখ্যান।
+       *
+       * API যে ইমেইলটি ইতিমধ্যে অন্য কোনো ব্যাংক ব্যবহার করছে তা প্রত্যাখ্যান করে, আর প্রত্যাখ্যানের
+       * সময় কোন ব্যাংকের নাম বলে না — তাই এই বাক্যটি কী করতে হবে তা বলে, আর কিছু বলে না।
+       */
+      emailTaken: 'এই ইমেইলটি ইতিমধ্যে ব্যবহার করা হচ্ছে। অন্য একটি ইমেইল ব্যবহার করুন।',
       role: 'ভূমিকা',
       roleNote:
         'একজন মেকার কেস প্রস্তুত করেন, আরেকজন চেকার সিদ্ধান্ত নেন। দুজন আলাদা মানুষ হতে হবে।',
@@ -606,6 +736,16 @@ export const bn: MessageTree = {
       branchChoose: 'একটি শাখা বেছে নিন',
       branchNote:
         'একজন মেকার বা চেকার একটি শাখায় কাজ করেন। তিনি যে অনুরোধগুলো দেখেন সেগুলো সেই শাখা থেকে এসেছে।',
+      /*
+       * কাউকে অন্য শাখায় সরানো।
+       *
+       * এক শাখায় নিয়োগ দেওয়া মেকারকে অন্য শাখায় সরানো যায় — স্থানান্তর, পদোন্নতি, কিংবা
+       * যে শাখা থেকে রিভিউয়ার চলে গেছে। সরানোর সুযোগ শুধু তাদের দেওয়া হয় যারা সারির কাজ
+       * করেন, কারণ প্রশাসক পুরো ব্যাংকের এবং তাঁকে সরানোর কোনো শাখা নেই।
+       */
+      changeBranch: 'শাখা পরিবর্তন',
+      saveBranch: 'শাখা সংরক্ষণ',
+      branchChangeFailed: 'শাখা পরিবর্তন করা যায়নি।',
       branchNoneOpen:
         'এই ব্যাংকের কোনো শাখা চালু নেই। মেকার বা চেকার নিয়োগের আগে একটি শাখা চালু করুন।',
       /*
@@ -770,6 +910,58 @@ export const bn: MessageTree = {
         'শাখাটি তৈরি হওয়ার পর কোড বদলানো যায় না — ইতিমধ্যে দাখিল করা আবেদনগুলো সেই কোডেই নামিত।',
       formIntro:
         'গ্রাহক শাখা বেছে নেন কোডটি দেখে, তাই কোডটি ছোট ও পড়ার-যোগ্য হতে হবে।',
+      /*
+       * অনুসন্ধান ও ছাঁকনি।
+       *
+       * ব্যাংকের শাখাগুলো বাড়ে; "ধানমন্ডি" বা "BR-003" নামে চেনা প্রশাসক একই শাখাই খুঁজছেন।
+       * ছাঁকনিতে কেবল সেই জেলাগুলো আসে যেখানে এই ব্যাংকের শাখা আছে — এই ব্যাংকের শাখা নেই
+       * এমন জেলা দেখালে টেবিল খালি দেখাবে, যা মানে হয় "এই ব্যাংকের কোনো শাখা নেই" — আর
+       * তার ঠিক উল্টোটাই সত্য।
+       */
+      search: 'শাখা খুঁজুন',
+      filterByDistrict: 'জেলা দিয়ে ছাঁকুন',
+      allDistricts: 'সব জেলা',
+      noMatches: 'এই অনুসন্ধানের সাথে কোনো শাখা মেলেনি।',
+      /*
+       * থানা, যা জেলার নিজের থানাগুলো।
+       */
+      thana: 'থানা',
+      chooseDistrict: 'জেলা বেছে নিন',
+      chooseThana: 'থানা বেছে নিন',
+      chooseDistrictFirst: 'আগে জেলা বেছে নিন',
+      /*
+       * শাখা কোথায়, গ্রাহকের বোধগম্য ভাষায়।
+       */
+      address: 'ঠিকানা',
+      addressNote:
+        'ঐচ্ছিক। গ্রাহক যেন সঠিক জায়গায় যাচ্ছেন তা যাচাই করতে পারেন, তার জন্য দেখানো হয়।',
+      /*
+       * পুরোনো শাখাগুলো, এবং কেন সেগুলো চিহ্নিত থাকে।
+       *
+       * থানার ধারণা আসার আগে সেগুলো সিড করা হয়েছিল, তাই সেগুলো কোনো জেলায় বা থানায় নেই — আর
+       * গ্রাহককে যেখানে জেলা ও থানা জিজ্ঞেস করা হয়, তাঁকে সেগুলো দেখানোই যায় না। সেগুলো টেবিলে
+       * থাকে, কারণ ইতিমধ্যে দাখিল করা আবেদনগুলো সেগুলোর নামে রয়েছে।
+       */
+      setLocation: 'জেলা ও থানা নির্ধারণ করুন',
+      /*
+       * গ্রাহককে বেছে নেওয়ার মতো কোনো শাখা নেই।
+       *
+       * প্রতিটি শাখা হয় বন্ধ, অথবা তার জায়গা নেই — তাই গ্রাহক শাখার ধাপে এসে খালি তালিকা পান।
+       * প্রশাসককে তা এখানেই জানতে হবে, গ্রাহকের অভিযোগ থেকে নয়।
+       */
+      noOfferableTitle: 'গ্রাহককে দেখানোর মতো কোনো শাখা নেই',
+      noOfferableBody:
+        'গ্রাহককে জিজ্ঞেস করা হয় তিনি কোন জেলা ও কোন থানায় — তাই জেলা ও থানা নেই এমন শাখা দেখানোই যায় না। প্রতিটি শাখা সম্পাদনা করে তার জেলা ও থানা দিন, অথবা নতুন শাখা যোগ করুন।',
+      /*
+       * জায়গা সংক্রান্ত দুটি প্রত্যাখ্যান।
+       *
+       * দুটিই প্রশাসকের নিজের করা, তাই দুটিই কী করতে হবে তা বলে দেওয়া দরকার — সার্ভারের
+       * ইংরেজি বাক্য নয়।
+       */
+      thanaNotInDistrict:
+        'এই থানাটি আপনার বেছে নেওয়া জেলার মধ্যে নেই। ঐ জেলার থানা বেছে নিন, অথবা জেলা বদলান।',
+      duplicateName:
+        'এই ব্যাংকের এই থানায় এই নামের শাখা আগে থেকেই আছে। অন্য নাম বেছে নিন, অথবা অন্য থানা বেছে নিন।',
     },
 
     /*
@@ -832,6 +1024,28 @@ export const bn: MessageTree = {
       steps they already completed not asked again.
     */
     resumeContinue: {
+      /*
+        THE START VIA THE BANK'S LINK.
+
+        The customer does NOT start an application here — the bank's administrator sends
+        them a link, and the link is the only way in. So the line is there to say where the
+        customer should go if they have no link in front of them, and it is a line and
+        not a button, because there is nothing on this page that can start a journey.
+      */
+      startViaBank: 'নতুন KYC শুরু করতে আপনার ব্যাংক যে লিংক দিয়েছে তা ব্যবহার করুন।',
+      /*
+        THE MULTI-BANK CHOICE.
+
+        A number can have an unfinished application in more than one bank. The customer
+        chooses the BANK, and the list carries the bank's display name only — no
+        customer reference, no session id, no phone number. The banks named are the ones
+        this number has something in, and no others.
+      */
+      chooseBankTitle: 'যে ব্যাংকে চালিয়ে যেতে চান সেটি বেছে নিন',
+      chooseBankHint:
+        'এই মোবাইল নম্বরে একাধিক ব্যাংকে অসম্পূর্ণ আবেদন রয়েছে। যে ব্যাংকে চালিয়ে যেতে চান সেটি বেছে নিন।',
+      continueInBank: 'চালিয়ে যান',
+      noBankChosen: 'চালিয়ে যেতে একটি ব্যাংক বেছে নিন।',
       /*
         THE TWO SCREENS OF THE RESUME PATH.
 
@@ -951,8 +1165,9 @@ export const bn: MessageTree = {
       chooseOne: 'একটি বেছে নিন',
       required: 'এই তথ্যটি পূরণ করা আবশ্যক।',
       invalid: 'তথ্যটি সঠিক আকারে নেই। দয়া করে দেখুন।',
-      termsRequired: 'এগিয়ে যেতে হলে শর্তাবলিতে সম্মতি দিতে হবে।',
       sameAsPresentApplied: 'আপনার স্থায়ী ঠিকানা বর্তমান ঠিকানার মতোই রাখা হয়েছে।',
+      stepUnavailable:
+        'এই ধাপটি এখন উপলব্ধ নেই। পিছনে গিয়ে আবার চেষ্টা করুন, অথবা আপনার ব্যাংকের সাথে যোগাযোগ করুন।',
       customerInformation: {
         description:
           'আপনার সম্পর্কে বলুন। আপনার পরিচয়পত্র থেকে যা পড়েছি তা আমরা ইতিমধ্যে বসিয়ে দিয়েছি — দয়া করে দেখে নিন এবং ভুল থাকলে সংশোধন করুন।',
@@ -967,8 +1182,6 @@ export const bn: MessageTree = {
         initialDeposit: 'প্রাথমিক জমা',
         maximum: 'আমরা সর্বোচ্চ {maximum} গ্রহণ করতে পারি।',
         modeOfOperation: 'অ্যাকাউন্টটি কে পরিচালনা করবেন?',
-        statementPreference: 'আপনি কীভাবে স্টেটমেন্ট পেতে চান?',
-        smsAlert: 'প্রতিটি লেনদেনে এসএমএস বিজ্ঞপ্তি চান?',
       },
       nominee: {
         description:
@@ -994,8 +1207,7 @@ export const bn: MessageTree = {
           '১৮ বছরের কম বয়সী নমিনির জন্য অভিভাবকের নাম দিতে হবে। দয়া করে অভিভাবকের তথ্য দিন।',
       },
       serviceEnrollment: {
-        description:
-          'অ্যাকাউন্টে যে সেবাগুলো চান তা বেছে নিন এবং শর্তাবলিতে সম্মতি দিন।',
+        description: 'এই অ্যাকাউন্টে যে সেবাগুলো চান তা বেছে নিন।',
       },
     },
     nid: {
@@ -1138,6 +1350,34 @@ export const bn: MessageTree = {
       search: 'শাখা খুঁজুন',
       required: 'একটি শাখা বেছে নিন।',
       noResults: 'এই নামে কোনো শাখা পাওয়া যায়নি। অন্য নামে খুঁজুন।',
+      noBranches: 'এই ব্যাংকে এখনো কোনো শাখা নেই। অনুগ্রহ করে ব্যাংকের সাথে যোগাযোগ করুন।',
+      noBranchAssigned:
+        'ব্যাংক এখনো কোন শাখা ব্যবহার করতে হবে তা জানায়নি। অনুগ্রহ করে ব্যাংকের সাথে যোগাযোগ করুন।',
+      /*
+       * তিনটি প্রশ্ন।
+       *
+       * শাখা একটি জায়গা, আর জায়গা হলো জেলা ও থানা। গ্রাহককে জিজ্ঞেস করা হয় তিনি কোথায়,
+       * তারপর কোন থানায়, তারপর কোন শাখায় — তাই প্রতিটি উত্তরের পর আরেকটি উত্তর আসে, আর
+       * গ্রাহককে এমন শাখা দেখানো হয় না যা তাকে চিনতে হবে।
+       */
+      district: 'জেলা',
+      districtRequired: 'আপনার জেলা বেছে নিন।',
+      chooseDistrict: 'আপনার জেলা বেছে নিন',
+      chooseDistrictFirst: 'আগে জেলা বেছে নিন',
+      thana: 'থানা',
+      thanaRequired: 'আপনার থানা বেছে নিন।',
+      chooseThana: 'আপনার থানা বেছে নিন',
+      chooseThanaFirst: 'আগে জেলা ও থানা বেছে নিন।',
+      branch: 'শাখা',
+      /*
+       * যে শাখা বেছে নিয়েছিলেন সেটি আর নেই।
+       *
+       * ব্যাংক সেটি বন্ধ করেছে, বা সরিয়েছে। গ্রাহক নতুন কিছু বেছে না না পর্যন্ত তাঁর উত্তর
+       * যা ছিল তাই থাকে — কিন্তু তা জমা দেওয়া যায় না, কারণ ব্যাংক আর সেখানে আবেদন নেয় না।
+       */
+      savedBranchGoneTitle: 'আপনার বেছে নেওয়া শাখাটি আর নেই',
+      savedBranchGoneBody:
+        'এই ব্যাংক আর সেই শাখায় আবেদন নেয় না। অনুগ্রহ করে অন্য একটি শাখা বেছে নিন।',
     },
     submit: {
       title: 'আপনার তথ্য জমা দিন',
@@ -1206,6 +1446,18 @@ export const bn: MessageTree = {
       */
       step_application_submitted:
         'আপনার আবেদন ইতিমধ্যে জমা হয়েছে, তাই তা আর পরিবর্তন করা যাবে না। বর্তমান অবস্থা: {status}।',
+      /*
+        THE ONE-KYC-PER-BANK CODE.
+
+        <p>The customer proved they own a number that already has an application at
+        THIS bank. They are told the application exists and what state it is in — the
+        status is the bank's own vocabulary, and the customer asked what happens to
+        their application. Another bank is not mentioned: it is not this screen's
+        business, and naming another bank's application would leak another tenant's
+        relationship with this customer.
+      */
+      kyc_already_completed:
+        'এই মোবাইল নম্বরে এই ব্যাংকে ইতিমধ্যে একটি KYC সম্পন্ন হয়েছে, তাই নতুন করে শুরু করা যাবে না। বর্তমান অবস্থা: {status}।',
       /*
         THE OTP CODES, AND WHY THEY ARE HERE.
 

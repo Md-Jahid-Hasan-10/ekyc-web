@@ -98,6 +98,12 @@ const RiskMatrixPage = lazy(() => import('@/features/admin/RiskMatrixPage'));
 const BranchesPage = lazy(() => import('@/features/admin/BranchesPage'));
 
 /**
+ * The tenant admin's "Start session" page — opening a customer's journey and sending
+ * them the link.
+ */
+const StartSessionPage = lazy(() => import('@/features/admin/StartSessionPage'));
+
+/**
  * The administrator's read-only monitoring console — the bank's requests, queued and
  * decided, with no way to act on any of them.
  */
@@ -425,11 +431,47 @@ export const routes: RouteObject[] = [
             // would match this path even without a child, and the console would render its
             // chrome with an empty outlet — a page that looks alive and shows nothing. So
             // the route names its own element.
+            //
+            // <p><strong>AND IT IS GATED TO THE TENANT ADMINISTRATOR.</strong> The API
+            // refuses a maker, a checker and a platform administrator on every route
+            // under it — and the route must refuse them too. A page that renders and
+            // then fails on every call is a worse answer than a page that is never
+            // opened: the administrator would see the bank's branches and a wall of
+            // errors, and a maker would see the branch list of a bank they work for.
+            // The navigation already offers this page to the tenant administrator
+            // alone; the URL has to agree with it.
             path: 'tenant/branches',
             element: (
-              <Suspense fallback={<RouteFallback />}>
-                <BranchesPage />
-              </Suspense>
+              <RequireRoles allowed={[STAFF_ROLES.tenantAdmin]} redirectTo={LANDINGS.platform}>
+                <Suspense fallback={<RouteFallback />}>
+                  <BranchesPage />
+                </Suspense>
+              </RequireRoles>
+            ),
+          },
+          {
+            /*
+             * THE TENANT ADMINISTRATOR'S "START SESSION" PAGE.
+             *
+             * <p><strong>IT IS GATED TO THE TENANT ADMINISTRATOR, LIKE THE STAFF LIST.</strong>
+             * Starting a customer's journey is the bank's own act — the administrator
+             * opens a journey for a customer who called. A maker and a checker work on
+             * cases that have already been opened, and a platform administrator is not
+             * tied to any one bank, so there is no bank whose customer this would be. The
+             * API refuses all three on the route, and this route refuses them too.
+             *
+             * <p><strong>AND IT IS A LEAF, NOT A LAYOUT.</strong> The {@code admin/*} splat
+             * would match this path even without a child, and the console would render its
+             * chrome with an empty outlet — a page that looks alive and shows nothing. So
+             * the route names its own element.
+             */
+            path: 'tenant/start-session',
+            element: (
+              <RequireRoles allowed={[STAFF_ROLES.tenantAdmin]} redirectTo={LANDINGS.platform}>
+                <Suspense fallback={<RouteFallback />}>
+                  <StartSessionPage />
+                </Suspense>
+              </RequireRoles>
             ),
           },
           {

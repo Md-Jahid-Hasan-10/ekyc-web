@@ -183,3 +183,23 @@ export function canManageTenantSettings(roles: string[]): boolean {
 export function canMonitorTenantRequests(roles: string[]): boolean {
   return roles.includes(STAFF_ROLES.tenantAdmin);
 }
+
+/**
+ * Whether the roles may start a customer's verification.
+ *
+ * <p><strong>TENANT ADMINISTRATOR ONLY.</strong> Starting a customer's journey is the
+ * bank's own decision: which customer called, which file they are talking about, and
+ * which of that bank's products the customer is applying for. A maker and a checker work
+ * on cases that have already been opened; a platform administrator manages the tier and is
+ * not tied to any one bank, so there is no bank whose customer this would be.
+ *
+ * <p>The API refuses all three on the route, so the navigation must not offer them the
+ * link either — a link the console shows and a route the server refuses is a broken
+ * promise.
+ *
+ * @param roles the roles the user holds
+ * @returns true when they may
+ */
+export function canStartSession(roles: string[]): boolean {
+  return roles.includes(STAFF_ROLES.tenantAdmin);
+}

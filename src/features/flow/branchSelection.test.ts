@@ -69,6 +69,86 @@ describe('readBranchMode', () => {
     expect(readBranchMode({})).toBe('BANK_FIXED');
     expect(readBranchMode({ mode: 42 })).toBe('BANK_FIXED');
   });
+
+  // ---------------------------------------------------------------------
+  //  THE BUG THIS FILE WAS BROKEN BY
+  // ---------------------------------------------------------------------
+
+  it('BREAK: a config with a branch list and NO mode is CUSTOMER_SELECT', () => {
+    // THE SERVER SENDS THE BRANCH LIST AND NO MODE.
+    //
+    // A tenant's published payload carries `stepConfig.BRANCH_DETAILS.mode`, and when
+    // it does not, the server still sends the tenant's live branches. The branches ARE
+    // the bank's, and the customer is the one who chooses among them — a branch list
+    // with no mode means the customer chooses.
+    //
+    // Before this, the client fell back to BANK_FIXED: it showed "Your branch has
+    // already been assigned", rendered NO picker, and submitted an empty branchId. The
+    // server refused that with "branchId — is required", and the customer was stuck on
+    // a step they could not complete and could not see.
+    expect(readBranchMode({ branches: [{ id: 'BR-001', name: 'ঢাকা' }] })).toBe(
+      'CUSTOMER_SELECT',
+    );
+  });
+
+  it('BREAK: a config with a branch list and an UNRECOGNISED mode is CUSTOMER_SELECT', () => {
+    // THE SAME REASONING, FOR A MODE THE CLIENT DOES NOT KNOW.
+    //
+    // The bank said "the customer chooses", in a spelling this client does not have. A
+    // branch list is only ever sent when the customer is meant to choose from it, so
+    // the list is the stronger signal. Falling back to BANK_FIXED here hides the
+    // picker and strands the customer on a step that has options.
+    expect(
+      readBranchMode({ mode: 'SOMETHING_ELSE', branches: [{ id: 'BR-001', name: 'ঢাকা' }] }),
+    ).toBe('CUSTOMER_SELECT');
+  });
+
+  it('BREAK: a config with NO branch list and NO mode stays BANK_FIXED', () => {
+    // THE CONTROL CASE — AND IT IS THE ONE THAT MATTERS.
+    //
+    // With no branches and no mode, there is nothing to choose from, so the client
+    // must NOT show a picker: the customer would pick from an empty list. And the
+    // server names no assigned branch either, so the step is genuinely unresolved.
+    //
+    // This is the case that would break if the fallback were made unconditional — so it
+    // is the case that proves the fallback is conditional on the LIST being there.
+    expect(readBranchMode({})).toBe('BANK_FIXED');
+    expect(readBranchMode(undefined)).toBe('BANK_FIXED');
+  });
+
+  it('BREAK: an explicitly BANK_FIXED config stays BANK_FIXED even with branches', () => {
+    // THE MODE THE BANK CHOSE IS THE MODE THAT WINS.
+    //
+    // The bank said the customer does not choose. The list may be in the config
+    // because the server sends the tenant's branches for every mode — but the bank
+    // said the branch is theirs, and the client must not show a picker.
+    expect(
+      readBranchMode({ mode: 'BANK_FIXED', branches: [{ id: 'BR-001', name: 'ঢাকা' }] }),
+    ).toBe('BANK_FIXED');
+    expect(
+      readBranchMode({ mode: 'FIXED', branches: [{ id: 'BR-001', name: 'ঢাকা' }] }),
+    ).toBe('BANK_FIXED');
+    expect(
+      readBranchMode({ mode: 'AUTO_ASSIGN', branches: [{ id: 'BR-001', name: 'ঢাকা' }] }),
+    ).toBe('BANK_FIXED');
+  });
+
+  it('BREAK: a branch list that is not an array does not make the customer choose', () => {
+    // A MALFORMED LIST IS NOT A LIST.
+    //
+    // `branches: "not-an-array"` is not a branch list, so there is nothing to choose
+    // from, and the client must not render an empty picker.
+    expect(readBranchMode({ branches: 'not-an-array' })).toBe('BANK_FIXED');
+  });
+
+  it('BREAK: an empty branch list does not make the customer choose', () => {
+    // A BANK WITH NO BRANCHES IS A BANK THAT CANNOT TAKE AN APPLICATION.
+    //
+    // The client must not show a picker over an empty list. The server's own
+    // "no branches" message is what the customer should see — and that is the
+    // StepShell's job, not the mode's.
+    expect(readBranchMode({ branches: [] })).toBe('BANK_FIXED');
+  });
 });
 
 describe('readBranches', () => {

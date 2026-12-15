@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from '@/i18n';
 import { useStep } from '@/hooks/useStep';
@@ -6,11 +6,11 @@ import { useFlowStore } from '@/stores/flowStore';
 import type { StepComponentProps } from '../stepRegistry';
 import { StepShell } from '../StepShell';
 import {
+  groupByPlace,
   readBranchMode,
   readBranches,
   readFixedBranch,
   readShortlist,
-  searchBranches,
   selectableBranches,
   type Branch,
 } from '../branchSelection';
@@ -34,6 +34,14 @@ import {
  * <p><strong>WHY THE BRANCH LIST IS SERVER-POPULATED.</strong> The branches are the
  * bank's, and they change. A hardcoded list would go stale the day a branch
  * closed, and a customer could not file their application there.
+ *
+ * <p><strong>AND WHY THE CUSTOMER IS ASKED THREE QUESTIONS AND NOT ONE.</strong> A
+ * branch is a PLACE, and a place is a district and a thana. A customer who is asked
+ * "which branch?" and shown a flat list of names has to recognise a branch they may
+ * never have heard of; a customer who is asked "which district are you in?" and then
+ * "which thana?" is asked a question they can answer, and then sees only the bank's
+ * branches in that thana. The three answers also have to agree with each other, and
+ * the server checks that they do — so the client sends all three.
  */
 export function BranchSelectionStep({
   index,
@@ -55,7 +63,14 @@ export function BranchSelectionStep({
     [mode, branches, shortlist],
   );
 
-  const [searchTerm, setSearchTerm] = useState('');
+  /**
+   * The cascade — the districts, their thanas, and the branches in them.
+   *
+   * <p><strong>IT IS BUILT FROM THE BRANCHES THE SERVER SENT.</strong> So a district
+   * this bank has no branch in is not in it, and a thana of that district in which this
+   * bank has no branch is not in it either — the customer is never offered a dead end.
+   */
+  const districts = useMemo(() => groupByPlace(offered), [offered]);
 
   /**
    * The branch the customer already chose, if they chose one before.
@@ -72,11 +87,29 @@ export function BranchSelectionStep({
    * path — and the component is rendered by the registry, which has no answer-shaped
    * props to pass.
    */
-  const savedBranchId = useFlowStore((state) => {
-    const answer = state.answers['BRANCH_DETAILS'];
-    const branchId = answer?.['branchId'];
-    return typeof branchId === 'string' ? branchId : '';
-  });
+  const savedAnswer = useFlowStore((state) => state.answers['BRANCH_DETAILS']);
+
+  const savedBranchId =
+    typeof savedAnswer?.['branchId'] === 'string' ? savedAnswer['branchId'] : '';
+
+  const savedDistrictCode =
+    typeof savedAnswer?.['districtCode'] === 'string' ? savedAnswer['districtCode'] : '';
+
+  const savedThanaCode =
+    typeof savedAnswer?.['thanaCode'] === 'string' ? savedAnswer['thanaCode'] : '';
+
+  /**
+   * The branch the customer saved, looked up in the offered list.
+   *
+   * <p><strong>NULL MEANS THE SAVED BRANCH IS NOT IN THE LIST.</strong> A branch the
+   * bank has closed since the customer chose it is no longer offered — and the customer
+   * is told that their saved choice is no longer available, rather than being shown a
+   * form with nothing ticked and no explanation.
+   */
+  const savedBranch = useMemo(
+    () => offered.find((branch) => branch.id === savedBranchId) ?? null,
+    [offered, savedBranchId],
+  );
 
   /**
    * The prefill notice.
@@ -95,10 +128,43 @@ export function BranchSelectionStep({
       </div>
     ) : null;
 
-  const { control, handleSubmit, reset, formState: { errors } } = useForm<{ branchId: string }>({
-    defaultValues: { branchId: savedBranchId },
-    mode: 'onChange',
-  });
+  /**
+   * THE SAVED BRANCH IS GONE.
+   *
+   * <p><strong>THE CUSTOMER IS TOLD, AND MAY CHOOSE ANOTHER.</strong> The bank closed
+   * the branch, or moved it, since the customer chose it. The saved choice is still
+   * their answer until they make a new one — but it cannot be submitted, because the
+   * server refuses a branch the bank no longer takes applications at. So the step says
+   * what happened and asks for a new choice.
+   */
+  const savedBranchGoneNotice =
+    savedBranchId !== '' && savedBranch === null ? (
+      <div className="notice notice--warning" role="status" aria-live="polite">
+        <div className="flex-1">
+          <p className="notice__title">{t('flow.branch.savedBranchGoneTitle')}</p>
+          <p className="notice__body">{t('flow.branch.savedBranchGoneBody')}</p>
+        </div>
+      </div>
+    ) : null;
+
+  /**
+   * The form's three fields — the district, the thana and the branch.
+   */
+  interface BranchForm {
+    districtCode: string;
+    thanaCode: string;
+    branchId: string;
+  }
+
+  const { control, handleSubmit, reset, setValue, watch, formState: { errors } } =
+    useForm<BranchForm>({
+      defaultValues: {
+        districtCode: savedDistrictCode,
+        thanaCode: savedThanaCode,
+        branchId: savedBranchId,
+      },
+      mode: 'onChange',
+    });
 
   /**
    * The form is RE-SEEDED when the saved answer changes.
@@ -116,31 +182,87 @@ export function BranchSelectionStep({
    * every render would wipe what the customer is typing the moment they typed it.
    */
   useEffect(() => {
-    reset({ branchId: savedBranchId });
-  }, [savedBranchId, reset]);
+    reset({
+      districtCode: savedDistrictCode,
+      thanaCode: savedThanaCode,
+      branchId: savedBranchId,
+    });
+  }, [savedDistrictCode, savedThanaCode, savedBranchId, reset]);
 
   /**
-   * The branches to show, filtered by the search term and grouped by district.
-   */
-  const grouped = useMemo(() => searchBranches(offered, searchTerm), [offered, searchTerm]);
-
-  /**
-   * Submits the chosen branch.
+   * The district the customer has chosen, and the thana of it.
    *
-   * <p><strong>WHY THE PAYLOAD IS BUILT HERE AND NOT AT THE CALL SITE.</strong> Under
-   * {@code BANK_FIXED} there is no field to read — the branch is the server's — so the
-   * payload is the fixed branch's id. Under the other two modes it is whatever the
-   * customer chose.
+   * <p><strong>THE FORM IS WATCHED RATHER THAN READ FROM THE RENDER.</strong> The
+   * dropdowns narrow what the next one holds, so the component has to know the current
+   * district and thana on every render — and the watch is what tells it.
    */
-  const submitBranch = async (branchId: string) => {
-    const response = await submit({ branchId });
+  const chosenDistrict = watch('districtCode');
+  const chosenThana = watch('thanaCode');
+
+  /**
+   * The thanas of the chosen district.
+   */
+  const availableThanas = useMemo(() => {
+    const district = districts.find((entry) => entry.code === chosenDistrict);
+    return district?.thanas ?? [];
+  }, [districts, chosenDistrict]);
+
+  /**
+   * The branches of the chosen thana.
+   */
+  const availableBranches = useMemo(() => {
+    const thana = availableThanas.find((entry) => entry.code === chosenThana);
+    return thana?.branches ?? [];
+  }, [availableThanas, chosenThana]);
+
+  /**
+   * Submits the chosen branch, with the district and the thana it is in.
+   *
+   * <p><strong>ALL THREE GO TOGETHER, BECAUSE THE SERVER CHECKS THAT THEY AGREE.</strong>
+   * The customer's answer names a place and the branch names the place it is in, and a
+   * branch that is not in the thana the customer named is a case whose branch
+   * contradicts its own address. So the client sends the district and the thana the
+   * customer chose, and the server refuses a mismatched pair.
+   *
+   * <p><strong>AND UNDER {@code BANK_FIXED} THERE IS NO FIELD TO READ.</strong> The
+   * branch is the server's, so the payload is the fixed branch's id.
+   */
+  const submitBranch = async (values: BranchForm) => {
+    const response = await submit({
+      branchId: values.branchId,
+      districtCode: values.districtCode,
+      thanaCode: values.thanaCode,
+    });
     if (response !== null && (response.passed || response.alreadyCompleted === true)) {
       onPassed();
     }
   };
 
   // --- BANK_FIXED: the branch is the server's, and the customer does not choose.
+  //
+  // AND THE BRANCH MUST ACTUALLY BE THERE. A bank that says "the branch is ours" and
+  // names no branch has not assigned one, and a page that says "Your branch has already
+  // been assigned" over an empty box — with a submit button that sends an empty branch
+  // id — is a page the customer cannot get past. So when there is no branch to show,
+  // the step says the bank has not told us one, and it does not offer a submit that
+  // the server will refuse.
   if (mode === 'BANK_FIXED') {
+    if (fixedBranch === null) {
+      return (
+        <StepShell
+          stepType="BRANCH_DETAILS"
+          index={index}
+          total={total}
+          error={errorMessage ?? null}
+          canGoBack={onBack !== undefined}
+          onBack={onBack}
+          onCancel={onCancel}
+        >
+          <p>{t('flow.branch.noBranchAssigned')}</p>
+        </StepShell>
+      );
+    }
+
     return (
       <StepShell
         stepType="BRANCH_DETAILS"
@@ -152,29 +274,56 @@ export function BranchSelectionStep({
         onCancel={onCancel}
         submitLabel={t('app.submit')}
         busy={isSubmitting}
-        onSubmit={() => void submitBranch(fixedBranch?.id ?? '')}
+        onSubmit={() =>
+          void submitBranch({
+            districtCode: fixedBranch.districtCode ?? '',
+            thanaCode: fixedBranch.thanaCode ?? '',
+            branchId: fixedBranch.id,
+          })
+        }
       >
         <p>{t('flow.branch.fixed')}</p>
 
-        {fixedBranch !== null && (
-          <div className="field">
-            <label className="field__label" htmlFor="branchId">
-              {t('flow.branch.select')}
-            </label>
-            <input
-              id="branchId"
-              className="field__control"
-              type="text"
-              value={fixedBranch.name}
-              readOnly
-            />
-          </div>
-        )}
+        <div className="field">
+          <label className="field__label" htmlFor="branchId">
+            {t('flow.branch.select')}
+          </label>
+          <input
+            id="branchId"
+            className="field__control"
+            type="text"
+            value={fixedBranch.name}
+            readOnly
+          />
+        </div>
       </StepShell>
     );
   }
 
   // --- The customer chooses, from the whole list or from a shortlist.
+  //
+  // AND A BANK WITH NO BRANCHES SAYS SO, RATHER THAN SHOWING AN EMPTY PICKER.
+  //
+  // A bank that cannot take an application is a fact the customer needs to know, and an
+  // empty radio list under a "Choose a branch" heading is not that fact — it looks like
+  // a broken page. The server sends an empty list for a bank with no open branches, and
+  // the customer is told to contact the bank.
+  if (offered.length === 0) {
+    return (
+      <StepShell
+        stepType="BRANCH_DETAILS"
+        index={index}
+        total={total}
+        error={errorMessage ?? null}
+        canGoBack={onBack !== undefined}
+        onBack={onBack}
+        onCancel={onCancel}
+      >
+        <p>{t('flow.branch.noBranches')}</p>
+      </StepShell>
+    );
+  }
+
   return (
     <StepShell
       stepType="BRANCH_DETAILS"
@@ -186,50 +335,147 @@ export function BranchSelectionStep({
       onCancel={onCancel}
       submitLabel={t('app.submit')}
       busy={isSubmitting}
-      onSubmit={handleSubmit((values) => submitBranch(values['branchId']))}
+      onSubmit={handleSubmit((values) => submitBranch(values))}
     >
       <p>{t('flow.branch.description')}</p>
 
       {prefillNotice}
 
-      {offered.length > 8 && (
-        <div className="field">
-          <label className="field__label" htmlFor="branchSearch">
-            {t('flow.branch.search')}
-          </label>
-          <input
-            id="branchSearch"
-            className="field__control"
-            type="search"
-            value={searchTerm}
-            onChange={(event) => setSearchTerm(event.target.value)}
-          />
-        </div>
-      )}
+      {savedBranchGoneNotice}
 
-      <Controller
-        name="branchId"
-        control={control}
-        rules={{ required: t('flow.branch.required') }}
-        render={({ field }) => (
-          <>
-            {/*
-              A search that matches nothing must SAY so. An empty list on screen is a
-              dead end the customer cannot interpret — they typed a branch name and
-              the form appears to have stopped working.
-            */}
-            {grouped.length === 0 && (
-              <p className="field__legend-hint">{t('flow.branch.noResults')}</p>
-            )}
+      {/*
+        THE DISTRICT.
 
-            {grouped.map((group) => (
-              <fieldset className="field" key={group.district}>
-                {group.district !== '' && (
-                  <legend className="text-sm font-semibold text-ink-800">
-                    {group.district}
-                  </legend>
-                )}
-                {group.branches.map((branch) => (
+        The customer is asked where they are, and the list is the districts this bank
+        has a branch in — so every answer leads to another answer. A district with no
+        branch of this bank would be a dead end, and the customer would only find that
+        out after choosing it.
+      */}
+      <div className="field">
+        <label className="field__label" htmlFor="branchDistrict">
+          {t('flow.branch.district')}
+        </label>
+        <Controller
+          name="districtCode"
+          control={control}
+          rules={{ required: t('flow.branch.districtRequired') }}
+          render={({ field }) => (
+            <select
+              id="branchDistrict"
+              className="field__control"
+              value={field.value}
+              onBlur={field.onBlur}
+              onChange={(event) => {
+                field.onChange(event.target.value);
+                // CHANGING THE DISTRICT CLEARS THE THANA AND THE BRANCH.
+                //
+                // The thana belongs to the district, and the branch to the thana. A
+                // thana of the old district kept under the new one would be a choice
+                // the server refuses, and a branch of the old thana under the new
+                // thana would be a branch in a place the customer has left. So all
+                // three are cleared together — the district, and the two answers
+                // that hang off it.
+                setValue('thanaCode', '');
+                setValue('branchId', '');
+              }}
+            >
+              <option value="">{t('flow.branch.chooseDistrict')}</option>
+              {districts.map((district) => (
+                <option key={district.code} value={district.code}>
+                  {district.name}
+                </option>
+              ))}
+            </select>
+          )}
+        />
+        {errors['districtCode'] !== undefined &&
+          errors['districtCode'].message !== undefined && (
+          <p className="field__error" role="alert">
+            {errors['districtCode'].message}
+          </p>
+        )}
+      </div>
+
+      {/*
+        THE THANA OF THE CHOSEN DISTRICT.
+
+        It is disabled until a district is chosen, and it is emptied when the district
+        changes — because the list it holds belongs to the district that was chosen
+        and not to the one that was chosen before.
+      */}
+      <div className="field">
+        <label className="field__label" htmlFor="branchThana">
+          {t('flow.branch.thana')}
+        </label>
+        <Controller
+          name="thanaCode"
+          control={control}
+          rules={{ required: t('flow.branch.thanaRequired') }}
+          render={({ field }) => (
+            <select
+              id="branchThana"
+              className="field__control"
+              disabled={chosenDistrict === ''}
+              value={field.value}
+              onBlur={field.onBlur}
+              onChange={(event) => {
+                field.onChange(event.target.value);
+                // THE BRANCH BELONGS TO THE THANA, SO IT GOES TOO.
+                setValue('branchId', '');
+              }}
+            >
+              <option value="">
+                {chosenDistrict === ''
+                  ? t('flow.branch.chooseDistrictFirst')
+                  : t('flow.branch.chooseThana')}
+              </option>
+              {availableThanas.map((thana) => (
+                <option key={thana.code} value={thana.code}>
+                  {thana.name}
+                </option>
+              ))}
+            </select>
+          )}
+        />
+        {errors['thanaCode'] !== undefined &&
+          errors['thanaCode'].message !== undefined && (
+          <p className="field__error" role="alert">
+            {errors['thanaCode'].message}
+          </p>
+        )}
+      </div>
+
+      {/*
+        THE BRANCHES OF THE CHOSEN THANA.
+
+        A radio list, not a dropdown: a bank may have several branches in one thana,
+        and the customer may want to see the addresses before choosing.
+
+        THE CONTROLLER IS ALWAYS MOUNTED, AND ONLY ITS LIST IS CONDITIONAL. The branch
+        field has to be REGISTERED for {@code setValue('branchId', '')} to reach it —
+        and a Controller that unmounts with its list takes the field with it, so
+        changing the thana would leave the old branch in the form. The form would then
+        submit a branch from a thana the customer had already left, and the server
+        would refuse the mismatched pair. So the Controller stays, and only the radio
+        buttons inside it come and go.
+      */}
+      <div className="field">
+        <span className="field__label">{t('flow.branch.branch')}</span>
+
+        <Controller
+          name="branchId"
+          control={control}
+          rules={{ required: t('flow.branch.required') }}
+          render={({ field }) => (
+            <>
+              {chosenThana === '' ? (
+                <p className="field__legend-hint">
+                  {t('flow.branch.chooseThanaFirst')}
+                </p>
+              ) : availableBranches.length === 0 ? (
+                <p className="field__legend-hint">{t('flow.branch.noBranches')}</p>
+              ) : (
+                availableBranches.map((branch) => (
                   <label className="field__radio" key={branch.id}>
                     <input
                       id={`branch-${branch.id}`}
@@ -239,22 +485,22 @@ export function BranchSelectionStep({
                       checked={field.value === branch.id}
                       onChange={() => field.onChange(branch.id)}
                       onBlur={field.onBlur}
-                      ref={branch === group.branches[0] ? field.ref : undefined}
+                      ref={branch === availableBranches[0] ? field.ref : undefined}
                     />
                     <BranchLabel branch={branch} />
                   </label>
-                ))}
-              </fieldset>
-            ))}
-          </>
-        )}
-      />
+                ))
+              )}
+            </>
+          )}
+        />
 
-      {errors['branchId'] !== undefined && errors['branchId'].message !== undefined && (
-        <p className="field__error" role="alert">
-          {errors['branchId'].message}
-        </p>
-      )}
+        {errors['branchId'] !== undefined && errors['branchId'].message !== undefined && (
+          <p className="field__error" role="alert">
+            {errors['branchId'].message}
+          </p>
+        )}
+      </div>
     </StepShell>
   );
 }
@@ -270,8 +516,22 @@ export function BranchSelectionStep({
 function BranchLabel({ branch }: { branch: Branch }) {
   const { locale } = useTranslation();
 
-  if (locale === 'en' && branch.nameEn !== undefined && branch.nameEn !== '') {
-    return <span>{branch.nameEn}</span>;
+  const name =
+    locale === 'en' && branch.nameEn !== undefined && branch.nameEn !== ''
+      ? branch.nameEn
+      : branch.name;
+
+  // THE ADDRESS IS SHOWN BESIDE THE NAME, WHEN THERE IS ONE. The customer is being
+  // asked to say where they are going, and the street address is the thing they can
+  // check it against.
+  if (branch.address === undefined || branch.address === '') {
+    return <span>{name}</span>;
   }
-  return <span>{branch.name}</span>;
+
+  return (
+    <span>
+      {name}
+      <span className="block text-xs text-ink-500">{branch.address}</span>
+    </span>
+  );
 }
