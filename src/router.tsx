@@ -3,7 +3,7 @@ import { Navigate, createBrowserRouter, type RouteObject } from 'react-router-do
 import { hasSessionToken } from '@/stores/sessionStore';
 import { useStaffStore } from '@/stores/staffStore';
 import { landingFor, LANDINGS, STAFF_ROLES } from '@/auth/landingFor';
-import { RequireRoles } from '@/auth/RoleGuard';
+import { RequireRoles, RequireSignedInStaff } from '@/auth/RoleGuard';
 import { UnauthorizedHandler, StaffSessionRestorer } from '@/App';
 
 /**
@@ -109,6 +109,15 @@ const StartSessionPage = lazy(() => import('@/features/admin/StartSessionPage'))
  */
 const AdminRequestsPage = lazy(() => import('@/features/admin/AdminRequestsPage'));
 
+/**
+ * The settings page — the one thing a staff member can change about their own account.
+ *
+ * <p><strong>IT IS LAZY, BECAUSE IT IS NOT ON THE WAY TO ANYTHING.</strong> A person
+ * arrives here deliberately, from the profile menu, and nobody arrives here by accident.
+ * So the chunk is fetched when it is asked for rather than with the shell.
+ */
+const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'));
+
 /** The three auth pages. Small, so they are not lazy — a failed login is not a slow load. */
 import { LoginPage } from '@/auth/LoginPage';
 import { PasswordSetPage } from '@/auth/PasswordSetPage';
@@ -206,6 +215,39 @@ export const routes: RouteObject[] = [
       {
         path: 'auth/password-change',
         element: <ForcedPasswordChangePage />,
+      },
+      {
+        /*
+         * THE SETTINGS PAGE.
+         *
+         * <p><strong>IT IS AT THE ROOT AND NOT UNDER THE ADMIN CONSOLE, AND THAT IS
+         * LOAD-BEARING FOR TWO OF THE FOUR ROLES.</strong> The console bounces a maker or
+         * a checker to the review queue — they have no admin console at all — so a
+         * settings page under {@code /admin} would be unreachable for them. The four roles
+         * this page is for are the platform administrator, the tenant administrator, the
+         * maker and the checker, and two of them do not have a console. So the page is
+         * beside the console, not inside it.
+         *
+         * <p><strong>AND IT IS GUARDED TO SIGNED-IN STAFF, NOT TO A ROLE.</strong> There
+         * is no role predicate here, because there is no role this page excludes: changing
+         * one's own password is not a privilege, and a predicate that admitted all four
+         * roles would be a predicate that could be wrong. The guard that matters is
+         * "is anybody signed in" — a visitor who is not signed in is sent to the login
+         * page, exactly as every other signed-in surface is.
+         *
+         * <p><strong>AND IT IS NOT THE FORCED PASSWORD-CHANGE PAGE.</strong> That page
+         * ({@code auth/password-change}) is the one a user with {@code mustChangePassword}
+         * set is FORCED through, and it is a different route for that reason. This one is
+         * voluntary: a user who came here to change their password has already changed it.
+         */
+        path: 'settings',
+        element: (
+          <RequireSignedInStaff>
+            <Suspense fallback={<RouteFallback />}>
+              <SettingsPage />
+            </Suspense>
+          </RequireSignedInStaff>
+        ),
       },
       {
         // The handoff. The bank hands the customer {webBaseUrl}/flow/{sessionId}?code=...

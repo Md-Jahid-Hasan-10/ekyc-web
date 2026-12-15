@@ -91,11 +91,19 @@ export interface PasswordSetResponse {
 
 /**
  * The response to changing a password.
+ *
+ * <p><strong>THE SERVER ANSWERS WITH AN EMPTY BODY, AND THAT IS WHY THIS TYPE IS
+ * EMPTY.</strong> The endpoint returns {@code ApiResponse.empty()}, so {@code data} is an
+ * empty object. The old type declared {@code changed: boolean}, which the server has never
+ * sent — so a caller that read {@code response.changed} was reading {@code undefined}
+ * from a body that had no such field.
+ *
+ * <p><strong>AND A REFUSAL NEVER REACHES THIS FUNCTION.</strong> A wrong current password,
+ * a weak password and a mismatched confirmation all come back as an {@link ApiError},
+ * which {@link apiRequest} throws. So "the promise resolved" is the success signal, and
+ * the empty body is not missing information — it is the whole of it.
  */
-export interface PasswordChangeResponse {
-  /** Whether the change succeeded. */
-  changed: boolean;
-}
+export type PasswordChangeResponse = Record<string, never>;
 
 /**
  * The response to a refresh.
@@ -180,14 +188,29 @@ export async function setPassword(
 
 /**
  * Changes the password of a signed-in staff user.
+ *
+ * <p><strong>THIS USED TO POST TO {@code /api/v1/auth/password-change}, WHICH THE API HAS
+ * NEVER SERVED.</strong> The API's route is {@code /dashboard/v1/auth/change-password},
+ * and it is on the DASHBOARD because the endpoint needs the caller's identity — the
+ * server takes the user from the staff JWT, never from the request body. So the old path
+ * asked the API's API-key-protected prefix for a route it does not have, and the answer
+ * was a 401: the request never reached the endpoint at all. Every password change made
+ * from this app failed, including the forced one.
+ *
+ * <p><strong>AND THE CONFIRMATION IS SENT, BECAUSE THE SERVER CHECKS THE PAIR.</strong>
+ * The form compares the two fields before it submits so a mistyped password is caught at
+ * the field. But the form is the client, and the client is not the security boundary —
+ * so the server checks the pair too, and the request carries both.
+ *
+ * @param payload the current password, the new password, and the new password again
  */
 export async function changePassword(
-  payload: { currentPassword: string; newPassword: string },
+  payload: { currentPassword: string; newPassword: string; confirmPassword: string },
   options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body' | 'auth'>> = {},
 ): Promise<PasswordChangeResponse> {
   return apiRequest<PasswordChangeResponse>({
     ...options,
-    path: '/api/v1/auth/password-change',
+    path: '/dashboard/v1/auth/change-password',
     method: 'POST',
     body: payload,
     // The staff token IS attached here — the user is signed in, they are changing their

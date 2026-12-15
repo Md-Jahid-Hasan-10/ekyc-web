@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from '@/i18n';
 import { LanguageSwitcher } from '@/i18n/LanguageSwitcher';
 import { SignOutButton } from '@/features/auth/SignOutButton';
+import { ProfileMenu } from '@/features/settings/ProfileMenu';
 import { isStaffRoute } from '@/auth/routeAudience';
 import { useStaffStore } from '@/stores/staffStore';
 
@@ -103,7 +104,30 @@ export function AppShell() {
             <span className="truncate text-base font-bold text-ink-900">{t('app.title')}</span>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {signedIn && onStaffRoute ? <SignOutButton /> : null}
+            {/*
+              THE STAFF CONTROLS, AND THEY ARE GATED ON THE ROUTE EXACTLY AS THE
+              SIGN-OUT BUTTON IS.
+
+              <p><strong>WHY THE PROFILE MENU IS HERE AND NOT IN THE ADMIN CONSOLE.</strong>
+              The console's sidebar is drawn only for the people who have a console — a
+              platform administrator, a tenant administrator. A maker and a checker do not
+              have one; the console bounces them to the review queue. So a settings page
+              reached from the console's sidebar would be reachable for two of the four
+              roles it is for. The profile menu lives in the SHELL, which every staff
+              surface sits inside, so all four roles have it.
+
+              <p><strong>AND WHY IT IS NOT DRAWN FOR THE CUSTOMER.</strong> The same
+              argument the sign-out button's gate makes: a customer holds no staff
+              credential, has no profile to manage, and every pixel of the customer's
+              header is a pixel the customer's document camera does not get. So both staff
+              controls are behind the same test — signed in, and on a staff route.
+            */}
+            {signedIn && onStaffRoute ? (
+              <>
+                <ProfileMenu />
+                <SignOutButton />
+              </>
+            ) : null}
             <LanguageSwitcher />
           </div>
         </div>

@@ -176,6 +176,68 @@ export const en: MessageTree = {
     },
   },
 
+  /*
+   * THE SETTINGS PAGE.
+   *
+   * <p><strong>WHY IT IS ITS OWN NAMESPACE AND NOT PART OF {@code auth}.</strong> The
+   * {@code auth} namespace is the sign-in journey — the pages a person reaches BEFORE
+   * they have a session, and the forced password change. The settings page is the one
+   * they reach AFTER, from the profile menu, and it is a page rather than a step in a
+   * journey. Putting it in {@code auth} would make the namespace mean two different
+   * things.
+   */
+  settings: {
+    title: 'Settings',
+    description: 'Your account, and the password you sign in with.',
+    account: {
+      title: 'Your account',
+      email: 'Email address',
+      role: 'Role',
+      /*
+       * WHAT IS NOT KNOWN IS NOT INVENTED.
+       *
+       * <p>A platform administrator works for every bank, so there is no bank name to
+       * name, and the role label arrives only once the current-user endpoint has been
+       * read. Until then the page says so rather than drawing an empty line that looks
+       * broken.
+       */
+      unknown: 'Not available yet',
+    },
+    profileMenu: {
+      /*
+       * THE MENU BUTTON'S NAME.
+       *
+       * <p>It says "Account" and not the person's email address, because the email is
+       * already drawn inside the button — naming the button with it would read the
+       * address twice.
+       */
+      label: 'Account',
+      settings: 'Settings',
+    },
+    password: {
+      title: 'Change your password',
+      description:
+        'Choose a new password you do not use anywhere else. You will be signed out of other devices.',
+      currentPassword: 'Current password',
+      newPassword: 'New password',
+      confirmPassword: 'Confirm the new password',
+      submit: 'Save password',
+      /*
+       * THE SUCCESS MESSAGE.
+       *
+       * <p>It says what happened AND what is now true, because the change also signs the
+       * person out everywhere else — a fact worth knowing rather than discovering.
+       */
+      success: 'Your password has been changed. Other sessions have been signed out.',
+      wrongCurrent: 'The current password is incorrect. Please enter it again.',
+      mismatch: 'The two passwords do not match. Type the same password twice.',
+      policy: 'The password does not meet the platform’s password policy.',
+      currentPasswordRequired: 'Enter your current password.',
+      newPasswordRequired: 'Enter a new password.',
+      confirmPasswordRequired: 'Confirm the password.',
+    },
+  },
+
   review: {
     title: 'Review',
 

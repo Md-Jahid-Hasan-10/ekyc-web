@@ -134,6 +134,18 @@ describe('the landing map and the router', () => {
     // route names its own element.
     expectOpensAPage('/admin/tenant/start-session');
   });
+
+  /*
+   * THE SETTINGS PAGE OPENS AT A PAGE.
+   *
+   * <p><strong>AND IT IS AT THE ROOT, NOT UNDER THE ADMIN CONSOLE.</strong> A maker and a
+   * checker have no admin console — the console bounces them to the review queue — so a
+   * settings page under {@code /admin} would be unreachable for two of the four roles it
+   * is for. So the route is registered at {@code /settings}.
+   */
+  it('opens the settings page at a PAGE, not at the console shell', () => {
+    expectOpensAPage('/settings');
+  });
 });
 
 describe('the start-session route is gated on the tenant administrator alone', () => {

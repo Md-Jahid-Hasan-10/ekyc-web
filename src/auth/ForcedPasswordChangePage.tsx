@@ -52,6 +52,10 @@ export function ForcedPasswordChangePage() {
       await changePassword({
         currentPassword: values.currentPassword,
         newPassword: values.newPassword,
+        // THE CONFIRMATION GOES TOO. The form already refuses a mismatch, but the form
+        // is the CLIENT and the client is not the security boundary — the server
+        // compares the pair as well.
+        confirmPassword: values.confirmPassword,
       });
 
       // The flag is cleared server-side. The staff token is still valid — the server does
@@ -64,7 +68,16 @@ export function ForcedPasswordChangePage() {
     } catch (caught) {
       if (caught instanceof ApiError) {
         setServerError(
-          caught.is('auth.invalid_credentials')
+          // THE DEDICATED CODE FIRST, AND THE OLD ONE STILL.
+          //
+          // <p>The server now answers a wrong current password with
+          // `auth.wrong_current_password`, because the caller has already proved who
+          // they are and the two failures need different remedies. The generic
+          // `auth.invalid_credentials` is still checked, because a revoked or expired
+          // token also lands here — and for that one the user genuinely has to sign in
+          // again, which the global 401 handler takes care of.
+          caught.is('auth.wrong_current_password') ||
+            caught.is('auth.invalid_credentials')
             ? t('auth.passwordChange.wrongCurrent')
             : caught.message,
         );

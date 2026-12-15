@@ -145,4 +145,61 @@ describe('the shell', () => {
 
     expect(screen.getByRole('combobox')).toBeTruthy();
   });
+
+  /*
+   * THE PROFILE MENU, AND WHO SEES IT.
+   *
+   * <p><strong>IT IS STAFF CHROME, GATED EXACTLY AS THE SIGN-OUT BUTTON IS.</strong> A
+   * customer holds no staff credential and has no profile to manage, so the menu is not
+   * on the customer's surfaces — and the same argument the sign-out button's gate makes
+   * applies here.
+   */
+  it('shows the profile menu to a signed-in staff user on a staff route', () => {
+    act(() => {
+      useStaffStore.getState().signIn({ email: 'maker@demobank.bd', roles: ['MAKER'] });
+    });
+
+    renderShell('/review');
+
+    expect(screen.getByRole('button', { name: 'Account' })).toBeTruthy();
+  });
+
+  it('shows NO profile menu to a customer, who holds no staff credential', () => {
+    renderShell();
+
+    expect(screen.queryByRole('button', { name: 'Account' })).toBeNull();
+  });
+
+  it('shows NO profile menu on the CUSTOMER journey, even to a signed-in staff user', () => {
+    // THE SAME DEFECT THE SIGN-OUT BUTTON'S GATE WAS BUILT FOR. The staff sign-in
+    // survives a navigation, so a reviewer who opens a customer's handoff link on the
+    // same browser arrives on the customer's screen still "signed in". A customer must
+    // not be offered a menu into the reviewer's own account.
+    act(() => {
+      useStaffStore.getState().signIn({ email: 'maker@demobank.bd', roles: ['MAKER'] });
+    });
+
+    renderShell('/flow/6f1a0e2b-0000-4000-8000-000000000001');
+
+    expect(screen.queryByRole('button', { name: 'Account' })).toBeNull();
+  });
+
+  /*
+   * THE SETTINGS PAGE KEEPS THE STAFF CHROME.
+   *
+   * <p>This is why {@code /settings} is on the staff-route list: the header draws the
+   * profile menu and the sign-out button only on a staff route, so without it the
+   * settings page would be the ONE staff page whose own chrome disappeared the moment
+   * it opened.
+   */
+  it('shows the profile menu ON the settings page', () => {
+    act(() => {
+      useStaffStore.getState().signIn({ email: 'maker@demobank.bd', roles: ['MAKER'] });
+    });
+
+    renderShell('/settings');
+
+    expect(screen.getByRole('button', { name: 'Account' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+  });
 });

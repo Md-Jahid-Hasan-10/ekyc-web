@@ -185,6 +185,68 @@ export const bn: MessageTree = {
     },
   },
 
+  /*
+   * THE SETTINGS PAGE.
+   *
+   * <p><strong>WHY IT IS ITS OWN NAMESPACE AND NOT PART OF {@code auth}.</strong> The
+   * {@code auth} namespace is the sign-in journey — the pages a person reaches BEFORE
+   * they have a session, and the forced password change. The settings page is the one
+   * they reach AFTER, from the profile menu, and it is a page rather than a step in a
+   * journey. Putting it in {@code auth} would make the namespace mean two different
+   * things.
+   */
+  settings: {
+    title: 'সেটিংস',
+    description: 'আপনার অ্যাকাউন্ট, এবং যে পাসওয়ার্ডে আপনি সাইন ইন করেন।',
+    account: {
+      title: 'আপনার অ্যাকাউন্ট',
+      email: 'ইমেইল ঠিকানা',
+      role: 'দায়িত্ব',
+      /*
+       * WHAT IS NOT KNOWN IS NOT INVENTED.
+       *
+       * <p>A platform administrator works for every bank, so there is no bank name to
+       * name, and the role label arrives only once the current-user endpoint has been
+       * read. Until then the page says so rather than drawing an empty line that looks
+       * broken.
+       */
+      unknown: 'এখনো পাওয়া যায়নি',
+    },
+    profileMenu: {
+      /*
+       * THE MENU BUTTON'S NAME.
+       *
+       * <p>It says "Account" and not the person's email address, because the email is
+       * already drawn inside the button — naming the button with it would read the
+       * address twice.
+       */
+      label: 'অ্যাকাউন্ট',
+      settings: 'সেটিংস',
+    },
+    password: {
+      title: 'পাসওয়ার্ড পরিবর্তন করুন',
+      description:
+        'এমন একটি নতুন পাসওয়ার্ড বেছে নিন যা আপনি অন্য কোথাও ব্যবহার করেন না। অন্য ডিভাইস থেকে আপনি সাইন আউট হয়ে যাবেন।',
+      currentPassword: 'বর্তমান পাসওয়ার্ড',
+      newPassword: 'নতুন পাসওয়ার্ড',
+      confirmPassword: 'নতুন পাসওয়ার্ড নিশ্চিত করুন',
+      submit: 'পাসওয়ার্ড সংরক্ষণ করুন',
+      /*
+       * THE SUCCESS MESSAGE.
+       *
+       * <p>It says what happened AND what is now true, because the change also signs the
+       * person out everywhere else — a fact worth knowing rather than discovering.
+       */
+      success: 'আপনার পাসওয়ার্ড পরিবর্তন হয়েছে। অন্য সেশন থেকে সাইন আউট করা হয়েছে।',
+      wrongCurrent: 'বর্তমান পাসওয়ার্ডটি সঠিক নয়। আবার লিখুন।',
+      mismatch: 'দুটি পাসওয়ার্ড মিলছে না। একই পাসওয়ার্ড দুবার লিখুন।',
+      policy: 'পাসওয়ার্ডটি প্ল্যাটফর্মের পাসওয়ার্ড নীতির সঙ্গে মেলেনি।',
+      currentPasswordRequired: 'আপনার বর্তমান পাসওয়ার্ড লিখুন।',
+      newPasswordRequired: 'নতুন পাসওয়ার্ড লিখুন।',
+      confirmPasswordRequired: 'পাসওয়ার্ড নিশ্চিত করুন।',
+    },
+  },
+
   review: {
     title: 'পর্যালোচনা',
 

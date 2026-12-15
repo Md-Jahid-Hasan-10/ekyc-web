@@ -54,9 +54,20 @@ export const CUSTOMER_ROUTE_PREFIXES = ['/flow', '/resume'] as const;
 /**
  * The routes the STAFF use.
  *
- * <p>The reviewer's queue, and the two administrative consoles.
+ * <p>The reviewer's queue, the two administrative consoles, and the settings page.
+ *
+ * <p><strong>WHY THE SETTINGS PAGE IS ON THIS LIST.</strong> The settings page is a
+ * staff surface — it changes the signed-in staff member's own password, and it is
+ * reached from the profile menu in the header. The header draws the profile menu and the
+ * sign-out button only on a staff route, so without this the settings page would be the
+ * ONE staff page whose own chrome disappeared the moment it opened: the user would arrive
+ * there, and the header would be bare.
+ *
+ * <p><strong>AND IT IS NOT A CUSTOMER ROUTE.</strong> A customer holds no staff
+ * credential and has no password to change here, so nothing about this route is the
+ * customer's.
  */
-export const STAFF_ROUTE_PREFIXES = ['/review', '/admin'] as const;
+export const STAFF_ROUTE_PREFIXES = ['/review', '/admin', '/settings'] as const;
 
 /**
  * Whether the path is a prefix of one of the given prefixes.

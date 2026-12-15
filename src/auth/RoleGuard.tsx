@@ -63,4 +63,43 @@ export function RequireRoles({
   return <>{children}</>;
 }
 
+/**
+ * THE SIGNED-IN STAFF GUARD — THE ANSWER TO "IS ANYBODY SIGNED IN".
+ *
+ * <p><strong>WHY THIS EXISTS ALONGSIDE {@link RequireRoles}.</strong> Some routes are for
+ * every staff member and no customer. The settings page is one: changing your own
+ * password is not a privilege, it is not something one role may do and another may not.
+ * Every staff member does it, and a customer has no account to change.
+ *
+ * <p><strong>SO A ROLE LIST WOULD BE THE WRONG SHAPE.</strong> A predicate naming the
+ * four staff roles would be a second copy of the list of roles — a list the SERVER owns,
+ * and the same list that would have to change when a fifth role was added. A guard that
+ * admits "anybody who is signed in" says what it means and cannot be wrong about which
+ * roles exist.
+ *
+ * <p><strong>AND IT WAITS WHILE THE SESSION IS BEING RESTORED, FOR THE SAME REASON THE
+ * ROLE GUARD DOES.</strong> Immediately after a reload the store says "not signed in"
+ * because the access token lives in memory. Redirecting on that answer is the "a refresh
+ * logs me out" bug. So the guard renders nothing and waits for the answer.
+ *
+ * <p><strong>AND A VISITOR IS SENT TO THE LOGIN PAGE, NOT SHOWN A REFUSAL.</strong> A
+ * refusal page would tell an anonymous visitor that the settings page exists. A redirect
+ * sends them where they can do something.
+ */
+export function RequireSignedInStaff({ children }: { children: ReactNode }) {
+  const location = useLocation();
+  const signedIn = useStaffStore((state) => state.signedIn);
+  const restoring = useStaffStore((state) => state.restoring);
+
+  if (restoring) {
+    return null;
+  }
+
+  if (!signedIn) {
+    return <Navigate to="/auth/login" replace state={{ from: location.pathname }} />;
+  }
+
+  return <>{children}</>;
+}
+
 export default RequireRoles;
