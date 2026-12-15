@@ -631,6 +631,9 @@ export const en: MessageTree = {
       kycSteps: 'KYC steps',
       riskMatrix: 'Risk matrix',
       branches: 'Branches',
+      // The webhook is named after WHAT IT IS, not after what it does. "Webhooks" in the
+      // nav, and the page itself says what it is for.
+      webhook: 'Webhook',
       startSession: 'Start session',
     },
 
@@ -710,6 +713,121 @@ export const en: MessageTree = {
       generateResetKey: 'Generate password reset key',
       resetKeyFailed: 'The password reset key could not be generated.',
       actions: 'Actions',
+
+      /*
+       * THE BANK'S STANDING — ACTIVE OR DEACTIVATED.
+       *
+       * <p><strong>THE DATABASE SAYS SUSPENDED; THE CONSOLE SAYS DEACTIVATED.</strong> The
+       * stored value was not renamed, because the column's CHECK constraint has always said
+       * ACTIVE / SUSPENDED and widening it would mean rewriting history. "Deactivated" is
+       * what a bank administrator reads, so the badge shows that and the raw enum never
+       * reaches the screen.
+       */
+      statusActive: 'Active',
+      statusDeactivated: 'Deactivated',
+
+      /*
+       * THE TWO ACTIONS.
+       *
+       * <p><strong>THE LABELS NAME THE ACT, NOT THE STATE.</strong> A bank in service
+       * offers "Deactivate"; a bank out of service offers "Activate". A button labelled
+       * with the state would have to change its meaning when the state changed.
+       */
+      deactivate: 'Deactivate',
+      activate: 'Activate',
+      deactivateTitle: 'Deactivate this bank',
+      activateTitle: 'Activate this bank',
+      confirmBody:
+        'This changes what the bank may do. Nothing about the bank is deleted, and the change can be undone.',
+
+      /*
+       * THE CONSEQUENCE, STATED FOR THE PEOPLE.
+       *
+       * <p><strong>THE SENTENCE THAT MATTERS IS ABOUT THE STAFF.</strong> An
+       * administrator's question is not "what does the row say" — it is "what happens to
+       * the people". So the dialog says that they still sign in, still work the cases in
+       * their queue, and cannot start a new journey.
+       */
+      deactivateConsequence:
+        "The bank's staff will still be able to sign in, and its makers and checkers will still be able to review the cases already in their queue. The bank will not be able to start a new customer verification.",
+      activateConsequence:
+        'The bank will be able to start new customer verifications again. Its staff, its cases and its history were never removed, so nothing is being recreated.',
+
+      /*
+       * THE CONFIRM BUTTONS.
+       *
+       * <p><strong>THEIR NAMES DIFFER FROM THE ROW BUTTONS' NAMES ON PURPOSE.</strong> If
+       * both were called "Deactivate", the page would carry two buttons with the same
+       * accessible name, and a reader looking for one of them would find two.
+       */
+      confirmDeactivate: 'Deactivate bank',
+      confirmActivate: 'Activate bank',
+
+      /*
+       * THE NOTICES.
+       *
+       * <p><strong>THEY NAME THE BANK.</strong> A notice that says "the bank was
+       * deactivated" says that something happened and not to what.
+       */
+      deactivatedTitle: 'Bank deactivated',
+      deactivatedBody: '{name} cannot start new customer verifications. Nothing was deleted.',
+      activatedTitle: 'Bank activated',
+      activatedBody: '{name} can start new customer verifications again.',
+      statusChangeFailed: "The bank's standing could not be changed.",
+
+      /*
+       * THE ERASURE — PERMANENT DELETION.
+       *
+       * <p><strong>IT IS A THIRD ACTION, SEPARATE FROM THE OTHER TWO.</strong> Activate,
+       * deactivate and delete are three different operations with three different
+       * consequences, and the console offers all three as separate buttons rather than
+       * one button that changes meaning.
+       */
+      delete: 'Delete',
+      deleteTitle: 'Delete this bank permanently',
+
+      /*
+       * THE IRREVERSIBLE-OPERATION WARNING.
+       *
+       * <p><strong>IT IS SPELLED OUT, NOT IMPLIED.</strong> "Delete" is a word people click
+       * without reading; the sentence below is the one that tells them what is actually
+       * about to happen, and it lists the things that are about to stop existing.
+       */
+      deleteWarning: 'This operation is permanent and irreversible.',
+      deleteWarningBody:
+        'Deleting this tenant bank will permanently remove all associated users, End User information, eKYC requests, session records, configurations, and other tenant-specific data.',
+
+      /*
+       * THE TYPED CONFIRMATION.
+       *
+       * <p><strong>THE ADMINISTRATOR HAS TO TYPE THE BANK'S NAME.</strong> A confirmation
+       * button is clicked without being read; typing a name is not. The server enforces
+       * this too — a direct API call without the right name is refused and the bank
+       * survives — so this input is a convenience and not the guarantee.
+       */
+      deleteConfirmPrompt: 'Type the bank’s exact name to confirm:',
+      deleteConfirmPlaceholder: 'Bank name',
+      deleteConfirmMismatch: 'The name does not match. Type it exactly as it appears above.',
+
+      /*
+       * THE CONFIRM BUTTON.
+       *
+       * <p><strong>ITS NAME DIFFERS FROM THE ROW BUTTON'S NAME ON PURPOSE.</strong> If both
+       * were called "Delete", the page would carry two buttons with the same accessible
+       * name, and a reader looking for one of them would find two.
+       */
+      confirmDelete: 'Delete permanently',
+
+      /*
+       * THE NOTICES.
+       *
+       * <p><strong>THEY NAME THE BANK.</strong> The bank is gone, so the name is all that
+       * is left of it — and the administrator is about to go and tell somebody.
+       */
+      deletedTitle: 'Bank deleted',
+      deletedBody: '{name} and everything it owned has been permanently deleted.',
+      deleteFailed: 'The bank could not be deleted.',
+      deleteIrreversible: 'This cannot be undone.',
     },
 
     /*
@@ -1094,6 +1212,135 @@ export const en: MessageTree = {
       refusalUnknown:
         'One of the factors or answers is not one the platform offers.',
       refusalMalformed: 'The matrix could not be read. Check that every field has a value.',
+    },
+
+    /*
+     * THE TENANT ADMINISTRATOR'S WEBHOOK CONFIGURATION.
+     *
+     * <p><strong>THIS PAGE IS WHERE THE BANK SAYS WHERE ITS CUSTOMERS' VERDICTS GO.</strong>
+     * So the strings are about what the platform will send, what it will sign, and what
+     * the bank has to do — not about configuration plumbing.
+     */
+    webhook: {
+      heading: 'Webhook configuration',
+      intro:
+        'Tell the platform where to deliver your customers’ accepted verifications. The platform calls your endpoint only after a checker accepts a case.',
+      enableLabel: 'Deliver accepted verifications to this endpoint',
+      enableNote:
+        'When this is off, the platform records the acceptance but sends nothing to your endpoint.',
+      urlLabel: 'Webhook URL',
+      urlNote:
+        'The full address your endpoint listens on. It must be HTTPS, and it must not point at a private network, a loopback address, or the cloud’s own metadata service.',
+      secretLabel: 'Signing secret',
+      secretPlaceholder: 'Leave blank to keep the current secret',
+      secretNote:
+        'The platform signs every delivery with this secret. Leave it blank to keep the one you already have — to change it, use “Rotate secret” below.',
+      secretConfigured: 'A signing secret is configured.',
+      save: 'Save configuration',
+      saveNote:
+        'The platform checks the address again each time it delivers, so an endpoint that starts resolving somewhere private will be refused.',
+      rotate: 'Rotate secret',
+      saved: 'The webhook configuration was saved',
+      savedBody:
+        'The platform will deliver accepted verifications to this endpoint from now on.',
+      rotated: 'The signing secret was rotated',
+      rotatedBody:
+        'This is the only time the platform will show it. Give it to your integration team now — deliveries signed with the new secret will not verify against the old one.',
+      loadFailed: 'The webhook configuration could not be loaded.',
+      saveFailed: 'The webhook configuration could not be saved.',
+      rotateFailed: 'The signing secret could not be rotated.',
+      notConfigured:
+        'There is no webhook endpoint yet. Save an endpoint URL first, then rotate its secret.',
+      urlRefused:
+        'The platform will not deliver to that address. It must be a public HTTPS address — not a loopback, private or reserved address, and not the cloud’s metadata service.',
+      secretInvalid: 'The signing secret must not be blank.',
+
+      statusHeading: 'Delivery status',
+      statusIntro:
+        'What the platform has delivered to your endpoint, and when.',
+      lastSuccess: 'Last successful delivery',
+      lastFailure: 'Last failed delivery',
+      successCount: 'Deliveries accepted',
+      failureCount: 'Deliveries failed',
+      never: 'Never',
+
+      logHeading: 'Delivery log',
+      logIntro:
+        'What was delivered and how it went. This log never shows the customer’s data or your signing secret.',
+      logLoadFailed: 'The delivery log could not be loaded.',
+      logEmpty: 'Nothing has been delivered yet.',
+      logEventId: 'Event',
+      logStatus: 'Status',
+      logAttempts: 'Attempts',
+      logLastAttempt: 'Last attempt',
+      logHttpStatus: 'HTTP status',
+      logNextRetry: 'Next retry',
+      logError: 'Error',
+      logActions: 'Actions',
+      retry: 'Retry',
+      previous: 'Previous',
+      next: 'Next',
+      none: '—',
+
+      status: {
+        PENDING: 'Pending',
+        PROCESSING: 'Processing',
+        DELIVERED: 'Delivered',
+        FAILED: 'Failed',
+      },
+
+      docs: {
+        heading: 'Integration guide',
+        intro:
+          'What the platform sends to your endpoint, and what your endpoint has to do with it.',
+        triggerHeading: 'When the platform calls your endpoint',
+        triggerBody:
+          'Only when a checker accepts a case. The platform does not call your endpoint when a customer submits, when a maker reviews, or when a checker rejects a case.',
+        requestHeading: 'The request',
+        requestBody:
+          'The platform POSTs a JSON document to the URL you configured. Every delivery carries these headers.',
+        requestMethod:
+          'The platform sends the document to the URL you configured.',
+        headerEvent: 'the event’s name, for example ekyc.accepted.',
+        headerEventId:
+          'the event’s id. This is your idempotency key — a delivery you have already processed is one you have already seen.',
+        headerTimestamp:
+          'the moment the delivery was made, in epoch milliseconds. Refuse anything more than five minutes old.',
+        headerSignature:
+          'the hex-encoded HMAC-SHA256 of the request body. See the verification steps below.',
+        verifyHeading: 'Verifying a delivery',
+        verifyBody:
+          'Verify the signature before you trust the body. A delivery you cannot authenticate is a delivery you must not act on.',
+        verifyStep1:
+          'Read the raw request body, byte for byte, exactly as it arrived. Do not re-serialise the JSON — a re-serialisation changes the bytes and the signature will not match.',
+        verifyStep2:
+          'Compute HMAC-SHA256 over those bytes, using your signing secret as the key.',
+        verifyStep3:
+          'Hex-encode the result and compare it to the signature header, using a constant-time comparison.',
+        verifyStep4:
+          'Refuse the delivery if the timestamp header is more than five minutes from now — that is a replayed delivery.',
+        payloadHeading: 'The document',
+        payloadBody:
+          'The body is a versioned JSON document. The fields below are the ones the platform sends.',
+        stepsHeading: 'Optional steps',
+        stepsBody:
+          'Your configuration decides which steps a customer is asked for. The document says which of them were asked, and which were answered.',
+        stepCompleted:
+          'COMPLETED — the step was asked and the customer answered. Its data is in the “data” field.',
+        stepNotCompleted:
+          'NOT_COMPLETED — the step was asked but the customer has not answered it. Its data is null.',
+        stepNotApplicable:
+          'NOT_APPLICABLE — the step was not asked at all, because it was switched off for that customer’s journey. Its data is null. This is different from NOT_COMPLETED: a missing answer and a question never asked are not the same fact.',
+        responseHeading: 'What to send back',
+        responseBody:
+          'Any 2xx status means the delivery was accepted and will not be sent again. Anything else — including a 5xx — means the platform will retry.',
+        retryHeading: 'Retries',
+        retryBody:
+          'The platform retries a delivery that did not succeed: after one minute, five minutes, thirty minutes, two hours and twelve hours, five attempts in all. A delivery that fails all five is marked failed and its payload is parked for manual retry. Each attempt carries the same event id and the same body, so a retry is never a second decision.',
+        idempotencyHeading: 'Idempotency',
+        idempotencyBody:
+          'Treat the event id as your idempotency key. The platform delivers at least once, and the same event can arrive more than once. If you have already processed an event id, acknowledge it and do not act on it again — a customer who is onboarded twice is a customer who is told twice.',
+      },
     },
   },
 

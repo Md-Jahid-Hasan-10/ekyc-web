@@ -104,6 +104,12 @@ const BranchesPage = lazy(() => import('@/features/admin/BranchesPage'));
 const StartSessionPage = lazy(() => import('@/features/admin/StartSessionPage'));
 
 /**
+ * The tenant administrator's webhook configuration — the bank's own receiving URL and
+ * secret, and the log of what was delivered to it.
+ */
+const WebhookConfigPage = lazy(() => import('@/features/admin/WebhookConfigPage'));
+
+/**
  * The administrator's read-only monitoring console — the bank's requests, queued and
  * decided, with no way to act on any of them.
  */
@@ -487,6 +493,31 @@ export const routes: RouteObject[] = [
               <RequireRoles allowed={[STAFF_ROLES.tenantAdmin]} redirectTo={LANDINGS.platform}>
                 <Suspense fallback={<RouteFallback />}>
                   <BranchesPage />
+                </Suspense>
+              </RequireRoles>
+            ),
+          },
+          {
+            /*
+             * THE TENANT ADMINISTRATOR'S WEBHOOK CONFIGURATION.
+             *
+             * <p><strong>IT IS GATED TO THE TENANT ADMINISTRATOR ALONE.</strong> The
+             * webhook configuration holds the bank's own receiving URL and the secret the
+             * platform signs with — a maker and a checker work on cases, and a platform
+             * administrator is not tied to any one bank, so neither of them has a bank
+             * whose receiving URL this would be. The API refuses them on every route
+             * here, and this route refuses them too.
+             *
+             * <p><strong>AND IT IS A LEAF, NOT A LAYOUT.</strong> The {@code admin/*} splat
+             * would match this path even without a child, and the console would render its
+             * chrome with an empty outlet — a page that looks alive and shows nothing. So
+             * the route names its own element.
+             */
+            path: 'tenant/webhook',
+            element: (
+              <RequireRoles allowed={[STAFF_ROLES.tenantAdmin]} redirectTo={LANDINGS.platform}>
+                <Suspense fallback={<RouteFallback />}>
+                  <WebhookConfigPage />
                 </Suspense>
               </RequireRoles>
             ),

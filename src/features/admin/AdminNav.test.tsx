@@ -100,6 +100,7 @@ describe('the sidebar for a TENANT ADMIN', () => {
       'KYC steps',
       'Risk matrix',
       'Branches',
+      'Webhook',
       'Requests',
     ]);
   });
@@ -138,6 +139,34 @@ describe('the sidebar for a TENANT ADMIN', () => {
 
     const link = screen.getByRole('link', { name: 'Requests' });
     expect(link.getAttribute('href')).not.toBe('/review');
+  });
+
+  it('offers the webhook configuration, and it points at the tenant tier', () => {
+    // The webhook configuration holds the bank's own receiving URL and the secret the
+    // platform signs with. It is the tenant administrator's page, exactly like the
+    // branches and the risk matrix.
+    renderNav(['TENANT_ADMIN']);
+
+    const link = screen.getByRole('link', { name: 'Webhook' });
+
+    expect(link.getAttribute('href')).toBe('/admin/tenant/webhook');
+  });
+
+  it('offers NO webhook configuration to the platform tier', () => {
+    // The platform administrator manages the TIER, not one bank's receiving endpoint —
+    // so the navigation must not offer it, the same way it offers neither the staff
+    // list nor the review queue.
+    renderNav(['PLATFORM_ADMIN']);
+
+    expect(screen.queryByRole('link', { name: 'Webhook' })).toBeNull();
+  });
+
+  it('offers NO webhook configuration to a maker or a checker', () => {
+    renderNav(['MAKER']);
+    expect(screen.queryByRole('link', { name: 'Webhook' })).toBeNull();
+
+    renderNav(['CHECKER']);
+    expect(screen.queryByRole('link', { name: 'Webhook' })).toBeNull();
   });
 });
 
