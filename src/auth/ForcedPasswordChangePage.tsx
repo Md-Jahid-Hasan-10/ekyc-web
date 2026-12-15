@@ -5,6 +5,7 @@ import { changePassword } from '@/api/authApi';
 import { ApiError } from '@/api/client';
 import { useTranslation } from '@/i18n';
 import { AuthCard } from '@/layout/AppShell';
+import { PasswordField } from '@/components/PasswordField';
 import { useStaffStore } from '@/stores/staffStore';
 import { landingFor } from './landingFor';
 import { PasswordStrengthMeter } from './PasswordStrength';
@@ -83,16 +84,15 @@ export function ForcedPasswordChangePage() {
           <label className="field__label" htmlFor="currentPassword">
             {t('auth.passwordChange.currentPassword')}
           </label>
-          <input
+          <PasswordField
             id="currentPassword"
-            className="field__control"
-            type="password"
             autoComplete="current-password"
             aria-invalid={errors.currentPassword ? 'true' : 'false'}
             aria-describedby={
               errors.currentPassword ? 'currentPassword-error' : undefined
             }
-            {...register('currentPassword', {
+            blockPaste
+            registration={register('currentPassword', {
               required: t('auth.passwordChange.currentPasswordRequired'),
             })}
           />
@@ -107,14 +107,13 @@ export function ForcedPasswordChangePage() {
           <label className="field__label" htmlFor="newPassword">
             {t('auth.passwordChange.newPassword')}
           </label>
-          <input
+          <PasswordField
             id="newPassword"
-            className="field__control"
-            type="password"
             autoComplete="new-password"
             aria-invalid={errors.newPassword ? 'true' : 'false'}
             aria-describedby={errors.newPassword ? 'newPassword-error' : undefined}
-            {...register('newPassword', {
+            blockPaste
+            registration={register('newPassword', {
               required: t('auth.passwordChange.newPasswordRequired'),
               minLength: {
                 value: 12,
@@ -134,16 +133,15 @@ export function ForcedPasswordChangePage() {
           <label className="field__label" htmlFor="confirmPassword">
             {t('auth.passwordChange.confirmPassword')}
           </label>
-          <input
+          <PasswordField
             id="confirmPassword"
-            className="field__control"
-            type="password"
             autoComplete="new-password"
             aria-invalid={errors.confirmPassword ? 'true' : 'false'}
             aria-describedby={
               errors.confirmPassword ? 'confirmPassword-error' : undefined
             }
-            {...register('confirmPassword', {
+            blockPaste
+            registration={register('confirmPassword', {
               required: t('auth.passwordChange.confirmPasswordRequired'),
               validate: (value) =>
                 value === newPassword || t('auth.passwordSet.mismatch'),

@@ -69,6 +69,22 @@ export default defineConfig({
     },
   },
 
+  /*
+    THE VITE CACHE LIVES OUTSIDE `node_modules`.
+
+    <p><strong>WHY.</strong> The default cache directory is `node_modules/.vite`, and in
+    this checkout that directory is owned by ROOT — it was written by a container build,
+    so the developer running the dev server cannot delete or rewrite it. Vite's dev
+    server clears that directory on start, and the clear fails with `EACCES`, so the
+    server refuses to start.
+
+    <p>Pointing the cache at a sibling directory that the developer owns sidesteps the
+    permission problem without needing `sudo`, and without changing what the cache IS —
+    it is still Vite's dependency pre-bundle, and it is still regenerable. The directory
+    is git-ignored with the rest of the build output.
+  */
+  cacheDir: '.vite-cache',
+
   server: {
     port: 5173,
     proxy: {

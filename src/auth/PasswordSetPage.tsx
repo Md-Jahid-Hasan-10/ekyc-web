@@ -5,6 +5,7 @@ import { setPassword } from '@/api/authApi';
 import { ApiError, setStaffEmail, setStaffRefreshToken, storeToken } from '@/api/client';
 import { useTranslation } from '@/i18n';
 import { AuthCard } from '@/layout/AppShell';
+import { PasswordField } from '@/components/PasswordField';
 import { useStaffStore } from '@/stores/staffStore';
 import { landingFor } from './landingFor';
 import { PasswordStrengthMeter } from './PasswordStrength';
@@ -147,14 +148,13 @@ export function PasswordSetPage() {
           <label className="field__label" htmlFor="newPassword">
             {t('auth.passwordSet.newPassword')}
           </label>
-          <input
+          <PasswordField
             id="newPassword"
-            className="field__control"
-            type="password"
             autoComplete="new-password"
             aria-invalid={errors.newPassword ? 'true' : 'false'}
             aria-describedby={errors.newPassword ? 'newPassword-error' : undefined}
-            {...register('newPassword', {
+            blockPaste
+            registration={register('newPassword', {
               required: t('auth.passwordSet.newPasswordRequired'),
               minLength: {
                 value: 12,
@@ -174,16 +174,15 @@ export function PasswordSetPage() {
           <label className="field__label" htmlFor="confirmPassword">
             {t('auth.passwordSet.confirmPassword')}
           </label>
-          <input
+          <PasswordField
             id="confirmPassword"
-            className="field__control"
-            type="password"
             autoComplete="new-password"
             aria-invalid={errors.confirmPassword ? 'true' : 'false'}
             aria-describedby={
               errors.confirmPassword ? 'confirmPassword-error' : undefined
             }
-            {...register('confirmPassword', {
+            blockPaste
+            registration={register('confirmPassword', {
               required: t('auth.passwordSet.confirmPasswordRequired'),
               validate: (value) =>
                 value === newPassword || t('auth.passwordSet.mismatch'),

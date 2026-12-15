@@ -292,6 +292,75 @@ export async function inviteStaffInBulk(
 }
 
 /**
+ * A password reset key, as the admin console shows it.
+ */
+export interface ResetKey {
+  /** The user the key is for. */
+  userId: string;
+  /** The login address of that user. */
+  email: string;
+  /** The roles that user holds. */
+  roles: string[];
+  /**
+   * The PLAINTEXT key — shown ONCE, and never again.
+   *
+   * <p><strong>ONLY ITS HASH IS STORED.</strong> So the console cannot show it a second
+   * time, and a database that stores the key cannot be a source of keys. The administrator
+   * hands it over personally.
+   */
+  key: string;
+  /** When the key stops being usable. */
+  expiresAt: string;
+}
+
+/**
+ * Issues a password reset key for a member of the CALLING tenant's staff.
+ *
+ * <p><strong>THE TENANT IS NEVER A PARAMETER HERE.</strong> The tenant comes from the
+ * staff JWT's claim. A caller that could name its own tenant could address another
+ * bank's staff — so the tenant-scoped endpoint takes no tenant at all.
+ *
+ * <p><strong>ONLY A TENANT ADMINISTRATOR MAY CALL THIS, AND ONLY FOR A MAKER OR A
+ * CHECKER.</strong> The API enforces both rules; the console hides the button, but the
+ * button is not what decides.
+ */
+export async function issueResetKeyForOwnStaff(
+  userId: string,
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body'>> = {},
+): Promise<ResetKey> {
+  return apiRequest<ResetKey>({
+    ...options,
+    path: `/dashboard/v1/client/staff/${userId}/password-reset-keys`,
+    method: 'POST',
+    auth: 'staff',
+  });
+}
+
+/**
+ * Issues a password reset key for a TENANT ADMINISTRATOR, at a named tenant.
+ *
+ * <p><strong>THE TENANT IS IN THE PATH, BECAUSE NAMING A TENANT IS THE PLATFORM TIER'S
+ * JOB.</strong> The platform administrator manages every bank, so their routes take the
+ * tenant as a path segment — the opposite of the tenant tier's rule, and for the same
+ * reason.
+ *
+ * <p><strong>ONLY A PLATFORM ADMINISTRATOR MAY CALL THIS, AND ONLY FOR A TENANT
+ * ADMINISTRATOR.</strong> A bank's makers and checkers are that bank's own business.
+ */
+export async function issueResetKeyForTenantAdmin(
+  clientId: string,
+  userId: string,
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body'>> = {},
+): Promise<ResetKey> {
+  return apiRequest<ResetKey>({
+    ...options,
+    path: `/dashboard/v1/platform/tenants/${clientId}/staff/${userId}/password-reset-keys`,
+    method: 'POST',
+    auth: 'staff',
+  });
+}
+
+/**
  * One step of the customer journey, as the tenant admin's settings page shows it.
  */
 export interface KycStep {

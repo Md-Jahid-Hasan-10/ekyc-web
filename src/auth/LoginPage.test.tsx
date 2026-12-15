@@ -44,6 +44,10 @@ function renderLoginPage() {
           <Route path="/admin/tenant" element={<p>টেন্যান্ট কনসোল</p>} />
           <Route path="/auth/password-change" element={<p>পাসওয়ার্ড পরিবর্তন</p>} />
           <Route path="/auth/password-set" element={<p>পাসওয়ার্ড নির্ধারণ</p>} />
+          <Route
+            path="/auth/password-reset"
+            element={<p role="heading">পাসওয়ার্ড রিসেট করুন</p>}
+          />
         </Routes>
       </I18nProvider>
     </MemoryRouter>,
@@ -150,6 +154,30 @@ describe('LoginPage', () => {
     // The field is type=password. The value is in the DOM — every browser puts it
     // there — but it is masked, and the TYPE is what this asserts.
     expect(password).toHaveAttribute('type', 'password');
+  });
+
+  it('shows the password only when the eye is asked to', async () => {
+    const user = userEvent.setup();
+    renderLoginPage();
+
+    const password = screen.getByLabelText('পাসওয়ার্ড');
+    await user.type(password, 'super-secret-value');
+
+    // The eye is the ONLY way to see the password, and it is a button whose name does
+    // not say "পাসওয়ার্ড" — so the search for the password field still finds exactly one
+    // thing, and the search for the eye finds the eye.
+    const eye = screen.getByRole('button', { name: 'দেখুন' });
+
+    expect(password).toHaveAttribute('type', 'password');
+
+    await user.click(eye);
+    expect(password).toHaveAttribute('type', 'text');
+    // The VALUE SURVIVES THE TOGGLE — revealing the field must not clear it.
+    expect(password).toHaveValue('super-secret-value');
+
+    await user.click(screen.getByRole('button', { name: 'লুকান' }));
+    expect(password).toHaveAttribute('type', 'password');
+    expect(password).toHaveValue('super-secret-value');
   });
 
   /*
@@ -321,5 +349,32 @@ describe('LoginPage', () => {
     for (const link of links) {
       expect(link).not.toHaveAttribute('href', '/auth/tenant-signup');
     }
+  });
+
+  /**
+   * THE FORGOT-PASSWORD DOOR.
+   *
+   * <p><strong>WHY IT IS A REAL LINK AND NOT A BUTTON.</strong> A link points at a route,
+   * so it can be opened in a new tab and reached with the browser's back button — which
+   * a button that navigates with JavaScript cannot. The href is the assertion.
+   */
+  it('offers a link to the password-reset page', () => {
+    renderLoginPage();
+
+    const link = screen.getByRole('link', { name: 'পাসওয়ার্ড ভুলে গেছেন?' });
+
+    expect(link).toBeInTheDocument();
+    expect(link).toHaveAttribute('href', '/auth/password-reset');
+  });
+
+  it('takes somebody who forgot their password to the password-reset page', async () => {
+    const user = userEvent.setup();
+    renderLoginPage();
+
+    await user.click(screen.getByRole('link', { name: 'পাসওয়ার্ড ভুলে গেছেন?' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'পাসওয়ার্ড রিসেট করুন' })).toBeInTheDocument();
+    });
   });
 });

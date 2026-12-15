@@ -5,12 +5,15 @@ import {
   deactivateStaff,
   inviteStaff,
   inviteStaffInBulk,
+  issueResetKeyForOwnStaff,
   listOwnStaff,
   type BulkInvitations,
+  type ResetKey,
   type StaffMember,
 } from '@/features/admin/adminApi';
 import { listBranches } from '@/features/admin/branchesApi';
 import { ErrorNotice } from '@/components/ErrorNotice';
+import { ResetKeyModal } from '@/components/ResetKeyModal';
 import { ApiError } from '@/api/client';
 
 /**
@@ -88,6 +91,18 @@ let bulkRowCounter = 0;
 const BRANCHED_ROLES = ['MAKER', 'CHECKER'] as const;
 
 /**
+ * The roles a TENANT ADMINISTRATOR may issue a password reset key for.
+ *
+ * <p><strong>THE SAME RULE THE API ENFORCES, IN ONE PLACE.</strong> A tenant
+ * administrator may hand a maker or a checker a way back into their account; they may not
+ * do the same for another administrator — the bank's administrator tier is answerable to
+ * the platform, and a bank administrator who could mint their own colleagues'
+ * credentials could take the bank's four-eyes rule apart. The API refuses the other roles;
+ * this list is what lets the console ASK the right question, not the thing that decides.
+ */
+const RESETTABLE_ROLES = ['MAKER', 'CHECKER'] as const;
+
+/**
  * Whether a role must name a branch.
  *
  * @param role the role being hired
@@ -95,6 +110,22 @@ const BRANCHED_ROLES = ['MAKER', 'CHECKER'] as const;
  */
 function roleNeedsBranch(role: string): boolean {
   return (BRANCHED_ROLES as readonly string[]).includes(role);
+}
+
+/**
+ * Whether the tenant administrator may issue a reset key for a person with these roles.
+ *
+ * <p><strong>WHY THE BUTTON IS HIDDEN RATHER THAN REFUSED.</strong> The API refuses a
+ * reset key for anybody outside the two roles, so the console is not the thing that
+ * decides — but a button that always fails is a button that wastes the administrator's
+ * time and teaches them that the console is broken. So the button is offered where the
+ * request can succeed, and the API is still the thing that enforces the rule.
+ *
+ * @param roles the roles the person holds
+ * @returns true when a reset key may be issued for them
+ */
+function roleIsResettable(roles: string[]): boolean {
+  return roles.some((role) => (RESETTABLE_ROLES as readonly string[]).includes(role));
 }
 
 /**
@@ -118,6 +149,15 @@ export function TenantStaffPage() {
   const [showBulk, setShowBulk] = useState(false);
   const [bulkRows, setBulkRows] = useState<BulkRow[]>([newBulkRow()]);
   const [bulkResult, setBulkResult] = useState<BulkInvitations | null>(null);
+
+  // THE RESET KEY THE ADMINISTRATOR JUST ISSUED.
+  //
+  // IT IS HELD IN STATE, NOT IN THE CACHE, AND THAT IS THE POINT. The key is a credential
+  // and the platform stores only its hash — so the key exists in readable form in exactly
+  // one place: the response that carried it. Caching it would put a second copy of a live
+  // credential in memory that outlives the modal, and putting it in the URL would put it
+  // in the browser's history.
+  const [issuedResetKey, setIssuedResetKey] = useState<ResetKey | null>(null);
 
   const staff = useQuery({
     queryKey: ['tenant', 'staff'],
@@ -189,6 +229,19 @@ export function TenantStaffPage() {
     mutationFn: (userId: string) => deactivateStaff(userId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['tenant', 'staff'] });
+    },
+  });
+
+  // THE PASSWORD RESET KEY.
+  //
+  // ONE MUTATION, AND THE MODAL OPENS ON ITS SUCCESS. The key is shown once and the
+  // administrator hands it over in person — so the console's job is to put the key in
+  // front of them, with the person's name and the expiry beside it, and then get out of
+  // the way.
+  const issueResetKey = useMutation({
+    mutationFn: (userId: string) => issueResetKeyForOwnStaff(userId),
+    onSuccess: (result) => {
+      setIssuedResetKey(result);
     },
   });
 
@@ -536,6 +589,13 @@ export function TenantStaffPage() {
         )
       ) : null}
 
+      {issueResetKey.error ? (
+        <ErrorNotice
+          error={issueResetKey.error}
+          title={t('admin.staff.resetKeyFailed')}
+        />
+      ) : null}
+
       <section className="table-wrap">
         <table className="table">
           <thead>
@@ -590,16 +650,42 @@ export function TenantStaffPage() {
                   {member.lastLoginAt ? new Date(member.lastLoginAt).toLocaleString() : '—'}
                 </td>
                 <td className="text-right">
-                  {member.status === 'ACTIVE' ? (
-                    <button
-                      type="button"
-                      className="btn btn--secondary btn--sm"
-                      disabled={deactivate.isPending}
-                      onClick={() => deactivate.mutate(member.id)}
-                    >
-                      {t('admin.staff.deactivate')}
-                    </button>
-                  ) : null}
+                  <div className="flex flex-wrap justify-end gap-2">
+                    {/*
+                      THE RESET KEY BUTTON.
+
+                      <p><strong>WHY IT IS ONLY FOR A MAKER OR A CHECKER.</strong> A tenant
+                      administrator may hand their own bank's staff a way back in, and the
+                      bank administrator is the one who does it. The API refuses the other
+                      roles — the button is the console's way of not asking.
+
+                      <p><strong>AND WHY IT IS ONLY FOR AN ACTIVE PERSON.</strong> A
+                      deactivated user cannot sign in, so a key that could restore their
+                      access would be the opposite of what deactivation is for. The API
+                      refuses it too.
+                    */}
+                    {member.status === 'ACTIVE' && roleIsResettable(member.roles) ? (
+                      <button
+                        type="button"
+                        className="btn btn--secondary btn--sm"
+                        disabled={issueResetKey.isPending}
+                        onClick={() => issueResetKey.mutate(member.id)}
+                      >
+                        {t('admin.staff.generateResetKey')}
+                      </button>
+                    ) : null}
+
+                    {member.status === 'ACTIVE' ? (
+                      <button
+                        type="button"
+                        className="btn btn--secondary btn--sm"
+                        disabled={deactivate.isPending}
+                        onClick={() => deactivate.mutate(member.id)}
+                      >
+                        {t('admin.staff.deactivate')}
+                      </button>
+                    ) : null}
+                  </div>
                 </td>
               </tr>
             ))}
@@ -613,6 +699,21 @@ export function TenantStaffPage() {
           </tbody>
         </table>
       </section>
+
+      {/*
+        THE RESET KEY MODAL.
+
+        <p><strong>IT IS THE ONLY PLACE THE KEY IS EVER SHOWN.</strong> The API stores the
+        key's hash and not the key, so the modal is the one and only moment the key exists
+        in readable form — which is why it is a modal and not a notice at the top of the
+        page. A notice would scroll away, and a key that has scrolled away is a key that
+        has to be issued again.
+      */}
+      <ResetKeyModal
+        isOpen={issuedResetKey !== null}
+        onClose={() => setIssuedResetKey(null)}
+        resetKey={issuedResetKey}
+      />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { ApiError } from '@/api/client';
 import { setStaffEmail, setStaffRefreshToken, storeToken } from '@/api/client';
 import { useTranslation } from '@/i18n';
 import { AuthCard } from '@/layout/AppShell';
+import { PasswordField } from '@/components/PasswordField';
 import { landingFor, LANDINGS } from '@/auth/landingFor';
 import { useStaffStore } from '@/stores/staffStore';
 
@@ -130,14 +131,13 @@ export function LoginPage() {
           <label className="field__label" htmlFor="password">
             {t('auth.login.password')}
           </label>
-          <input
+          <PasswordField
             id="password"
-            type="password"
             autoComplete="current-password"
-            className="field__control"
             aria-invalid={errors.password ? 'true' : 'false'}
             aria-describedby={errors.password ? 'password-error' : undefined}
-            {...register('password', {
+            blockPaste
+            registration={register('password', {
               required: t('auth.login.passwordRequired'),
             })}
           />
@@ -183,6 +183,26 @@ export function LoginPage() {
       <p className="mt-5 text-center text-sm text-ink-600">
         <Link to="/auth/password-set" className="font-semibold text-brand-800 underline">
           {t('auth.login.signUpLink')}
+        </Link>
+      </p>
+
+      {/*
+       * THE WAY TO THE RESET PAGE.
+       *
+       * <p><strong>WHY IT IS NEXT TO THE INVITATION LINK AND NOT BURIED.</strong> These two
+       * links are the two ways somebody who cannot sign in gets in: one for a person who
+       * has never had a password, and one for a person who has had one and has forgotten
+       * it. They are the same class of situation — "I cannot sign in" — and a person in
+       * that state does not know which of the two is theirs. So they sit together, and each
+       * says which one it is for.
+       *
+       * <p><strong>AND IT IS A REAL LINK, FOR THE SAME REASON AS THE OTHER ONE.</strong> It
+       * points at a route, so it can be opened in a new tab, shared, and reached with the
+       * browser's back button.
+       */}
+      <p className="mt-2 text-center text-sm text-ink-600">
+        <Link to="/auth/password-reset" className="font-semibold text-brand-800 underline">
+          {t('auth.login.forgotPasswordLink')}
         </Link>
       </p>
     </AuthCard>

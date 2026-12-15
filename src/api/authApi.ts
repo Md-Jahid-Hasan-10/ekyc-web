@@ -197,6 +197,43 @@ export async function changePassword(
 }
 
 /**
+ * The response to a successful password reset.
+ */
+export interface PasswordResetResponse {
+  /** Whether the password was changed. */
+  changed: boolean;
+}
+
+/**
+ * Sets a new password with a reset key.
+ *
+ * <p><strong>THE RESET KEY IS THE CREDENTIAL, AND NO SESSION IS SENT.</strong> The person
+ * holding the key cannot sign in yet — that is the whole point of the key: it is how they
+ * get back into an account whose password they have forgotten. So the route is on the
+ * API-key exempt list and no staff token is attached.
+ *
+ * <p><strong>THE ROUTE IS THE ONE THE API SERVES.</strong> The API's route is
+ * {@code /api/v1/auth/reset-password}, and it expects {@code resetToken} and
+ * {@code newPassword}. The page calls it "reset key" because that is what the
+ * administrator calls it; the request body uses the API's spelling, because the request
+ * body is what the API reads.
+ */
+export async function resetPassword(
+  payload: { resetToken: string; newPassword: string },
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body' | 'auth'>> = {},
+): Promise<PasswordResetResponse> {
+  return apiRequest<PasswordResetResponse>({
+    ...options,
+    path: '/api/v1/auth/reset-password',
+    method: 'POST',
+    body: payload,
+    // NO STAFF TOKEN. The person holding the key has no session — that is the situation
+    // this route exists for.
+    auth: 'none',
+  });
+}
+
+/**
  * Exchanges a refresh token for a new pair of tokens.
  *
  * <p><strong>THIS IS THE CALL THAT MAKES THE SESSION SURVIVE A RELOAD.</strong> The access

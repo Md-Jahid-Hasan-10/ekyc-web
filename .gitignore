@@ -12,6 +12,9 @@ coverage/
 
 # --- Vite / TS caches ---
 .vite/
+# The Vite dependency pre-bundle cache. It lives outside `node_modules` because that
+# tree is owned by root in this checkout — see the `cacheDir` note in vite.config.ts.
+.vite-cache/
 *.tsbuildinfo
 
 # --- Lockfiles: the committed lockfile is authoritative, do not ignore it ---

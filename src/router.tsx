@@ -108,6 +108,16 @@ import { LoginPage } from '@/auth/LoginPage';
 import { PasswordSetPage } from '@/auth/PasswordSetPage';
 import { ForcedPasswordChangePage } from '@/auth/ForcedPasswordChangePage';
 
+/**
+ * The password-reset page — the way back in for somebody who cannot sign in.
+ *
+ * <p><strong>IT IS NOT LAZY, LIKE THE OTHER AUTH PAGES.</strong> A person who has forgotten
+ * their password is on the sign-in page, and the sign-in page is not lazy — so a lazy
+ * reset page would make the one moment the user most needs a fast answer the moment the
+ * app pauses to fetch a chunk.
+ */
+import { PasswordResetPage } from '@/auth/PasswordResetPage';
+
 /** The shell every route renders inside. */
 import { AppShell } from '@/layout/AppShell';
 
@@ -172,6 +182,20 @@ export const routes: RouteObject[] = [
       {
         path: 'auth/password-set',
         element: <PasswordSetPage />,
+      },
+      {
+        // THE PASSWORD-RESET PAGE.
+        //
+        // <p><strong>IT IS OPEN TO EVERYBODY, AND THAT IS CORRECT.</strong> There is no
+        // session to check — the person has forgotten their password, which is exactly
+        // why they are here. The reset key IS the credential, and the server checks it.
+        //
+        // <p><strong>AND IT IS NOT THE FORGOT-PASSWORD ROUTE.</strong> The platform has no
+        // email provider yet, so a "send me a link" page could not work: there would be
+        // nothing to send. The key is issued by an administrator and handed over in
+        // person, and this page is where it is spent.
+        path: 'auth/password-reset',
+        element: <PasswordResetPage />,
       },
       {
         path: 'auth/password-change',

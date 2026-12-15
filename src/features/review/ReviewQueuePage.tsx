@@ -3,6 +3,7 @@ import { useTranslation } from "@/i18n";
 import { useStaffStore } from "@/stores/staffStore";
 import { getStaffAccessToken, setStaffAccessToken } from "@/api/client";
 import { Modal } from "@/components/Modal";
+import { PasswordField } from "@/components/PasswordField";
 import { ReviewCaseList } from "./ReviewCaseList";
 import { ReviewCaseDetail, type ReviewNotice } from "./ReviewCaseDetail";
 import { fetchRiskScore, type RiskScore } from "./riskApi";
@@ -364,13 +365,27 @@ export function ReviewQueuePage() {
           aria-label={t("review.connection.title")}
         >
           <h2 className="card__title">{t("review.connection.title")}</h2>
-          <label className="field">
-            <span className="field__label">
+          {/*
+           * THE STAFF TOKEN FIELD.
+           *
+           * <p><strong>WHY THIS IS NOT A PASSWORD AND IS NOT TREATED AS ONE.</strong> The
+           * field is masked because the token is a bearer credential, and the reviewer
+           * PASTES it — the page says so, and the hint below the field says so. So this
+           * field does not refuse pasted text. What it does get is the eye toggle, so the
+           * reviewer can check a long token without an unreadable row of dots.
+           *
+           * <p><strong>WHY THE LABEL POINTS AT THE INPUT INSTEAD OF WRAPPING IT.</strong> A
+           * label that wraps its input binds to the FIRST control inside it, and the eye
+           * toggle is a button — so a wrapping label would end up naming the button and
+           * the input would lose its accessible name. The label names the input by id, and
+           * the toggle sits beside it.
+           */}
+          <div className="field">
+            <label className="field__label" htmlFor="staffToken">
               {t("review.connection.staffToken")}
-            </span>
-            <input
-              className="field__control"
-              type="password"
+            </label>
+            <PasswordField
+              id="staffToken"
               value={token ?? ""}
               onChange={(event) => {
                 const pasted = event.target.value;
@@ -382,7 +397,7 @@ export function ReviewQueuePage() {
               }}
               autoComplete="off"
             />
-          </label>
+          </div>
           <p className="field__note">{t("review.connection.hint")}</p>
         </section>
       ) : null}

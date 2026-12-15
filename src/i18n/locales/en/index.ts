@@ -43,6 +43,18 @@ export const en: MessageTree = {
     email: 'Email address',
     reference: 'Customer reference',
     stepOf: 'Step {current} of {total}',
+    /*
+     * THE SHOW AND HIDE LABELS.
+     *
+     * <p><strong>WHY THEY DO NOT SAY "PASSWORD".</strong> These name the toggle BUTTON, and
+     * the button's label is what a screen reader announces and what the tests match on. A
+     * label that also said "password" would be matched by the searches for the password
+     * field itself, and every one of those searches would find two things instead of one.
+     * The field's own label already says "Password"; the button only has to say whether
+     * the field is being shown or hidden.
+     */
+    show: 'Show',
+    hide: 'Hide',
   },
 
   auth: {
@@ -80,6 +92,46 @@ export const en: MessageTree = {
        * the secondary path, which is what it is.
        */
       signUpLink: 'Invited? Set your password',
+      /*
+       * THE LINK TO THE RESET PAGE.
+
+       * <p><strong>WHY IT SITS BESIDE THE INVITATION LINK.</strong> These two are the two
+       * ways somebody who cannot sign in gets in: one for a person who has never had a
+       * password, and one for a person who has had one and has forgotten it. They are the
+       * same class of situation, and a person in that state does not know which of the two
+       * is theirs — so each link says which one it is for.
+       */
+      forgotPasswordLink: 'Forgot your password?',
+    },
+    /*
+     * THE PASSWORD-RESET PAGE.
+     *
+     * <p><strong>WHY THE INSTRUCTIONS NAME BOTH TIERS.</strong> The page cannot ask who
+     * is asking — there is no session, and the key alone is the credential. So both
+     * instructions are shown and the reader finds their own: a tenant administrator asks
+     * the platform, and a maker or a checker asks their own bank's administrator.
+     */
+    passwordReset: {
+      title: 'Reset your password',
+      description:
+        'Enter the reset key your administrator gave you, and choose a password of your own.',
+      whoHasTheKey: 'Who gives you the key?',
+      tenantAdminInstruction:
+        'If you are a tenant administrator, ask the platform administrator for your reset key.',
+      staffInstruction:
+        'If you are a maker or a checker, ask your own bank administrator for your reset key.',
+      key: 'Reset key',
+      keyRequired: 'Enter the reset key.',
+      newPassword: 'New password',
+      confirmPassword: 'Confirm the new password',
+      submit: 'Reset password',
+      newPasswordRequired: 'Enter a new password.',
+      confirmPasswordRequired: 'Confirm the password.',
+      invalidKey:
+        'The reset key is incorrect, has expired, or has already been used. Ask your administrator for a new one.',
+      doneTitle: 'Your password has been reset',
+      doneBody: 'You can now sign in with your new password.',
+      signInLink: 'Sign in',
     },
     passwordSet: {
       title: 'Set your password',
@@ -458,6 +510,41 @@ export const en: MessageTree = {
       inviteShown: 'Invitation issued',
       inviteShownBody:
         'Give this invitation token to the first administrator in person. It is not shown again.',
+      /*
+       * THE BANK'S ADMINISTRATORS, UNDER THE BANK.
+       *
+       * <p>The platform tier's reset-key duty is to a bank's administrator, and the bank
+       * row is where the platform already looks for them. So the bank expands to show its
+       * administrators, and each one carries the action that issues their key.
+       */
+      showAdministrators: 'Show administrators',
+      hideAdministrators: 'Hide administrators',
+      noAdministrators: 'This bank has no administrator yet.',
+      staffLoadFailed: "This bank's administrators could not be loaded.",
+      generateResetKey: 'Generate password reset key',
+      resetKeyFailed: 'The password reset key could not be generated.',
+      actions: 'Actions',
+    },
+
+    /*
+     * THE RESET KEY MODAL.
+     *
+     * <p><strong>WHY THE KEY IS SHOWN IN A MODAL AND NOT IN A NOTICE.</strong> Only the
+     * key's hash is stored, so the modal is the one and only moment the key exists in
+     * readable form. A notice at the top of the page would scroll away — and a key that
+     * has scrolled away is a key that has to be issued again.
+     */
+    resetKey: {
+      title: 'Password reset key',
+      keyLabel: 'Reset key',
+      forLabel: 'For',
+      rolesLabel: 'Roles',
+      expiresLabel: 'Expires at',
+      handOver:
+        'Give this key to the person it belongs to, in person. It works once, and it stops working when the time above passes.',
+      copy: 'Copy the key',
+      copied: 'Copied',
+      close: 'Close',
     },
 
     staff: {
@@ -522,6 +609,15 @@ export const en: MessageTree = {
         'A maker or a checker works at one branch. The cases they review are the ones raised there.',
       branchNoneOpen:
         'This bank has no open branch. Open a branch before hiring a maker or a checker.',
+      /*
+       * THE PASSWORD RESET KEY.
+       *
+       * <p>A tenant administrator may hand a maker or a checker a way back into their
+       * account. The key is shown once, and the administrator gives it to the person it
+       * belongs to, in person.
+       */
+      generateResetKey: 'Generate password reset key',
+      resetKeyFailed: 'The password reset key could not be generated.',
     },
 
     /*

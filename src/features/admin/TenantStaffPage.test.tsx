@@ -681,4 +681,263 @@ describe('the tenant staff page', () => {
     expect(headers.every((sent) => sent['X-API-Key'] === undefined)).toBe(true);
     expect(headers.every((sent) => sent.Authorization === 'Bearer staff-jwt')).toBe(true);
   });
+
+  // ---------------------------------------------------------------------------
+  //  The password reset key
+  // ---------------------------------------------------------------------------
+
+  it('offers a reset key for a MAKER', async () => {
+    globalThis.fetch = vi.fn(async (url: string) => {
+      if (String(url).includes('/client/branches')) {
+        return envelope(BRANCHES);
+      }
+      return envelope([{ ...AN_ADMIN, id: 'user-2', email: 'maker@bank.test', roles: ['MAKER'] }]);
+    }) as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() =>
+      expect(document.body.textContent ?? '').toContain('maker@bank.test'),
+    );
+
+    // THE BREAK: the button missing for a maker. Then a maker who has lost their
+    // password has nobody to ask — the tenant administrator is the tier that answers
+    // for them, and this is the page where that answer is given.
+    expect(
+      screen.getAllByRole('button', { name: 'Generate password reset key' }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('offers a reset key for a CHECKER', async () => {
+    globalThis.fetch = vi.fn(async (url: string) => {
+      if (String(url).includes('/client/branches')) {
+        return envelope(BRANCHES);
+      }
+      return envelope([
+        { ...AN_ADMIN, id: 'user-3', email: 'checker@bank.test', roles: ['CHECKER'] },
+      ]);
+    }) as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() =>
+      expect(document.body.textContent ?? '').toContain('checker@bank.test'),
+    );
+
+    expect(
+      screen.getAllByRole('button', { name: 'Generate password reset key' }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('does NOT offer a reset key for a TENANT_ADMIN', async () => {
+    // THE BREAK: the button being there for another administrator. A bank's
+    // administrator tier is answerable to the platform — a bank administrator who could
+    // mint a colleague's credential could take the bank's four-eyes rule apart. The API
+    // refuses it too; the console is not the thing that decides, but a button that
+    // always fails wastes the administrator's time.
+    globalThis.fetch = vi.fn(async (url: string) => {
+      if (String(url).includes('/client/branches')) {
+        return envelope(BRANCHES);
+      }
+      return envelope([AN_ADMIN]);
+    }) as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() =>
+      expect(document.body.textContent ?? '').toContain('admin@bank.test'),
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Generate password reset key' }),
+    ).toBeNull();
+  });
+
+  it('does NOT offer a reset key for a DEACTIVATED person', async () => {
+    // A deactivated user cannot sign in, so a key that could restore their access
+    // would be the opposite of what deactivation is for.
+    globalThis.fetch = vi.fn(async (url: string) => {
+      if (String(url).includes('/client/branches')) {
+        return envelope(BRANCHES);
+      }
+      return envelope([
+        {
+          ...AN_ADMIN,
+          id: 'user-4',
+          email: 'gone@bank.test',
+          roles: ['MAKER'],
+          status: 'DEACTIVATED',
+        },
+      ]);
+    }) as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() =>
+      expect(document.body.textContent ?? '').toContain('gone@bank.test'),
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Generate password reset key' }),
+    ).toBeNull();
+  });
+
+  it('issues the key for the person whose button was clicked', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/client/branches')) {
+        return envelope(BRANCHES);
+      }
+      if (target.includes('/password-reset-keys')) {
+        return envelope({
+          userId: 'user-2',
+          email: 'maker@bank.test',
+          roles: ['MAKER'],
+          key: 'the-issued-key',
+          expiresAt: '2026-12-14T12:30:00Z',
+        });
+      }
+      return envelope([
+        { ...AN_ADMIN, id: 'user-2', email: 'maker@bank.test', roles: ['MAKER'] },
+      ]);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() =>
+      expect(document.body.textContent ?? '').toContain('maker@bank.test'),
+    );
+
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Generate password reset key' })[0] as HTMLElement,
+    );
+
+    await waitFor(() => {
+      const keyCalls = callsOf(fetchMock).filter((call) =>
+        call.url.includes('/password-reset-keys'),
+      );
+      expect(keyCalls.length).toBe(1);
+    });
+
+    const keyCall = callsOf(fetchMock).find((call) =>
+      call.url.includes('/password-reset-keys'),
+    );
+
+    // THE KEY IS ASKED FOR BY THE PERSON'S OWN ID. The tenant is NOT a parameter —
+    // it comes from the staff token's claim, so a caller that could name its own tenant
+    // could address another bank's staff.
+    expect(keyCall?.url).toContain('/dashboard/v1/client/staff/user-2/password-reset-keys');
+    expect(keyCall?.init?.method).toBe('POST');
+  });
+
+  it('shows the issued key in the modal, and only there', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/client/branches')) {
+        return envelope(BRANCHES);
+      }
+      if (target.includes('/password-reset-keys')) {
+        return envelope({
+          userId: 'user-2',
+          email: 'maker@bank.test',
+          roles: ['MAKER'],
+          key: 'the-issued-key',
+          expiresAt: '2026-12-14T12:30:00Z',
+        });
+      }
+      return envelope([
+        { ...AN_ADMIN, id: 'user-2', email: 'maker@bank.test', roles: ['MAKER'] },
+      ]);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() =>
+      expect(document.body.textContent ?? '').toContain('maker@bank.test'),
+    );
+
+    // BEFORE THE CLICK, THE KEY IS NOT ON THE PAGE.
+    expect(screen.queryByTestId('reset-key-value')).toBeNull();
+
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Generate password reset key' })[0] as HTMLElement,
+    );
+
+    // AFTER THE CLICK, IT IS. The modal is the one and only moment the key exists in
+    // readable form — the platform stores only its hash.
+    await waitFor(() => {
+      expect(screen.getByTestId('reset-key-value')).toHaveTextContent('the-issued-key');
+    });
+  });
+
+  it('says the key could not be generated when the server refuses', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/client/branches')) {
+        return envelope(BRANCHES);
+      }
+      if (target.includes('/password-reset-keys')) {
+        return refusal(
+          'auth.reset_key_not_permitted',
+          'That person may not be given a reset key.',
+        );
+      }
+      return envelope([
+        { ...AN_ADMIN, id: 'user-2', email: 'maker@bank.test', roles: ['MAKER'] },
+      ]);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() =>
+      expect(document.body.textContent ?? '').toContain('maker@bank.test'),
+    );
+
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Generate password reset key' })[0] as HTMLElement,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('The password reset key could not be generated.'),
+      ).toBeInTheDocument();
+    });
+
+    // AND NO KEY IS SHOWN. A refused request produced no key.
+    expect(screen.queryByTestId('reset-key-value')).toBeNull();
+  });
+
+  it('says the same thing in Bangla', async () => {
+    globalThis.fetch = vi.fn(async (url: string) => {
+      if (String(url).includes('/client/branches')) {
+        return envelope(BRANCHES);
+      }
+      return envelope([
+        { ...AN_ADMIN, id: 'user-2', email: 'maker@bank.test', roles: ['MAKER'] },
+      ]);
+    }) as unknown as typeof fetch;
+
+    renderPage('bn');
+    await connect();
+
+    await waitFor(() =>
+      expect(document.body.textContent ?? '').toContain('maker@bank.test'),
+    );
+
+    // THE BREAK: the English label surviving in the Bangla console. The button an
+    // administrator is looking for in the Bangla console must carry the Bangla name.
+    expect(
+      screen.getAllByRole('button', { name: 'পাসওয়ার্ড রিসেট কী তৈরি করুন' }).length,
+    ).toBeGreaterThan(0);
+  });
 });

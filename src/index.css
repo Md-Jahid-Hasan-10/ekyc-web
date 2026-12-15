@@ -277,6 +277,34 @@
   }
 
   /*
+   * THE PASSWORD FIELD AND ITS TOGGLE.
+   *
+   * <p><strong>Why the button is absolutely positioned.</strong> The input keeps the full
+   * width of the field — a field that shrank to make room for the icon would look
+   * different from every other field on the page. The button sits ON the input's right
+   * edge, and the input's right padding leaves the space the button occupies, so the
+   * typed text never runs underneath the icon.
+   *
+   * <p><strong>Why the button has its own focus ring.</strong> The input's focus ring is
+   * the input's. The button needs its own, or a keyboard user would have no way of
+   * telling where they are.
+   */
+  .field__control-wrap {
+    @apply relative;
+  }
+
+  .field__control--with-toggle {
+    @apply pr-11;
+  }
+
+  .field__toggle {
+    @apply absolute inset-y-0 right-0 flex w-11 items-center justify-center
+      rounded-r-lg text-ink-500 transition-colors
+      hover:text-ink-800
+      focus:outline-none focus:ring-2 focus:ring-inset focus:ring-brand-200;
+  }
+
+  /*
    * THE RADIO AND CHECKBOX ROWS.
    *
    * <p><strong>Why the input is inside the label.</strong> The customer taps the WORD, not
