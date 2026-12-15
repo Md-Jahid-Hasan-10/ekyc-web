@@ -25,14 +25,44 @@ export interface Tenant {
   name: string;
   /** SANDBOX or PRODUCTION. */
   environment: string;
-  /** ACTIVE or SUSPENDED. */
-  status: string;
+  /**
+   * ACTIVE or SUSPENDED.
+   *
+   * <p><strong>THE DATABASE SAYS {@code SUSPENDED}; THE CONSOLE SAYS "DEACTIVATED".</strong>
+   * The stored value was not renamed, because the column's own CHECK constraint has always
+   * said {@code ACTIVE} / {@code SUSPENDED} and widening it would mean rewriting history.
+   * "Deactivated" is what a bank administrator reads, and it is what the badge shows — so
+   * the raw enum never reaches the screen.
+   */
+  status: 'ACTIVE' | 'SUSPENDED';
   /** The bank's contact address, or null. */
   contactEmail: string | null;
   /** When the tenant was created. */
   createdAt: string;
   /** When the tenant was last changed. */
   updatedAt: string;
+  /**
+   * Whether this tenant IS the platform tenant itself.
+   *
+   * <p><strong>THE PLATFORM TENANT IS A BANK LIKE ANY OTHER — EXCEPT THAT IT CANNOT BE
+   * ERASED.</strong> The platform administrator's own account is a row of the platform
+   * tenant, because {@code auth.users.client_id} is NOT NULL — there are no global users.
+   * So erasing the platform tenant would erase the platform administrator, and then nobody
+   * would be left who could erase anything, ever. The console would be permanently
+   * bricked.
+   *
+   * <p><strong>THE MARKER IS A FACT, NOT A NAME.</strong> It used to be identified by
+   * {@code name = 'eKYC Platform'} — a label a human typed, which nothing in the database
+   * enforced, and which a bank that legitimately called itself that would have collided
+   * with. The database now carries a real {@code is_platform} column, and this field is
+   * that column.
+   *
+   * <p><strong>AND THIS IS COSMETIC ONLY.</strong> The server refuses to erase the
+   * platform tenant whatever this field says, inside the transaction, where it cannot be
+   * raced. The console hides the Delete button so that administrators are not taught that
+   * a button sometimes does not work.
+   */
+  isPlatform: boolean;
 }
 
 /**
@@ -88,6 +118,21 @@ export interface CreatedTenant {
   adminEmail: string;
   /** The invitation token — shown ONCE. */
   inviteToken: string;
+}
+
+/**
+ * What is left of a bank after it has been erased.
+ *
+ * <p><strong>THE NAME, BECAUSE THE NAME IS ALL THAT IS LEFT.</strong> The row is gone,
+ * so the response cannot carry the tenant — but the administrator is about to go and tell
+ * somebody that a bank was deleted, and a notice that does not name the bank tells them
+ * nothing they can act on.
+ */
+export interface DeletedTenant {
+  /** The identifier of the bank that was erased. */
+  clientId: string;
+  /** The bank's name, as it was. */
+  name: string;
 }
 
 /**
@@ -208,6 +253,81 @@ export async function createTenant(
     path: '/dashboard/v1/platform/tenants',
     method: 'POST',
     body: payload,
+    auth: 'staff',
+  });
+}
+
+/**
+ * Takes a tenant out of service.
+ *
+ * <p><strong>NOTHING IS DELETED.</strong> The bank's staff, its cases, its configuration
+ * and its session history all survive; what stops is NEW customer verifications. The
+ * platform administrator can put it back into service with {@link activateTenant}, and
+ * nothing is recreated either way.
+ *
+ * @param clientId the tenant to take out of service
+ */
+export async function deactivateTenant(
+  clientId: string,
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body'>> = {},
+): Promise<Tenant> {
+  return apiRequest<Tenant>({
+    ...options,
+    path: `/dashboard/v1/platform/tenants/${clientId}/deactivate`,
+    method: 'POST',
+    auth: 'staff',
+  });
+}
+
+/**
+ * Puts a tenant back into service.
+ *
+ * <p>New customer verifications start again. Nothing is recreated — the bank is the same
+ * bank, with the same people, the same cases and the same history it had before.
+ *
+ * @param clientId the tenant to put back into service
+ */
+export async function activateTenant(
+  clientId: string,
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body'>> = {},
+): Promise<Tenant> {
+  return apiRequest<Tenant>({
+    ...options,
+    path: `/dashboard/v1/platform/tenants/${clientId}/activate`,
+    method: 'POST',
+    auth: 'staff',
+  });
+}
+
+/**
+ * ERASES a tenant bank, permanently.
+ *
+ * <p><strong>THIS IS NOT DEACTIVATION.</strong> Deactivation takes a bank out of service
+ * and keeps everything; this removes the bank and everything it owned — its staff, its
+ * customers' information, its cases, its session history, its configuration, its
+ * invitations, its tokens and its documents. There is no undo.
+ *
+ * <p><strong>THE TYPED NAME IS ENFORCED BY THE SERVER, NOT ONLY BY THE DIALOG.</strong> The
+ * body carries the bank's exact name, and the server refuses with
+ * {@code client.tenant_name_mismatch} unless it matches — case-sensitively, after trimming.
+ * The console's disabled confirm button is a convenience; the refusal is the guarantee.
+ *
+ * <p><strong>AND THE PLATFORM TENANT CANNOT BE ERASED.</strong> The server refuses with
+ * {@code client.platform_tenant_protected}, inside the transaction.
+ *
+ * @param clientId   the tenant to erase
+ * @param confirmName the bank's exact name, as typed by the administrator
+ */
+export async function deleteTenant(
+  clientId: string,
+  confirmName: string,
+  options: Partial<Omit<RequestOptions, 'path' | 'method' | 'body'>> = {},
+): Promise<DeletedTenant> {
+  return apiRequest<DeletedTenant>({
+    ...options,
+    path: `/dashboard/v1/platform/tenants/${clientId}/delete`,
+    method: 'POST',
+    body: { confirmName },
     auth: 'staff',
   });
 }

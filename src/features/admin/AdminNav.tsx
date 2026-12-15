@@ -185,6 +185,30 @@ export function AdminNav({
           </li>
         ) : null}
 
+        {settingsAllowed ? (
+          <li>
+            {/*
+              THE WEBHOOK IS UNDER THE SAME SWITCH AS THE BRANCHES, THE KYC STEPS AND
+              THE RISK MATRIX, AND FOR THE SAME REASON. Where the bank's server is told
+              that a customer was accepted is that bank's own decision — where the money
+              goes afterwards is not. The API refuses the platform administrator on the
+              route too, so the navigation must not offer it either.
+            */}
+            <NavLink
+              to="/admin/tenant/webhook"
+              className={({ isActive }) =>
+                `block rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  isActive
+                    ? 'bg-brand-50 text-brand-800'
+                    : 'text-ink-700 hover:bg-ink-100'
+                }`
+              }
+            >
+              {t('admin.nav.webhook')}
+            </NavLink>
+          </li>
+        ) : null}
+
         {reviewAllowed ? (
           <li>
             {/*

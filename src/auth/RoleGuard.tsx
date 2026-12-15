@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useStaffStore } from '@/stores/staffStore';
+import { canOpenPlatform, landingFor } from '@/auth/landingFor';
 
 /**
  * THE ROLE GUARD — THE ANSWER TO "MAY THIS USER OPEN THIS URL".
@@ -58,6 +59,52 @@ export function RequireRoles({
 
   if (!admitted) {
     return <Navigate to={redirectTo} replace />;
+  }
+
+  return <>{children}</>;
+}
+
+/**
+ * THE PLATFORM ADMINISTRATOR GUARD — THE ANSWER TO "MAY THIS USER OPEN THE PLATFORM
+ * CONSOLE".
+ *
+ * <p><strong>WHY IT IS NOT {@link RequireRoles} WITH A REDIRECT.</strong>
+ * {@code RequireRoles} takes ONE destination, and the platform route cannot use a fixed
+ * one: redirecting to {@code LANDINGS.platform} would send a refused user straight back to
+ * the guarded route — an infinite loop — and redirecting to {@code LANDINGS.tenant} would
+ * send a maker or a checker to a route that refuses them, which is the same loop with an
+ * extra step. The correct destination DEPENDS ON THE ROLE, and a role-dependent
+ * destination is what {@link landingFor} already computes.
+ *
+ * <p><strong>SO THE REFUSED USER IS SENT TO THEIR OWN LANDING.</strong> A tenant
+ * administrator lands at {@code /admin/tenant} and a maker or a checker at
+ * {@code /review}. Neither is the guarded route, so neither loops — and both are places
+ * the user CAN do something, which is what a redirect is for.
+ *
+ * <p><strong>AND {@code RequireRoles}' SIGNATURE IS NOT CHANGED.</strong> The four
+ * existing call sites pass a fixed destination that is correct for their routes. Widening
+ * the component to compute its own destination would change what those routes do, and a
+ * guard that cannot be reused is a guard that gets copied — and a copy gets it wrong.
+ */
+export function RequirePlatformAdmin({ children }: { children: ReactNode }) {
+  const location = useLocation();
+  const roles = useStaffStore((state) => state.roles);
+  const signedIn = useStaffStore((state) => state.signedIn);
+  const restoring = useStaffStore((state) => state.restoring);
+
+  // THE SAME WAIT AS THE OTHER GUARDS. The access token lives in memory, so immediately
+  // after a reload the store says "not signed in" — and redirecting on that answer is how
+  // a signed-in user gets thrown out.
+  if (restoring) {
+    return null;
+  }
+
+  if (!signedIn) {
+    return <Navigate to="/auth/login" replace state={{ from: location.pathname }} />;
+  }
+
+  if (!canOpenPlatform(roles)) {
+    return <Navigate to={landingFor(roles)} replace />;
   }
 
   return <>{children}</>;

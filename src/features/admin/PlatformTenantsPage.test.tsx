@@ -79,6 +79,26 @@ const A_BANK = {
   contactEmail: 'hello@demobank.test',
   createdAt: '2026-12-01T10:00:00Z',
   updatedAt: '2026-12-01T10:00:00Z',
+  isPlatform: false,
+};
+
+/**
+ * THE PLATFORM TENANT, as the directory route serves it.
+ *
+ * <p><strong>IT IS MARKED, NOT NAMED.</strong> The server marks the platform tenant with a
+ * real column, and the marker travels with the row. A test that called it "eKYC Platform"
+ * and relied on the name would be testing the label, not the fact — and a bank that
+ * happened to be named that way would be erased by the same mistake.
+ */
+const THE_PLATFORM = {
+  id: 'platform-1',
+  name: 'eKYC Platform',
+  environment: 'SANDBOX',
+  status: 'ACTIVE',
+  contactEmail: 'platform@ekyc.test',
+  createdAt: '2026-12-01T10:00:00Z',
+  updatedAt: '2026-12-01T10:00:00Z',
+  isPlatform: true,
 };
 
 /**
@@ -464,5 +484,897 @@ describe('the platform tenants page', () => {
     expect(
       screen.getAllByRole('button', { name: 'পাসওয়ার্ড রিসেট কী তৈরি করুন' }).length,
     ).toBeGreaterThan(0);
+  });
+});
+
+/*
+ * THE BANK'S STANDING.
+ *
+ * <p><strong>EVERY TEST HERE NAMES THE BREAK IT GUARDS.</strong> The break is in the
+ * comment where it happens, and it says what the page would do without the mechanism.
+ */
+describe("the platform tenants page's bank standing", () => {
+  beforeEach(() => {
+    setStaffAccessToken('staff-jwt');
+
+    globalThis.fetch = vi.fn(async (url: string) => {
+      if (String(url).includes('/platform/tenants/') && String(url).includes('/staff')) {
+        return envelope(THE_BANK_STAFF);
+      }
+      return envelope([A_BANK]);
+    }) as unknown as typeof fetch;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    globalThis.fetch = vi.fn() as unknown as typeof fetch;
+    setStaffAccessToken(null);
+  });
+
+  it('shows an ACTIVE bank as "Active", and never prints the raw enum', async () => {
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    expect(screen.getByText('Active')).toBeInTheDocument();
+
+    // THE BREAK: the badge printing the enum. The database says SUSPENDED; a bank
+    // administrator reads "Deactivated". An implementation detail on the screen is a
+    // detail the reader has to translate before they can act on it.
+    expect(document.body.textContent ?? '').not.toContain('SUSPENDED');
+  });
+
+  it('shows a DEACTIVATED bank as "Deactivated"', async () => {
+    globalThis.fetch = vi.fn(async (url: string) => {
+      if (String(url).includes('/platform/tenants/') && String(url).includes('/staff')) {
+        return envelope(THE_BANK_STAFF);
+      }
+      return envelope([{ ...A_BANK, status: 'SUSPENDED' }]);
+    }) as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    expect(screen.getByText('Deactivated')).toBeInTheDocument();
+
+    // THE BREAK: the raw enum reaching the screen.
+    expect(document.body.textContent ?? '').not.toContain('SUSPENDED');
+  });
+
+  it('shows the badge in Bangla too', async () => {
+    renderPage('bn');
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    expect(screen.getByText('সক্রিয়')).toBeInTheDocument();
+  });
+
+  it('offers DEACTIVATE for an active bank, and ACTIVATE for a deactivated one', async () => {
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    expect(screen.getByRole('button', { name: 'Deactivate' })).toBeInTheDocument();
+
+    // THE BREAK: the button naming the STATE rather than the ACT. A button that says
+    // "Active" next to an active bank means the administrator has to work out which way
+    // it goes.
+    expect(screen.queryByRole('button', { name: 'Activate' })).toBeNull();
+  });
+
+  it('offers ACTIVATE for a deactivated bank', async () => {
+    globalThis.fetch = vi.fn(async (url: string) => {
+      if (String(url).includes('/platform/tenants/') && String(url).includes('/staff')) {
+        return envelope(THE_BANK_STAFF);
+      }
+      return envelope([{ ...A_BANK, status: 'SUSPENDED' }]);
+    }) as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    expect(screen.getByRole('button', { name: 'Activate' })).toBeInTheDocument();
+
+    // THE BREAK: the deactivate button offered for a bank that is already out of
+    // service. It would be a second way to do nothing.
+    expect(screen.queryByRole('button', { name: 'Deactivate' })).toBeNull();
+  });
+
+  it('does NOT act until the dialog is confirmed', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes('/platform/tenants/') && String(url).includes('/staff')) {
+        return envelope(THE_BANK_STAFF);
+      }
+      return envelope([A_BANK]);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }));
+
+    // THE BREAK: the button acting without a confirmation. Taking a bank out of service
+    // is the one thing on this page that cannot be undone by clicking again — well, it
+    // CAN be, but only by a second deliberate act, and the first one must be deliberate.
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Deactivate bank' })).toBeInTheDocument(),
+    );
+
+    const standingCalls = callsOf(fetchMock).filter(
+      (call) => call.url.includes('/deactivate') || call.url.includes('/activate'),
+    );
+    expect(standingCalls.length).toBe(0);
+  });
+
+  it('cancels without acting', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes('/platform/tenants/') && String(url).includes('/staff')) {
+        return envelope(THE_BANK_STAFF);
+      }
+      return envelope([A_BANK]);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument(),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Deactivate bank' })).toBeNull(),
+    );
+
+    const standingCalls = callsOf(fetchMock).filter(
+      (call) => call.url.includes('/deactivate') || call.url.includes('/activate'),
+    );
+    expect(standingCalls.length).toBe(0);
+  });
+
+  it('confirms a DEACTIVATION against the tenant named in the path', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/deactivate')) {
+        return envelope({ ...A_BANK, status: 'SUSPENDED' });
+      }
+      if (target.includes('/platform/tenants/') && target.includes('/staff')) {
+        return envelope(THE_BANK_STAFF);
+      }
+      return envelope([A_BANK]);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Deactivate bank' })).toBeInTheDocument(),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate bank' }));
+
+    await waitFor(() => {
+      const standingCalls = callsOf(fetchMock).filter((call) =>
+        call.url.includes('/deactivate'),
+      );
+      expect(standingCalls.length).toBe(1);
+    });
+
+    const standingCall = callsOf(fetchMock).find((call) => call.url.includes('/deactivate'));
+
+    // THE TENANT IS IN THE PATH. Naming a tenant is the platform tier's job.
+    expect(standingCall?.url).toContain('/dashboard/v1/platform/tenants/bank-1/deactivate');
+    expect(standingCall?.init?.method).toBe('POST');
+  });
+
+  it('confirms an ACTIVATION against the tenant named in the path', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/activate')) {
+        return envelope({ ...A_BANK, status: 'ACTIVE' });
+      }
+      if (target.includes('/platform/tenants/') && target.includes('/staff')) {
+        return envelope(THE_BANK_STAFF);
+      }
+      return envelope([{ ...A_BANK, status: 'SUSPENDED' }]);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Activate' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Activate bank' })).toBeInTheDocument(),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Activate bank' }));
+
+    await waitFor(() => {
+      const standingCalls = callsOf(fetchMock).filter((call) => call.url.includes('/activate'));
+      expect(standingCalls.length).toBe(1);
+    });
+
+    const standingCall = callsOf(fetchMock).find((call) => call.url.includes('/activate'));
+
+    expect(standingCall?.url).toContain('/dashboard/v1/platform/tenants/bank-1/activate');
+    expect(standingCall?.init?.method).toBe('POST');
+  });
+
+  it('re-reads the list from the server after a change', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/deactivate')) {
+        return envelope({ ...A_BANK, status: 'SUSPENDED' });
+      }
+      if (target.includes('/platform/tenants/') && target.includes('/staff')) {
+        return envelope(THE_BANK_STAFF);
+      }
+      return envelope([A_BANK]);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    const directoryCallsBefore = callsOf(fetchMock).filter((call) =>
+      call.url.includes('/dashboard/v1/platform/tenants'),
+    ).length;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Deactivate bank' })).toBeInTheDocument(),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate bank' }));
+
+    // THE BREAK: the list being patched locally. The server's answer is the one that
+    // matters, and a locally-patched list is a list that can disagree with the database.
+    await waitFor(() => {
+      const directoryCallsAfter = callsOf(fetchMock).filter((call) =>
+        call.url.includes('/dashboard/v1/platform/tenants'),
+      ).length;
+      expect(directoryCallsAfter).toBeGreaterThan(directoryCallsBefore);
+    });
+  });
+
+  it('says the bank could not be changed, and KEEPS the dialog open', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/deactivate')) {
+        return refusal('client.tenant_not_active', 'That bank is not active.');
+      }
+      if (target.includes('/platform/tenants/') && target.includes('/staff')) {
+        return envelope(THE_BANK_STAFF);
+      }
+      return envelope([A_BANK]);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Deactivate bank' })).toBeInTheDocument(),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate bank' }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("The bank's standing could not be changed."),
+      ).toBeInTheDocument();
+    });
+
+    // THE BREAK: the dialog closing on a refusal. A refusal that closed the dialog would
+    // throw away the context of what went wrong, and the administrator would have to
+    // start again from the directory.
+    expect(screen.getByRole('button', { name: 'Deactivate bank' })).toBeInTheDocument();
+  });
+
+  it('disables the confirm button while the change is in flight', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    const fetchMock = vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/deactivate')) {
+        await gate;
+        return envelope({ ...A_BANK, status: 'SUSPENDED' });
+      }
+      if (target.includes('/platform/tenants/') && target.includes('/staff')) {
+        return envelope(THE_BANK_STAFF);
+      }
+      return envelope([A_BANK]);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Deactivate bank' })).toBeInTheDocument(),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate bank' }));
+
+    // THE BREAK: the button staying clickable. A second click would send a second
+    // request while the first is still in flight.
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Please wait...' })).toBeDisabled(),
+    );
+
+    release?.();
+  });
+
+  it('names the bank in the success notice', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/deactivate')) {
+        return envelope({ ...A_BANK, status: 'SUSPENDED' });
+      }
+      if (target.includes('/platform/tenants/') && target.includes('/staff')) {
+        return envelope(THE_BANK_STAFF);
+      }
+      return envelope([A_BANK]);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Deactivate bank' })).toBeInTheDocument(),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate bank' }));
+
+    // THE BREAK: the notice not naming the bank. "The bank was deactivated" says that
+    // something happened and not to what — and the administrator is about to go and tell
+    // somebody which bank it was.
+    await waitFor(() => {
+      expect(screen.getByText('Bank deactivated')).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText(/Demo Bank cannot start new customer verifications/),
+    ).toBeInTheDocument();
+  });
+
+  it('says the standing in Bangla too', async () => {
+    globalThis.fetch = vi.fn(async (url: string) => {
+      if (String(url).includes('/platform/tenants/') && String(url).includes('/staff')) {
+        return envelope(THE_BANK_STAFF);
+      }
+      return envelope([{ ...A_BANK, status: 'SUSPENDED' }]);
+    }) as unknown as typeof fetch;
+
+    renderPage('bn');
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    expect(screen.getByText('নিষ্ক্রিয়')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'সক্রিয় করুন' })).toBeInTheDocument();
+  });
+});
+
+/*
+ * THE ERASURE.
+ *
+ * <p><strong>THE PAGE'S ONE IRREVERSIBLE ACTION.</strong> Deactivation preserves everything
+ * and is undone by pressing "Activate" again. Erasure is undone by nothing. So the tests
+ * here are about the two things that separate it from every other action on the page: the
+ * administrator has to TYPE the bank's name, and the server refuses anything else.
+ *
+ * <p><strong>EVERY TEST HERE NAMES THE BREAK IT GUARDS.</strong> The break is in the
+ * comment where it happens, and it says what the page would do without the mechanism.
+ */
+describe("the platform tenants page's erasure", () => {
+  beforeEach(() => {
+    setStaffAccessToken('staff-jwt');
+
+    globalThis.fetch = vi.fn(async (url: string) => {
+      if (String(url).includes('/platform/tenants/') && String(url).includes('/staff')) {
+        return envelope(THE_BANK_STAFF);
+      }
+      return envelope([A_BANK]);
+    }) as unknown as typeof fetch;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    globalThis.fetch = vi.fn() as unknown as typeof fetch;
+    setStaffAccessToken(null);
+  });
+
+  it('offers a Delete action on an ordinary bank', async () => {
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    // THE BREAK: the button missing. Then the platform administrator has no way to
+    // erase a bank that was onboarded by mistake.
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+  });
+
+  it('offers Delete as a SEPARATE action from Activate and Deactivate', async () => {
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    // THE BREAK: the three actions collapsed into one button that changes meaning. Then
+    // the administrator has to work out which way the button goes before clicking it,
+    // and a bank that is already out of service offers an action that does nothing.
+    expect(screen.getByRole('button', { name: 'Deactivate' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+  });
+
+  it('does NOT offer Delete for the PLATFORM TENANT', async () => {
+    globalThis.fetch = vi.fn(async (url: string) => {
+      if (String(url).includes('/platform/tenants/') && String(url).includes('/staff')) {
+        return envelope(THE_BANK_STAFF);
+      }
+      return envelope([THE_PLATFORM, A_BANK]);
+    }) as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('eKYC Platform'));
+
+    // THE BREAK: the button offered for the platform tenant. The server refuses to
+    // erase it — it holds the platform administrator's own account — and offering a
+    // button that is known to fail teaches administrators that this page's buttons do
+    // not always work.
+    //
+    // The bank in the same list STILL gets one. The button is withheld from the
+    // platform tenant, not from the page.
+    const deleteButtons = screen.getAllByRole('button', { name: 'Delete' });
+    expect(deleteButtons.length).toBe(1);
+
+    // AND THE PLATFORM TENANT'S OWN ROW IS STILL THERE, WHOLE.
+    const platformRow = screen.getByText('eKYC Platform').closest('tr');
+    expect(platformRow?.textContent ?? '').not.toContain('Delete');
+  });
+
+  it('warns that the operation is permanent and irreversible', async () => {
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText('This operation is permanent and irreversible.'),
+      ).toBeInTheDocument(),
+    );
+
+    // THE BREAK: the warning missing, or shortened to the point where it says nothing.
+    // "Delete" is a word people click without reading; the sentence below is the one
+    // that tells them what is actually about to stop existing.
+    expect(
+      screen.getByText(/permanently remove all associated users, End User information/),
+    ).toBeInTheDocument();
+  });
+
+  it('does NOT act until the name is typed correctly', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes('/platform/tenants/') && String(url).includes('/staff')) {
+        return envelope(THE_BANK_STAFF);
+      }
+      return envelope([A_BANK]);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Delete permanently' })).toBeInTheDocument(),
+    );
+
+    // THE BREAK: the button acting without the name. A confirmation button is clicked
+    // without being read; typing a name is not.
+    const deleteCalls = callsOf(fetchMock).filter((call) => call.url.includes('/delete'));
+    expect(deleteCalls.length).toBe(0);
+
+    // AND THE CONFIRM BUTTON IS DISABLED.
+    expect(screen.getByRole('button', { name: 'Delete permanently' })).toBeDisabled();
+  });
+
+  it('keeps the confirm button disabled when the typed name is wrong', async () => {
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Delete permanently' })).toBeInTheDocument(),
+    );
+
+    fireEvent.change(screen.getByLabelText('Type the bank’s exact name to confirm:'), {
+      target: { value: 'demo bank' },
+    });
+
+    // THE BREAK: the comparison being case-insensitive, or trimmed of more than the
+    // whitespace. The server's comparison is exact and case-sensitive, so a console
+    // that accepted "demo bank" would let the administrator through the gate and then
+    // be refused by the server — with the bank still standing and no explanation on
+    // screen of which rule was broken.
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Delete permanently' })).toBeDisabled(),
+    );
+    expect(
+      screen.getByText('The name does not match. Type it exactly as it appears above.'),
+    ).toBeInTheDocument();
+  });
+
+  it('cancels without acting', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes('/platform/tenants/') && String(url).includes('/staff')) {
+        return envelope(THE_BANK_STAFF);
+      }
+      return envelope([A_BANK]);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Delete permanently' })).toBeInTheDocument(),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Delete permanently' })).toBeNull(),
+    );
+
+    const deleteCalls = callsOf(fetchMock).filter((call) => call.url.includes('/delete'));
+    expect(deleteCalls.length).toBe(0);
+  });
+
+  it('confirms against the tenant named in the path, carrying the typed name', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/delete')) {
+        return envelope({ clientId: 'bank-1', name: 'Demo Bank' });
+      }
+      if (target.includes('/platform/tenants/') && target.includes('/staff')) {
+        return envelope(THE_BANK_STAFF);
+      }
+      return envelope([A_BANK]);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Delete permanently' })).toBeInTheDocument(),
+    );
+
+    fireEvent.change(screen.getByLabelText('Type the bank’s exact name to confirm:'), {
+      target: { value: 'Demo Bank' },
+    });
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Delete permanently' })).not.toBeDisabled(),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
+
+    await waitFor(() => {
+      const deleteCalls = callsOf(fetchMock).filter((call) => call.url.includes('/delete'));
+      expect(deleteCalls.length).toBe(1);
+    });
+
+    const deleteCall = callsOf(fetchMock).find((call) => call.url.includes('/delete'));
+
+    // THE TENANT IS IN THE PATH. Naming a tenant is the platform tier's job.
+    expect(deleteCall?.url).toContain('/dashboard/v1/platform/tenants/bank-1/delete');
+    expect(deleteCall?.init?.method).toBe('POST');
+
+    // AND THE TYPED NAME GOES WITH IT.
+    //
+    // The server enforces the name, so a request without it is refused and the bank
+    // survives. Sending the name is the whole point of the typed field.
+    expect(String(deleteCall?.init?.body ?? '')).toContain('Demo Bank');
+  });
+
+  it('re-reads the list from the server after the erasure', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/delete')) {
+        return envelope({ clientId: 'bank-1', name: 'Demo Bank' });
+      }
+      if (target.includes('/platform/tenants/') && target.includes('/staff')) {
+        return envelope(THE_BANK_STAFF);
+      }
+      return envelope([A_BANK]);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    const directoryCallsBefore = callsOf(fetchMock).filter((call) =>
+      call.url.includes('/dashboard/v1/platform/tenants'),
+    ).length;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Delete permanently' })).toBeInTheDocument(),
+    );
+
+    fireEvent.change(screen.getByLabelText('Type the bank’s exact name to confirm:'), {
+      target: { value: 'Demo Bank' },
+    });
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Delete permanently' })).not.toBeDisabled(),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
+
+    // THE BREAK: the row being removed locally. The server's answer is the one that
+    // matters, and a locally-patched list is a list that can disagree with the
+    // database — and here the row is gone for good, so the server must be the one to
+    // say so.
+    await waitFor(() => {
+      const directoryCallsAfter = callsOf(fetchMock).filter((call) =>
+        call.url.includes('/dashboard/v1/platform/tenants'),
+      ).length;
+      expect(directoryCallsAfter).toBeGreaterThan(directoryCallsBefore);
+    });
+  });
+
+  it('says the bank could not be deleted, and KEEPS the dialog open', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/delete')) {
+        return refusal('client.tenant_name_mismatch', 'The name does not match.');
+      }
+      if (target.includes('/platform/tenants/') && target.includes('/staff')) {
+        return envelope(THE_BANK_STAFF);
+      }
+      return envelope([A_BANK]);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Delete permanently' })).toBeInTheDocument(),
+    );
+
+    fireEvent.change(screen.getByLabelText('Type the bank’s exact name to confirm:'), {
+      target: { value: 'Demo Bank' },
+    });
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Delete permanently' })).not.toBeDisabled(),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('The bank could not be deleted.')).toBeInTheDocument();
+    });
+
+    // THE BREAK: the dialog closing on a refusal. A refusal that closed the dialog would
+    // throw away the context of what went wrong, and the administrator would have to
+    // start again from the directory.
+    expect(screen.getByRole('button', { name: 'Delete permanently' })).toBeInTheDocument();
+  });
+
+  it('disables the confirm button while the erasure is in flight', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    const fetchMock = vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/delete')) {
+        await gate;
+        return envelope({ clientId: 'bank-1', name: 'Demo Bank' });
+      }
+      if (target.includes('/platform/tenants/') && target.includes('/staff')) {
+        return envelope(THE_BANK_STAFF);
+      }
+      return envelope([A_BANK]);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Delete permanently' })).toBeInTheDocument(),
+    );
+
+    fireEvent.change(screen.getByLabelText('Type the bank’s exact name to confirm:'), {
+      target: { value: 'Demo Bank' },
+    });
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Delete permanently' })).not.toBeDisabled(),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
+
+    // THE BREAK: the button staying clickable. A second click would send a second
+    // erasure request while the first is still in flight — and an erasure is not
+    // something to be sent twice.
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Please wait...' })).toBeDisabled(),
+    );
+
+    release?.();
+  });
+
+  it('names the bank in the success notice', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/delete')) {
+        return envelope({ clientId: 'bank-1', name: 'Demo Bank' });
+      }
+      if (target.includes('/platform/tenants/') && target.includes('/staff')) {
+        return envelope(THE_BANK_STAFF);
+      }
+      return envelope([A_BANK]);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage();
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Delete permanently' })).toBeInTheDocument(),
+    );
+
+    fireEvent.change(screen.getByLabelText('Type the bank’s exact name to confirm:'), {
+      target: { value: 'Demo Bank' },
+    });
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Delete permanently' })).not.toBeDisabled(),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
+
+    // THE BREAK: the notice not naming the bank. The bank is gone, so its name is all
+    // that is left of it — and the administrator is about to go and tell somebody which
+    // bank it was.
+    await waitFor(() => {
+      expect(screen.getByText('Bank deleted')).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText(/Demo Bank and everything it owned has been permanently deleted/),
+    ).toBeInTheDocument();
+  });
+
+  it('says the erasure in Bangla too', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/delete')) {
+        return envelope({ clientId: 'bank-1', name: 'Demo Bank' });
+      }
+      if (target.includes('/platform/tenants/') && target.includes('/staff')) {
+        return envelope(THE_BANK_STAFF);
+      }
+      return envelope([A_BANK]);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    renderPage('bn');
+    await connect();
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Demo Bank'));
+
+    expect(screen.getByRole('button', { name: 'মুছে ফেলুন' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'মুছে ফেলুন' }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText('এই কাজটি স্থায়ী এবং অপরিবর্তনীয়।'),
+      ).toBeInTheDocument(),
+    );
+
+    // AND THE CONFIRM BUTTON IS TRANSLATED TOO, so the administrator is not asked to
+    // read the danger in one language and the action in another.
+    expect(screen.getByRole('button', { name: 'স্থায়ীভাবে মুছে ফেলুন' })).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('নিশ্চিত করতে ব্যাংকের নামটি হুবহু লিখুন:'), {
+      target: { value: 'Demo Bank' },
+    });
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'স্থায়ীভাবে মুছে ফেলুন' })).not.toBeDisabled(),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'স্থায়ীভাবে মুছে ফেলুন' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('ব্যাংক মুছে ফেলা হয়েছে')).toBeInTheDocument();
+    });
   });
 });

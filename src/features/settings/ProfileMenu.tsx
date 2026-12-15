@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from '@/i18n';
+import { SignOutButton } from '@/features/auth/SignOutButton';
 import { useStaffStore } from '@/stores/staffStore';
 
 /**
@@ -21,6 +22,14 @@ import { useStaffStore } from '@/stores/staffStore';
  * holds no staff credential and has no profile to manage, so the menu is not on the
  * customer's surfaces at all. The shell decides that, using the same route test the
  * sign-out button uses — see {@link isStaffRoute}.
+ *
+ * <p><strong>AND THE SIGN-OUT LIVES INSIDE IT, BELOW THE SETTINGS LINK.</strong> It used
+ * to sit in the header beside the profile button, as a second button of its own. Two
+ * buttons side by side in a header bar said two unrelated things — one said who you are,
+ * the other said you may leave — and a header is the most crowded strip on the page. The
+ * menu is the one place that already gathers what belongs to the person's own account:
+ * their identity, their role, their settings. Signing out is the last thing a person does
+ * with their own account, so it belongs there too, under the settings it comes after.
  */
 export function ProfileMenu() {
   const { t } = useTranslation();
@@ -176,6 +185,19 @@ export function ProfileMenu() {
           >
             {t('settings.profileMenu.settings')}
           </Link>
+
+          {/*
+            THE SIGN-OUT, BELOW THE SETTINGS LINK.
+
+            <p><strong>IT IS A MENU ITEM, NOT A MENU ITEM THAT IS ALSO A BUTTON.</strong>
+            The sign-out button brings its own styling and its own in-flight state, so it
+            is rendered as a block of its own rather than dressed up as a link. It sits
+            under a hairline because it ENDS the session, and a divider is what says
+            "everything above this is a setting; everything below is leaving".
+          */}
+          <div className="mt-1 border-t border-ink-100 pt-1">
+            <SignOutButton />
+          </div>
         </div>
       ) : null}
     </div>

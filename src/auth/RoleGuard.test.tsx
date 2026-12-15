@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { useStaffStore } from '@/stores/staffStore';
-import { RequireRoles } from './RoleGuard';
+import { RequirePlatformAdmin, RequireRoles } from './RoleGuard';
 import { STAFF_ROLES } from './landingFor';
 
 /**
@@ -127,5 +127,146 @@ describe('the role guard', () => {
     );
 
     expect(screen.getByText('the guarded page')).toBeTruthy();
+  });
+});
+
+/**
+ * THE PLATFORM ADMINISTRATOR GUARD.
+ *
+ * <p><strong>WHY IT IS A SEPARATE GUARD AND NOT {@code RequireRoles}.</strong> The
+ * platform route's guard cannot name one fixed destination for a refused user: the
+ * platform one would send them straight back to the guarded route — an infinite loop —
+ * and the tenant one would send a maker to a route that refuses them, which is the same
+ * loop with an extra step. So the destination depends on the ROLE, and these tests pin
+ * each role's destination AND that none of them loops.
+ */
+describe('the platform administrator guard', () => {
+  beforeEach(() => {
+    globalThis.fetch = vi.fn(async (_url: string, _init?: RequestInit) =>
+      ({
+        ok: true,
+        status: 200,
+        headers: { get: () => null },
+        json: () => Promise.resolve({ data: {}, error: null, requestId: 'r' }),
+      }) as unknown as Response,
+    ) as unknown as typeof fetch;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    globalThis.fetch = vi.fn() as unknown as typeof fetch;
+    act(() => {
+      useStaffStore.getState().signOut();
+    });
+  });
+
+  /**
+   * Renders the platform guard, with a route for EVERY landing — so a loop would be
+   * visible as the guarded page coming back, and a wrong destination as the wrong page.
+   */
+  function renderPlatformGuard() {
+    return render(
+      <MemoryRouter initialEntries={['/admin/platform']}>
+        <Routes>
+          <Route
+            path="/admin/platform"
+            element={
+              <RequirePlatformAdmin>
+                <p>the platform directory</p>
+              </RequirePlatformAdmin>
+            }
+          />
+          <Route path="/admin/tenant" element={<p>the tenant console</p>} />
+          <Route path="/review" element={<p>the review queue</p>} />
+          <Route path="/auth/login" element={<p>the login page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  }
+
+  it('admits a platform administrator', () => {
+    act(() => {
+      useStaffStore
+        .getState()
+        .signIn({ email: 'platform@ekyc.local', roles: [STAFF_ROLES.platformAdmin] });
+    });
+
+    renderPlatformGuard();
+
+    expect(screen.getByText('the platform directory')).toBeTruthy();
+  });
+
+  it('sends a TENANT ADMIN to their own console', async () => {
+    // THE BREAK: the tenant administrator reaching the platform's directory of every
+    // bank. The directory is where a bank's activation is changed, so the gap sat
+    // directly on top of the feature the route carries.
+    act(() => {
+      useStaffStore
+        .getState()
+        .signIn({ email: 'admin@demobank.bd', roles: [STAFF_ROLES.tenantAdmin] });
+    });
+
+    renderPlatformGuard();
+
+    await waitFor(() => {
+      expect(screen.getByText('the tenant console')).toBeTruthy();
+    });
+    expect(screen.queryByText('the platform directory')).toBeNull();
+  });
+
+  it('sends a MAKER to the review queue', async () => {
+    act(() => {
+      useStaffStore
+        .getState()
+        .signIn({ email: 'maker@demobank.bd', roles: [STAFF_ROLES.maker] });
+    });
+
+    renderPlatformGuard();
+
+    await waitFor(() => {
+      expect(screen.getByText('the review queue')).toBeTruthy();
+    });
+    expect(screen.queryByText('the platform directory')).toBeNull();
+  });
+
+  it('sends a CHECKER to the review queue', async () => {
+    act(() => {
+      useStaffStore
+        .getState()
+        .signIn({ email: 'checker@demobank.bd', roles: [STAFF_ROLES.checker] });
+    });
+
+    renderPlatformGuard();
+
+    await waitFor(() => {
+      expect(screen.getByText('the review queue')).toBeTruthy();
+    });
+    expect(screen.queryByText('the platform directory')).toBeNull();
+  });
+
+  it('sends a signed-out visitor to the login page', async () => {
+    act(() => {
+      useStaffStore.setState({ signedIn: false, restoring: false });
+    });
+
+    renderPlatformGuard();
+
+    await waitFor(() => {
+      expect(screen.getByText('the login page')).toBeTruthy();
+    });
+    expect(screen.queryByText('the platform directory')).toBeNull();
+  });
+
+  it('WAITS while the session is being restored instead of redirecting', async () => {
+    act(() => {
+      useStaffStore.setState({ signedIn: false, restoring: true });
+    });
+
+    renderPlatformGuard();
+
+    await waitFor(() => {
+      expect(screen.queryByText('the login page')).toBeNull();
+    });
+    expect(screen.queryByText('the platform directory')).toBeNull();
   });
 });
