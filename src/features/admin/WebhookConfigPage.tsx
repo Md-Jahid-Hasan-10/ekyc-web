@@ -260,70 +260,85 @@ export function WebhookConfigPage() {
           <p className="mt-1 text-sm text-ink-600">{t('admin.webhook.intro')}</p>
         </div>
 
+        {/*
+          THE FORM IS A NARROW COLUMN, AND THE REST OF THE CARD IS NOT.
+
+          <p><strong>WHY THE FIELDS DO NOT SPAN THE CARD.</strong> A webhook URL is a
+          short, readable string — one path on one host. An input 780 pixels wide for
+          it is a target the administrator has to hunt across with the mouse, and a
+          secret field that wide shows more dots than the secret it holds. The app's own
+          convention for a single-purpose form is a narrow card ({@code max-w-md} on the
+          sign-in page), so the fields take that measure.
+
+          <p><strong>AND WHY ONLY THE FORM IS NARROWED.</strong> The delivery log is a
+          table of eight columns, and the summary beside it is a set of figures — both
+          need the width, and narrowing them would make them worse. So the constraint
+          wraps the two fields and the toggle, and nothing else.
+        */}
         <div className="card__body flex flex-col gap-4 border-t border-ink-200">
-          <label className="field__checkbox">
-            <input
-              type="checkbox"
-              className="h-5 w-5 shrink-0 rounded border-ink-300 accent-brand-600"
-              checked={enabled}
-              disabled={config.data === undefined}
-              onChange={(event) => {
-                setSaved(false);
-                setEnabled(event.target.checked);
-              }}
-            />
-            <span className="flex-1">
-              <span className="block font-medium text-ink-900">
-                {t('admin.webhook.enableLabel')}
+          <div className="flex max-w-xl flex-col gap-5">
+            <label className="field__checkbox">
+              <input
+                type="checkbox"
+                className="h-5 w-5 shrink-0 rounded border-ink-300 accent-brand-600"
+                checked={enabled}
+                disabled={config.data === undefined}
+                onChange={(event) => {
+                  setSaved(false);
+                  setEnabled(event.target.checked);
+                }}
+              />
+              <span className="flex-1">
+                <span className="block font-medium text-ink-900">
+                  {t('admin.webhook.enableLabel')}
+                </span>
+                <span className="mt-0.5 block text-sm text-ink-600">
+                  {t('admin.webhook.enableNote')}
+                </span>
               </span>
-              <span className="mt-0.5 block text-sm text-ink-600">
-                {t('admin.webhook.enableNote')}
-              </span>
-            </span>
-          </label>
-
-          <div>
-            <label className="field__label" htmlFor="webhook-url">
-              {t('admin.webhook.urlLabel')}
             </label>
-            <input
-              id="webhook-url"
-              type="url"
-              className="field__input"
-              placeholder="https://api.your-bank.example/eKYC/events"
-              value={url ?? ''}
-              disabled={config.data === undefined}
-              onChange={(event) => {
-                setSaved(false);
-                setUrl(event.target.value);
-              }}
-            />
-            <p className="mt-1 text-xs text-ink-500">{t('admin.webhook.urlNote')}</p>
-          </div>
 
-          <div>
-            <label className="field__label" htmlFor="webhook-secret">
-              {t('admin.webhook.secretLabel')}
-            </label>
-            <input
-              id="webhook-secret"
-              type="password"
-              autoComplete="new-password"
-              className="field__input"
-              placeholder={t('admin.webhook.secretPlaceholder')}
-              value={secret}
-              disabled={config.data === undefined}
-              onChange={(event) => {
-                setSaved(false);
-                setSecret(event.target.value);
-              }}
-            />
-            <p className="mt-1 text-xs text-ink-500">{t('admin.webhook.secretNote')}</p>
-            {config.data?.secretConfigured ? (
-              <p className="mt-1 text-xs text-ink-500">
-                {t('admin.webhook.secretConfigured')}
-              </p>
-            ) : null}
+            <div className="field">
+              <label className="field__label" htmlFor="webhook-url">
+                {t('admin.webhook.urlLabel')}
+              </label>
+              <input
+                id="webhook-url"
+                type="url"
+                className="field__control"
+                placeholder="https://api.your-bank.example/eKYC/events"
+                value={url ?? ''}
+                disabled={config.data === undefined}
+                onChange={(event) => {
+                  setSaved(false);
+                  setUrl(event.target.value);
+                }}
+              />
+              <p className="field__note">{t('admin.webhook.urlNote')}</p>
+            </div>
+
+            <div className="field">
+              <label className="field__label" htmlFor="webhook-secret">
+                {t('admin.webhook.secretLabel')}
+              </label>
+              <input
+                id="webhook-secret"
+                type="password"
+                autoComplete="new-password"
+                className="field__control"
+                placeholder={t('admin.webhook.secretPlaceholder')}
+                value={secret}
+                disabled={config.data === undefined}
+                onChange={(event) => {
+                  setSaved(false);
+                  setSecret(event.target.value);
+                }}
+              />
+              <p className="field__note">{t('admin.webhook.secretNote')}</p>
+              {config.data?.secretConfigured ? (
+                <p className="field__note">{t('admin.webhook.secretConfigured')}</p>
+              ) : null}
+            </div>
           </div>
         </div>
 

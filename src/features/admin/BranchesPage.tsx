@@ -458,7 +458,7 @@ export function BranchesPage() {
             </label>
             <input
               id="branch-search"
-              className="field__input"
+              className="field__control"
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -471,7 +471,7 @@ export function BranchesPage() {
             </label>
             <select
               id="branch-district-filter"
-              className="field__input"
+              className="field__control"
               value={districtFilter}
               onChange={(event) => setDistrictFilter(event.target.value)}
             >
@@ -627,7 +627,7 @@ export function BranchesPage() {
               </label>
               <input
                 id="branch-code"
-                className="field__input"
+                className="field__control"
                 value={draft.code}
                 required
                 maxLength={64}
@@ -660,7 +660,7 @@ export function BranchesPage() {
               </label>
               <input
                 id="branch-name"
-                className="field__input"
+                className="field__control"
                 value={draft.name}
                 required
                 maxLength={200}
@@ -674,7 +674,7 @@ export function BranchesPage() {
               </label>
               <input
                 id="branch-name-en"
-                className="field__input"
+                className="field__control"
                 value={draft.nameEn}
                 maxLength={200}
                 onChange={(event) => setDraft({ ...draft, nameEn: event.target.value })}
@@ -694,7 +694,7 @@ export function BranchesPage() {
               </label>
               <select
                 id="branch-district"
-                className="field__input"
+                className="field__control"
                 required
                 value={draft.districtCode}
                 onChange={(event) =>
@@ -731,7 +731,7 @@ export function BranchesPage() {
               </label>
               <select
                 id="branch-thana"
-                className="field__input"
+                className="field__control"
                 required
                 disabled={draft.districtCode === ''}
                 value={draft.thanaCode}
@@ -761,7 +761,7 @@ export function BranchesPage() {
               </label>
               <input
                 id="branch-address"
-                className="field__input"
+                className="field__control"
                 value={draft.address}
                 maxLength={500}
                 onChange={(event) => setDraft({ ...draft, address: event.target.value })}
